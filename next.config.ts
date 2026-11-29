@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 // ("Invalid Server Actions request"). See the Deployment page in the wiki.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Logo uploads are up to 1 MB; the form adds a little on top (Next's default limit is 1 MB).
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
   // The dev-tools badge covers buttons at the bottom of the screen at phone width.
   devIndicators: false,
   // A calendar link's address contains its secret token: never write those requests to the log.

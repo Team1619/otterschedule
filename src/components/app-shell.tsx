@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { AccountMenu } from "@/components/account-menu";
+import { TeamLogo } from "@/components/team-logo";
+import { getBrand } from "@/lib/brand/assets";
 import { AppNavigation, type Destination, type IconName } from "@/components/m3";
 import { roleLine } from "@/lib/home";
 import { navItemsFor, type Viewer } from "@/lib/permissions";
@@ -26,7 +28,7 @@ const ICONS: Record<string, IconName> = {
  * the rail and in the Planner hub.
  */
 export async function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
-  const [team, jar] = await Promise.all([getTeam(), cookies()]);
+  const [team, brand, jar] = await Promise.all([getTeam(), getBrand(), cookies()]);
   const items = navItemsFor(viewer);
   const crowded = items.length > 5;
   const destinations: Destination[] = items.map((i) => ({
@@ -40,8 +42,9 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
       <AppNavigation destinations={destinations} />
       <header className="sticky top-0 z-20 bg-surface">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 medium:px-6">
-          <Link href="/" className="focus-ring shrink-0 rounded-shape-sm text-title-l text-on-surface">
-            {teamLabel(team)}
+          <Link href="/" className="focus-ring flex min-w-0 shrink items-center gap-3 rounded-shape-sm text-title-l text-on-surface">
+            <TeamLogo brand={brand} className="h-10 max-w-32 shrink-0" />
+            <span className="truncate">{teamLabel(team)}</span>
           </Link>
           <span className="flex-1" />
           <AccountMenu name={viewer.displayName} roles={roleLine(viewer)} theme={parseThemeMode(jar.get(THEME_COOKIE)?.value)} />

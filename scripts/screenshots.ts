@@ -7,9 +7,15 @@
  * Writes docs/images/*.png. Phone shots are 390 px wide at 2x, desktop shots 1280 px at 1x.
  * The seed has no signups, so for the shots it signs fake people up for part of the season
  * (ids starting "shot_") and removes those signups afterwards.
+ *
+ * Team branding: set SCREENSHOT_LOGO (and SCREENSHOT_LOGO_DARK) to image files to show a logo.
+ * They are put in the dev database for the shots only and removed afterwards; the files
+ * themselves stay wherever they are (a team's logo is never committed).
  */
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
+import { validateAsset } from "../src/lib/brand/validate";
 import { Client } from "pg";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -95,6 +101,21 @@ const db = new Client({ connectionString: DATABASE_URL });
 await db.connect();
 await db.query(CLEAN);
 console.log(`Signed up ${(await db.query(FILL)).rowCount} fake signups for the shots.`);
+
+// Logos for the shots, unless the dev database already has its own.
+const placed: string[] = [];
+for (const [kind, file] of [["LOGO", process.env.SCREENSHOT_LOGO], ["LOGO_DARK", process.env.SCREENSHOT_LOGO_DARK]] as const) {
+  if (!file) continue;
+  const bytes = new Uint8Array(readFileSync(file));
+  const r = validateAsset(bytes);
+  if (!r.ok) throw new Error(`${file}: ${r.message}`);
+  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const res = await db.query(
+    `INSERT INTO "TeamAsset" ("kind", "contentType", "data", "hash", "updatedAt") VALUES ($1, $2, $3, $4, now()) ON CONFLICT ("kind") DO NOTHING`,
+    [kind, r.contentType, Buffer.from(bytes), hash],
+  );
+  if (res.rowCount) placed.push(kind);
+}
 // Locally the installed Google Chrome, as in playwright.config.ts; CI=1 uses Playwright's Chromium.
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : "chrome" });
 try {
@@ -102,5 +123,6 @@ try {
 } finally {
   await browser.close();
   await db.query(CLEAN);
+  if (placed.length) await db.query(`DELETE FROM "TeamAsset" WHERE "kind" = ANY($1::"TeamAssetKind"[])`, [placed]);
   await db.end();
 }

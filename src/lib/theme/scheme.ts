@@ -159,3 +159,8 @@ export function schemeCss(seed: string, scope = ":root"): string {
   cache.set(key, css);
   return css;
 }
+
+/** Just the dark scheme on one element, whatever the page's theme: for previewing a dark-mode logo. */
+export function darkSchemeCss(seed: string, scope: string): string {
+  return block(scope, schemeColors(seed, true), ";color-scheme:dark");
+}
