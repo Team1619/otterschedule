@@ -82,7 +82,7 @@ export async function updateSubteams(_prev: ActionState, form: FormData): Promis
   if (!canSignUp(viewer)) return { ok: false, message: "Only members and mentors are on subteams." };
   const season = await getActiveSeason();
   if (!season) return { ok: false, message: "There is no active season." };
-  const seasonSubteams = await prisma.subteam.findMany({ where: { seasonId: season.id }, select: { id: true } });
+  const seasonSubteams = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { id: true } });
   const current = await prisma.subteamMembership.findMany({ where: { personId: viewer.id, subteam: { seasonId: season.id } } });
   const plan = planSubteams({
     current,

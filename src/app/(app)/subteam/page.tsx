@@ -30,7 +30,7 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
   const viewer = await requireAllowed(canViewSomeSubteam);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
-  const all = await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const all = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const mine = isPlanner(viewer) ? all : all.filter((s) => viewableSubteamIds(viewer).includes(s.id));
   const requested = (await searchParams).subteam;
   const subteam = requested ? all.find((s) => s.id === requested) : mine[0];

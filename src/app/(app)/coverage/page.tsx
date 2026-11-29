@@ -38,7 +38,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const days = weekDays(mondayOf(pickDate(sp.week, zonedDate(new Date(), season.timeZone), season)));
   const subteams = (
     await prisma.subteam.findMany({
-      where: { seasonId: season.id },
+      where: { seasonId: season.id, archivedAt: null },
       orderBy: { name: "asc" },
       select: { id: true, name: true, memberMin: true, memberGoal: true, memberOptimal: true, memberCap: true },
     })
@@ -208,7 +208,7 @@ async function DaysWithoutLead({
   season: { id: string; startDate: Date; endDate: Date; timeZone: string; minMentorsPerShift: number };
 }) {
   const subteams = (
-    await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+    await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } })
   ).filter((s) => canViewSubteam(viewer, s.id));
   if (subteams.length === 0) return null;
   const memberships = await prisma.subteamMembership.findMany({

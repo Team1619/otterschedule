@@ -91,6 +91,25 @@ what the others allow.
   someone with access to the server runs `scripts/make-admin.ts` (see the wiki's Recovering
   admin access).
 
+## Subteams and people
+
+- Planners and admins add, rename and remove subteams on Planner → Subteams, and give any
+  subteam member targets (which makes it a core subteam) or take them away. A renamed subteam
+  needs its new name in the roster CSV.
+- A subteam nobody ever used can be deleted. One that has been used is **archived** instead:
+  everyone leaves it (someone whose primary it was gets their next subteam as primary),
+  upcoming signups under it move to each person's primary subteam or are dropped for someone
+  with no other subteam, its calendar feed stops, and it disappears from every picker, list,
+  count, reminder and the roster CSV's names. Past signups stay as history. Restoring brings
+  the subteam back, without its members.
+- Admins manage everything about a person on Admin → People: shown and roster names,
+  pronouns, email (a new one unlinks their sign-in and signs them out), picture, kind,
+  planner, meal coordinator and admin flags, subteams and lead roles, deactivating and
+  reactivating, signing them out everywhere and their calendar link. Upcoming signups under a
+  subteam they are removed from move to their primary one. Admins cannot remove their own
+  admin rights or deactivate themselves. The next roster CSV import sets the roster fields
+  again.
+
 ## Joining and asking for a role
 
 - Anyone with a verified email on the team's domain can sign in. Someone not on the roster

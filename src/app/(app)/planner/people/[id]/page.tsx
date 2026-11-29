@@ -9,7 +9,8 @@ import { prisma } from "@/lib/db";
 import { PersonWeek } from "@/components/person-week";
 import { mondayOf, pickDate } from "@/lib/calendar/weeks";
 import { zonedDate } from "@/lib/dates";
-import { kindLabel } from "@/lib/permissions";
+import Link from "next/link";
+import { isAdmin, kindLabel } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
@@ -24,7 +25,7 @@ export default async function PlannerPersonPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ week?: string; added?: string }>;
 }) {
-  await requirePlanner();
+  const viewer = await requirePlanner();
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const { id } = await params;
@@ -50,6 +51,11 @@ export default async function PlannerPersonPage({
           </h1>
         </div>
         {profile.nameChosen && <p className="text-body-m text-on-surface-variant">Roster name: {profile.rosterName}</p>}
+        {isAdmin(viewer) && (
+          <Link href={`/admin/people/${person.id}`} className="focus-ring inline-flex rounded-shape-sm text-title-s text-primary">
+            Manage everything about them
+          </Link>
+        )}
         <p className="text-body-m text-on-surface-variant">
           {kindLabel(person.kind)} · {person.email}
           {person.active ? "" : " · Inactive"}

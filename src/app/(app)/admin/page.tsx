@@ -19,6 +19,7 @@ export default async function AdminPage() {
     signInButtons(),
   ]);
   const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
+    { href: "/admin/people", title: "People", detail: "Everyone in the app: names, roles, subteams, access", icon: "person" },
     { href: "/admin/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color`, icon: "palette" },
     {
       href: "/admin/notifications",

@@ -112,3 +112,34 @@ export function roleChanges(current: { kind: Kind; leadRole: LeadRole }, wanted:
 
 export const KIND_WORD: Record<Kind, string> = { MEMBER: "Member", MENTOR: "Mentor", VOLUNTEER: "Volunteer" };
 export const LEAD_WORD: Record<LeadRole, string> = { NONE: "No lead role", LEAD: "Lead", ASSISTANT_LEAD: "Assistant lead", LEAD_MENTOR: "Lead mentor" };
+
+/**
+ * An admin's edit of someone's subteams: each current subteam kept or removed, with its lead
+ * role; one primary; optionally one more subteam added. Volunteers are on none. Every lead
+ * role must fit the kind. Pure.
+ */
+export function planAdminSubteams(input: {
+  kind: Kind;
+  seasonSubteamIds: string[];
+  rows: { subteamId: string; remove: boolean; role: string }[];
+  primary: string;
+  add: string;
+}): { ok: true; memberships: { subteamId: string; isPrimary: boolean; role: LeadRole }[] } | { ok: false; message: string } {
+  const kept = input.rows.filter((r) => !r.remove);
+  const ids = new Set(kept.map((r) => r.subteamId));
+  const list: { subteamId: string; role: string }[] = [...kept];
+  if (input.add && !ids.has(input.add)) list.push({ subteamId: input.add, role: "NONE" });
+  if (list.some((m) => !input.seasonSubteamIds.includes(m.subteamId))) return { ok: false, message: "That subteam is not in this season." };
+  if (input.kind === "VOLUNTEER") {
+    return list.length ? { ok: false, message: "Volunteers are on no subteam. Change their kind first, or remove the subteams." } : { ok: true, memberships: [] };
+  }
+  if (list.length === 0) return { ok: true, memberships: [] };
+  const primary = list.some((m) => m.subteamId === input.primary) ? input.primary : list[0].subteamId;
+  const memberships: { subteamId: string; isPrimary: boolean; role: LeadRole }[] = [];
+  for (const m of list) {
+    const fit = planRoleRequest({ kind: input.kind, leadRole: m.role });
+    if (!fit.ok) return { ok: false, message: fit.message };
+    memberships.push({ subteamId: m.subteamId, isPrimary: m.subteamId === primary, role: fit.leadRole });
+  }
+  return { ok: true, memberships };
+}

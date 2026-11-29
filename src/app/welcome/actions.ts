@@ -29,7 +29,7 @@ export async function finishOnboarding(_prev: ActionState, form: FormData): Prom
   });
   // Volunteers are on no subteam; everyone else picks one primary.
   const volunteer = role.ok && role.kind === "VOLUNTEER";
-  const seasonSubteams = season ? (await prisma.subteam.findMany({ where: { seasonId: season.id }, select: { id: true } })).map((s) => s.id) : [];
+  const seasonSubteams = season ? (await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { id: true } })).map((s) => s.id) : [];
   const subteams =
     volunteer || !season
       ? null
