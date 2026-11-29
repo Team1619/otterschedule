@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./helpers";
 
-const PLANNER_PAGES = ["/planner", "/planner/season", "/planner/templates", "/planner/special-dates", "/planner/team"];
+const PLANNER_PAGES = ["/planner", "/planner/season", "/planner/templates", "/planner/special-dates"];
 
 test("members, member leads and ordinary mentors cannot open any planner page", async ({ page }) => {
   test.setTimeout(120_000); // 15 page loads; the dev server compiles each page on first visit
@@ -13,6 +13,7 @@ test("members, member leads and ordinary mentors cannot open any planner page", 
       await expect(page.getByRole("heading", { name: /Planner|Season settings|Shift templates|Special dates|^Team$/ })).toHaveCount(0);
     }
     await page.goto("/");
+    await page.getByRole("button", { name: /^Account: / }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
   }
 });

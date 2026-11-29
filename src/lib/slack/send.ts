@@ -21,7 +21,6 @@ export function isAllowedWebhook(url: string, env: Record<string, string | undef
   }
 }
 
-export const plannersWebhook = () => process.env.SLACK_WEBHOOK_PLANNERS?.trim() || null;
 export const appUrl = () => (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 type Sender = (webhook: string, text: string) => Promise<void>;

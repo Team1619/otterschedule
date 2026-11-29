@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { requirePlanner } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { getTeam } from "@/lib/team";
 import { validateTeam } from "@/lib/team-config";
 
-/** Saves the team's name, number and brand color (one row, id 1). Planners only. */
+/** Saves the team's name, number and brand color (one row, id 1). Admins only. */
 export async function updateTeam(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const viewer = await requirePlanner();
+  const viewer = await requireAdmin();
   const r = validateTeam({ teamNumber: form.get("teamNumber"), teamName: form.get("teamName"), brandColor: form.get("brandColor") });
   if (!r.ok) return { ok: false, errors: r.errors };
 

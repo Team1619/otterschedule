@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
-import { plannersWebhook } from "@/lib/slack/send";
+import { plannersWebhook } from "@/lib/app-settings";
 import { targetsOf } from "@/lib/rules/targets";
 import { NoSeason } from "@/components/no-season";
 import {
@@ -39,7 +39,7 @@ export default async function SubteamsPage() {
         <p>
           Late drops (within the late-drop window) are posted to the subteam&apos;s own Slack channel through its incoming
           webhook, or to the planners&apos; channel if it has none. Planners&apos; channel webhook:{" "}
-          {plannersWebhook() ? "set" : "not set (your server admin sets SLACK_WEBHOOK_PLANNERS)"}.
+          {(await plannersWebhook()) ? "set" : "not set (an admin sets it on Admin → Notifications)"}.
         </p>
         <p className="mt-2">
           The core subteams have member targets per shift, members only: below the minimum shows as a warning on

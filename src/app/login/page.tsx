@@ -66,6 +66,7 @@ async function DevLogin() {
       kind: true,
       isPlanner: true,
       isMealCoordinator: true,
+      isAdmin: true,
       memberships: {
         where: { isPrimary: true },
         select: { role: true, subteam: { select: { name: true } } },
@@ -78,6 +79,7 @@ async function DevLogin() {
     return [
       p.isPlanner ? "Planner" : kindLabel(p.kind),
       p.isMealCoordinator ? "Meal coordinator" : null,
+      p.isAdmin ? "Admin" : null,
       m ? m.subteam.name : null,
       m ? roleLabel(m.role) : null,
     ]
@@ -91,6 +93,7 @@ async function DevLogin() {
     { label: "Mentor", person: people.find((p) => p.kind === "MENTOR" && !p.isPlanner) },
     { label: "Planner", person: people.find((p) => p.isPlanner) },
     { label: "Meal coordinator", person: people.find((p) => p.isMealCoordinator) },
+    { label: "Admin", person: people.find((p) => p.isAdmin && !p.isPlanner) },
   ];
 
   const groups = [

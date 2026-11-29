@@ -11,6 +11,8 @@ export interface Viewer {
   kind: PersonKind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  /** Runs the app (Admin screens). From the person's flag or ADMIN_EMAILS. */
+  isAdmin: boolean;
   memberships: { role: MembershipRole; isPrimary: boolean; subteam: { id: string; name: string } }[];
 }
 
@@ -38,6 +40,15 @@ export function countsAsMentor(v: Pick<Viewer, "kind">): boolean {
  */
 export function isPlanner(v: Pick<Viewer, "isPlanner" | "kind">): boolean {
   return v.isPlanner && v.kind === "MENTOR";
+}
+
+/**
+ * Admins run the app itself: team settings, notifications, who else is an admin. Any kind of
+ * person can be one. It grants no access to people's data: reasons, notes and emails follow
+ * the planner and mentor rules as for anyone else.
+ */
+export function isAdmin(v: Pick<Viewer, "isAdmin">): boolean {
+  return v.isAdmin;
 }
 
 export function isSubteamLead(v: Pick<Viewer, "memberships">): boolean {
@@ -122,6 +133,7 @@ export function navItemsFor(v: Viewer): NavItem[] {
   if (canViewSomeSubteam(v)) items.push({ href: "/subteam", label: "My subteam" });
   if (canViewMeals(v)) items.push({ href: "/meals", label: "Meals" });
   if (isPlanner(v)) items.push({ href: "/planner", label: "Planner" });
+  if (isAdmin(v)) items.push({ href: "/admin", label: "Admin" });
   return items;
 }
 

@@ -11,8 +11,8 @@ test("the color scheme comes from the team's brand color and follows a saved cha
     page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-primary-container").trim());
   expect(await primaryContainer()).toBe("#6f94e6"); // TEAM_COLOR in the dev stack: the Fidelity scheme keeps it exactly
 
-  await signInAs(page, "planner");
-  await page.goto("/planner/team");
+  await signInAs(page, "admin");
+  await page.goto("/admin/team");
   const form = page.getByTestId("team-form");
   await form.locator('input[name="brandColor"]').fill("#00843d");
   await form.getByRole("button", { name: "Save" }).click();

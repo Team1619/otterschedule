@@ -9,13 +9,13 @@ import { join } from "node:path";
 
 const ICONS = [
   // Navigation and shell
-  "home", "event_available", "calendar_month", "groups", "fact_check", "restaurant", "tune", "menu",
+  "home", "event_available", "calendar_month", "groups", "fact_check", "restaurant", "tune", "menu", "admin_panel_settings",
   "arrow_back", "chevron_left", "chevron_right", "keyboard_arrow_down", "keyboard_arrow_up", "arrow_drop_down", "more_vert", "logout",
   // Actions
   "add", "edit", "delete", "close", "check", "search", "content_copy", "upload", "download", "link",
   "refresh", "repeat", "send", "event_busy",
   // People and roles
-  "person", "supervisor_account", "badge",
+  "person", "supervisor_account", "badge", "person_add", "person_remove",
   // States
   "warning", "error", "info", "check_circle", "schedule", "do_not_disturb_on", "directions_run",
   "notifications",

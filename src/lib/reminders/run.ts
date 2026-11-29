@@ -1,4 +1,5 @@
 import "server-only";
+import { loadAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/db";
 import { formatDateOnly, zonedDate } from "@/lib/dates";
 import { appUrl, sendSlack } from "@/lib/slack/send";
@@ -10,6 +11,7 @@ import { dueReminders } from "./plan";
  * If the post fails the claim is released, so it is retried at the next check.
  */
 export async function runReminders(now: Date = new Date()): Promise<number> {
+  if (!(await loadAppSettings()).remindersEnabled) return 0;
   const season = await prisma.season.findFirst({ where: { isActive: true } });
   if (!season) return 0;
   const subteams = await prisma.subteam.findMany({
@@ -60,7 +62,10 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
 }
 
 let started = false;
-/** Checks every 10 minutes while the server runs. Set REMINDERS=off to disable. */
+/**
+ * Checks every 10 minutes while the server runs. REMINDERS=off on the server stops the loop;
+ * admins can also turn reminders off in the app (checked on each run).
+ */
 export function startReminderLoop() {
   if (started || process.env.REMINDERS === "off") return;
   started = true;

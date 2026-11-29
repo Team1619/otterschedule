@@ -31,6 +31,7 @@ export interface SeedPerson {
   kind: Kind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  isAdmin?: boolean;
   approvedBy: string | null;
   memberships: SeedMembership[];
 }
@@ -156,8 +157,24 @@ export function buildRoster(): SeedPerson[] {
     memberships: [],
   });
 
+  people.push(DEV_ADMIN);
   return people;
 }
+
+/**
+ * Admin: a parent volunteer who runs the server. Runs the app, sees nobody's data. Fixed so a
+ * dev database seeded before admins existed gets it too (seed.ts adds it when missing).
+ */
+export const DEV_ADMIN: SeedPerson = {
+  displayName: "Rowan Serverly",
+  email: "rowan.serverly@team1619.test",
+  kind: "VOLUNTEER",
+  isPlanner: false,
+  isMealCoordinator: false,
+  isAdmin: true,
+  approvedBy: null,
+  memberships: [],
+};
 
 /** The example season's Season row (dates, time zone and rules). */
 export const SEASON = { ...seasonRow(config), isActive: true };

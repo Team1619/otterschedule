@@ -10,6 +10,7 @@ import {
   canViewCoverage,
   canViewMeals,
   countsAsMentor,
+  isAdmin,
   isPlanner,
   isSubteamLead,
   navItemsFor,
@@ -24,12 +25,40 @@ function viewer(over: Partial<Viewer> = {}, roles: MembershipRole[] = ["NONE"]):
     kind: "MEMBER",
     isPlanner: false,
     isMealCoordinator: false,
+    isAdmin: false,
     memberships: roles.map((role, i) => ({ role, isPrimary: i === 0, subteam: { id: `s${i}`, name: `Sub ${i}` } })),
     ...over,
   };
 }
 
 const hrefs = (v: Viewer) => navItemsFor(v).map((i) => i.href);
+
+describe("admins", () => {
+  it("any kind of person can be an admin, and Admin is in their navigation", () => {
+    for (const kind of ["MEMBER", "MENTOR", "VOLUNTEER"] as const) {
+      const v = viewer({ kind, isAdmin: true }, kind === "VOLUNTEER" ? [] : ["NONE"]);
+      expect(isAdmin(v)).toBe(true);
+      expect(hrefs(v)).toContain("/admin");
+    }
+    expect(isAdmin(viewer())).toBe(false);
+    expect(hrefs(viewer())).not.toContain("/admin");
+  });
+
+  it("being an admin grants no access to people's data or planner screens", () => {
+    const v = viewer({ kind: "VOLUNTEER", isAdmin: true }, []);
+    expect(isPlanner(v)).toBe(false);
+    expect(canSeeEmails(v)).toBe(false);
+    expect(canSeeReasonsAndNotes(v)).toBe(false);
+    expect(canSeeDroppedList(v)).toBe(false);
+    expect(canViewCoverage(v)).toBe(false);
+    expect(canViewMeals(v)).toBe(false);
+    expect(hrefs(v)).toEqual(["/", "/admin"]);
+  });
+
+  it("a planner who is also an admin gets Admin after Planner", () => {
+    expect(hrefs(viewer({ kind: "MENTOR", isPlanner: true, isAdmin: true })).slice(-2)).toEqual(["/planner", "/admin"]);
+  });
+});
 
 describe("permissions", () => {
   it("members and mentors sign up; volunteers never do", () => {

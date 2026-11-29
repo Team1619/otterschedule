@@ -12,6 +12,7 @@ describe("reminder runner", () => {
     setSlackSender(null);
     await prisma.subteam.updateMany({ where: { name: "Fabrication" }, data: { slackWebhookUrl: null } });
     await prisma.sentReminder.deleteMany({ where: { key: { contains: "2027-01-30" } } });
+    await prisma.appSettings.deleteMany();
     await prisma.$disconnect();
   });
 
@@ -46,5 +47,22 @@ describe("reminder runner", () => {
 
     // Before 6 pm nothing is due.
     expect(await runReminders(new Date("2027-01-30T00:30:00Z"))).toBe(0);
+  });
+
+  it("sends nothing while an admin has turned reminders off", async () => {
+    setSlackSender(async (webhook, text) => {
+      posted.push({ webhook, text });
+    });
+    await prisma.subteam.updateMany({ where: { name: "Fabrication" }, data: { slackWebhookUrl: "https://hooks.slack.com/services/T/FAB/test" } });
+    await prisma.sentReminder.deleteMany({ where: { key: { contains: "2027-01-30" } } });
+    posted.length = 0;
+    const friday6pm = new Date("2027-01-30T01:05:00Z");
+
+    await prisma.appSettings.upsert({ where: { id: 1 }, update: { remindersEnabled: false }, create: { id: 1, remindersEnabled: false } });
+    expect(await runReminders(friday6pm)).toBe(0);
+    expect(posted).toHaveLength(0);
+
+    await prisma.appSettings.update({ where: { id: 1 }, data: { remindersEnabled: true } });
+    expect(await runReminders(friday6pm)).toBe(1);
   });
 });

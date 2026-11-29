@@ -88,6 +88,9 @@ model Person {
   /// (migration planner_must_be_mentor). Planners are never members.
   isPlanner         Boolean    @default(false)
   isMealCoordinator Boolean    @default(false)
+  /// Runs the app itself (Admin screens: team, notifications, admins). Any kind of person;
+  /// grants no access to people's data. ADMIN_EMAILS in the environment also makes admins.
+  isAdmin           Boolean    @default(false)
   /// Inactive people cannot sign in (checked on every request) but keep their history.
   active            Boolean    @default(true)
   /// Mentors only: who approved them (FIRST Lead Mentor approval).
@@ -140,6 +143,17 @@ model QualificationGrant {
 
 /// The team running this instance. One row (id 1), edited by planners on Planner -> Team.
 /// Until it is saved the app uses TEAM_NUMBER, TEAM_NAME and TEAM_COLOR from the environment.
+/// App settings managed by admins. One row, id 1; until it exists the environment's values apply.
+model AppSettings {
+  id               Int     @id @default(1)
+  /// Slack incoming webhook for the planners' channel. Overrides SLACK_WEBHOOK_PLANNERS.
+  plannersWebhook  String?
+  /// Slack reminders to subteam channels. REMINDERS=off in the environment turns them off regardless.
+  remindersEnabled Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+}
+
 model TeamSettings {
   id         Int     @id @default(1)
   /// FRC team number, if any. Shown as "Team 1619".

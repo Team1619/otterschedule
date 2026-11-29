@@ -81,7 +81,7 @@ describe("reading the roster", () => {
 
 describe("preview diff", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -107,6 +107,30 @@ describe("preview diff", () => {
     expect(d.deactivate.map((p) => p.id)).toEqual(["g"]);
     expect(d.reactivate.map((x) => x.person.id)).toEqual(["b"]);
     expect(d.unchanged).toBe(1);
+  });
+});
+
+describe("the admin column", () => {
+  const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
+    id: "p", email: "a@team1619.test", displayName: "A B", kind: "VOLUNTEER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    memberships: [], ...over,
+  });
+
+  it("is optional: without it, rows carry no admin value and admin rights are left as they are", () => {
+    const { rows } = read("A B,a@team1619.test,volunteer,,,,,");
+    expect(rows[0].admin).toBeUndefined();
+    expect(diffRoster([person({ isAdmin: true })], rows).unchanged).toBe(1);
+  });
+
+  it("grants and removes admin rights for any kind of person", () => {
+    const r = readRoster(
+      `${HEADER},admin\nA B,a@team1619.test,volunteer,,,,,,yes\nC D,c@team1619.test,member,Fabrication,,,,,`,
+      opts,
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map((x) => x.admin)).toEqual([true, false]);
+    const d = diffRoster([person({}), person({ id: "c", email: "c@team1619.test", displayName: "C D", kind: "MEMBER", isAdmin: true, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }] })], r.rows);
+    expect(d.update.map((u) => u.changes)).toEqual([["becomes an admin"], ["no longer an admin"]]);
   });
 });
 

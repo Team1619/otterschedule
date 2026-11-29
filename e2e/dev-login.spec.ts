@@ -62,8 +62,14 @@ test("meal coordinator sees only meals, and cannot sign up", async ({ page }) =>
   expect((await page.goto("/my-shifts"))?.status()).toBe(404);
 });
 
-test("sign out returns to the login page", async ({ page }) => {
+test("sign out, from the account menu, returns to the login page", async ({ page }) => {
   await signInAs(page, "member");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden(); // inside the closed menu
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden();
+  await page.getByRole("button", { name: /^Account: / }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/");

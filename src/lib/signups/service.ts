@@ -15,7 +15,8 @@ import type { RuleShift, RuleSignup, Warning } from "@/lib/rules/types";
 import { weekOf, type WeeklyPerson } from "@/lib/rules/weekly";
 import { addDays, formatDateOnly, isDateOnly, parseDateOnly } from "@/lib/dates";
 import { dropAlert, twoMentorAlert } from "@/lib/slack/messages";
-import { appUrl, plannersWebhook, sendSlack, type SlackMessage } from "@/lib/slack/send";
+import { plannersWebhook } from "@/lib/app-settings";
+import { appUrl, sendSlack, type SlackMessage } from "@/lib/slack/send";
 import { atCap, capMessage, targetsOf } from "@/lib/rules/targets";
 import { refuseShift, refuseSignup, type Reason } from "./policy";
 import { invalidSlots, planRepeat, type RepeatPlan, type Slot } from "./repeat";
@@ -231,7 +232,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
     });
     if (after < min) {
       notify({
-        webhook: plannersWebhook(),
+        webhook: await plannersWebhook(),
         text: twoMentorAlert({ shift, mentors: after, min, droppedBy: s.person.displayName, appUrl: appUrl(), shiftId: shift.id }),
       });
     }
@@ -245,7 +246,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
       orderBy: { role: "asc" },
     });
     notify({
-      webhook: s.subteam.slackWebhookUrl ?? plannersWebhook(),
+      webhook: s.subteam.slackWebhookUrl ?? (await plannersWebhook()),
       text: dropAlert({
         shift,
         personName: s.person.displayName,

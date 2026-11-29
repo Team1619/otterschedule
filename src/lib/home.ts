@@ -11,13 +11,14 @@ const LEAD_LABEL: Partial<Record<MembershipRole, string>> = {
 
 /**
  * The role line: the person type, then each lead role with its subteam ("Fabrication Lead"),
- * then "Planner" and "Meal coordinator" where they apply. E.g. "Member · Fabrication Lead",
+ * then "Planner", "Meal coordinator" and "Admin" where they apply. E.g. "Member · Fabrication Lead",
  * "Mentor · Robot Software Lead Mentor · Planner".
  */
 export function roleLine(v: {
   kind: PersonKind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  isAdmin?: boolean;
   memberships: { role: MembershipRole; isPrimary: boolean; subteam: { name: string } }[];
 }): string {
   const leads = [...v.memberships]
@@ -29,6 +30,7 @@ export function roleLine(v: {
     // Planner rights need a mentor: a flag on anyone else means nothing.
     ...(v.isPlanner && v.kind === "MENTOR" ? ["Planner"] : []),
     ...(v.isMealCoordinator ? ["Meal coordinator"] : []),
+    ...(v.isAdmin ? ["Admin"] : []),
   ].join(" · ");
 }
 
