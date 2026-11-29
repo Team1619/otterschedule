@@ -86,6 +86,17 @@ never the only protection.
   that, admins grant and remove the role in the app or through the roster CSV's optional
   `admin` column. Nobody can remove their own admin rights.
 
+## Signing in
+
+- No passwords. People sign in with a provider an admin has set up (Google, or any OpenID
+  Connect provider), or Google from the server's environment.
+- Whatever the provider, the account's email must be verified and on the team's email domain
+  (`ROSTER_EMAIL_DOMAIN`), and belong to a person who is active on the roster. Anyone else is
+  turned away with a message to ask a planner.
+- A provider that never says an address is verified (Microsoft Entra ID, for one) can be
+  trusted by an admin; the domain and roster checks still apply.
+- A person deactivated on the roster loses access on their next request.
+
 ## Privacy
 
 Most users of an FRC team's app are minors. OtterSchedule keeps the least data that works:

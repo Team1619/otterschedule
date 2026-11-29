@@ -4,20 +4,41 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { devLoginPlugin } from "@/lib/dev-login-plugin";
-import { googleConfig } from "@/lib/google";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { rosterEmailDomain } from "@/lib/roster/config";
+import { activeProviders, mapProfile, type ProviderRow } from "@/lib/sign-in/providers";
 
 /** Roster emails are stored lower-case; compare sign-in emails the same way. */
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-const google = googleConfig();
-
-export const auth = betterAuth({
+/**
+ * Better Auth with the given sign-in providers. No passwords (email-and-password stays off).
+ * Whatever the provider, only verified accounts on the roster email domain that belong to an
+ * active roster member get in (the hooks below, and mapProfile in sign-in/providers.ts).
+ */
+export function buildAuth(providers: ProviderRow[]) {
+  // Only a provider needs the roster domain (and refuses to start without it).
+  const domain = providers.length ? rosterEmailDomain() : "";
+  const google = providers.find((p) => p.kind === "GOOGLE");
+  const oidc = providers.filter((p) => p.kind === "OIDC");
+  return betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
-  // No passwords (email-and-password stays off). Google sign-in is on when the env vars are
-  // set; only accounts on the roster email domain on the active roster get in.
-  socialProviders: google ? { google } : {},
+  socialProviders: google
+    ? {
+        google: {
+          clientId: google.clientId,
+          clientSecret: google.clientSecret!,
+          // A hint to Google's account chooser; the checks below decide who gets in.
+          hd: domain,
+          prompt: "select_account" as const,
+          // Better Auth's default scopes: exactly openid, email and profile. Never the picture.
+          mapProfileToUser: (profile: { name?: string; email?: string; email_verified?: boolean; hd?: string }) =>
+            mapProfile(google, profile, domain),
+        },
+      }
+    : {},
   trustedOrigins: process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : [],
   advanced: {
     // Privacy: keep the least data that works. Sessions do not record IP addresses.
@@ -58,5 +79,37 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [...(isDevLoginEnabled() ? [devLoginPlugin()] : []), nextCookies()],
-});
+  plugins: [
+    ...(isDevLoginEnabled() ? [devLoginPlugin()] : []),
+    ...(oidc.length
+      ? [
+          genericOAuth({
+            config: oidc.map((p) => ({
+              providerId: p.slug,
+              name: p.label,
+              clientId: p.clientId,
+              clientSecret: p.clientSecret!,
+              discoveryUrl: p.discoveryUrl ?? undefined,
+              authorizationUrl: p.authorizationUrl ?? undefined,
+              tokenUrl: p.tokenUrl ?? undefined,
+              userInfoUrl: p.userInfoUrl ?? undefined,
+              scopes: p.scopes.split(" "),
+              pkce: true,
+              // OpenID Connect's stable subject, the same whether endpoints come from discovery or are typed in.
+              accountSubject: ({ profile }: { profile: Record<string, unknown> }) => String(profile.sub ?? ""),
+              mapProfileToUser: (profile: Record<string, unknown>) => mapProfile(p, profile, domain),
+            })),
+          }),
+        ]
+      : []),
+    nextCookies(),
+  ],
+  });
+}
+
+/**
+ * Better Auth with only the environment's sign-in (Google from GOOGLE_CLIENT_ID and
+ * GOOGLE_CLIENT_SECRET). Sessions, sign-out and the dev login do not depend on providers, so
+ * they use this; signing in with a provider goes through getAuth() (sign-in/runtime.ts).
+ */
+export const auth = buildAuth(activeProviders([], process.env));

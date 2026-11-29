@@ -4,25 +4,25 @@ import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { kindLabel, roleLabel } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
-import { googleEnabled } from "@/lib/google";
+import { signInButtons } from "@/lib/sign-in/runtime";
 import { rosterEmailDomain } from "@/lib/roster/config";
 import { TeamLogo } from "@/components/team-logo";
 import { getBrand } from "@/lib/brand/assets";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { devSignIn } from "./actions";
-import { signInWithGoogle } from "./google-action";
+import { signInWithProvider } from "./provider-action";
 
 export const dynamic = "force-dynamic";
 
 const errors = (domain: string): Record<string, string> => ({
-  "not-on-roster": `That Google account is not on the team roster, or it has been deactivated. Use your ${domain} account, or ask a planner.`,
-  google: "Google sign-in did not start. Try again.",
+  "not-on-roster": `That account is not on the team roster, or it has been deactivated. Use your ${domain} account, or ask a planner.`,
+  provider: "Sign-in did not start. Try again, or ask an admin to check the sign-in settings.",
 });
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getViewer()) redirect("/");
-  const [team, brand, code] = await Promise.all([getTeam(), getBrand(), searchParams.then((p) => p.error)]);
+  const [team, brand, buttons, code] = await Promise.all([getTeam(), getBrand(), signInButtons(), searchParams.then((p) => p.error)]);
   const domain = rosterEmailDomain();
   const ERRORS = errors(domain);
   const error = ERRORS[code ?? ""] ?? (code ? ERRORS["not-on-roster"] : null);
@@ -38,20 +38,25 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {team.teamNumber ? ` · ${team.teamName}` : ""}
           </p>
         </div>
-        <p className="text-body-l text-on-surface">Sign in with your {domain} Google account.</p>
+        <p className="text-body-l text-on-surface">Sign in with your {domain} account.</p>
         {error && (
           <Banner tone="error" role="alert" className="py-3">
             <span data-testid="login-error">{error}</span>
           </Banner>
         )}
-        {googleEnabled() ? (
-          <form action={signInWithGoogle}>
-            <Button type="submit" size="lg" className="w-full" data-testid="google-sign-in">
-              Sign in with Google
-            </Button>
-          </form>
+        {buttons.length ? (
+          <div className="space-y-3" data-testid="sign-in-providers">
+            {buttons.map((b) => (
+              <form key={b.slug} action={signInWithProvider}>
+                <input type="hidden" name="provider" value={b.slug} />
+                <Button type="submit" size="lg" variant={b.style} icon={b.icon} className="w-full" data-testid={`sign-in-${b.slug}`}>
+                  {b.label}
+                </Button>
+              </form>
+            ))}
+          </div>
         ) : (
-          <Banner tone="info">Google sign-in is turned on once the team&apos;s Google client is set up.</Banner>
+          <Banner tone="info">Sign-in is turned on once an admin sets up a sign-in provider.</Banner>
         )}
       </Card>
       {isDevLoginEnabled() && <DevLogin />}

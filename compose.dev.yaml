@@ -38,6 +38,9 @@ services:
       TEAM_NUMBER: "1619"
       TEAM_NAME: Up-A-Creek Robotics
       TEAM_COLOR: "#6f94e6"
+    # The sign-in e2e test runs a fake OpenID Connect provider on the host; the app reaches it here.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:3000:3000" # localhost only: the dev login must not be reachable from the network
     healthcheck:

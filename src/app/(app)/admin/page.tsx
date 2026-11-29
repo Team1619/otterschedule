@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { getAppSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { signInButtons } from "@/lib/sign-in/runtime";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 
@@ -11,10 +12,11 @@ export const dynamic = "force-dynamic";
 /** Running the app itself. Admins only; nothing here shows people's signups or data. */
 export default async function AdminPage() {
   await requireAdmin();
-  const [team, settings, admins] = await Promise.all([
+  const [team, settings, admins, buttons] = await Promise.all([
     getTeam(),
     getAppSettings(),
     prisma.person.count({ where: { isAdmin: true, active: true } }),
+    signInButtons(),
   ]);
   const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
     { href: "/admin/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color`, icon: "palette" },
@@ -23,6 +25,12 @@ export default async function AdminPage() {
       title: "Notifications",
       detail: `Planners' Slack webhook ${settings.plannersWebhook ? "set" : "not set"} · reminders ${settings.remindersEnabled ? "on" : "off"}`,
       icon: "notifications",
+    },
+    {
+      href: "/admin/sign-in",
+      title: "Sign-in",
+      detail: buttons.length ? `On the sign-in page: ${buttons.map((b) => b.label).join(", ")}` : "No sign-in provider yet",
+      icon: "login",
     },
     { href: "/admin/admins", title: "Admins", detail: `${admins} in the app`, icon: "admin_panel_settings" },
   ];
