@@ -121,7 +121,7 @@ test("meal headcounts: right counts for the coordinator, no names anywhere in th
     const lunch = page.locator('[data-testid="meal-row"][data-date="2027-02-06"][data-meal="LUNCH"]');
     const dinner = page.locator('[data-testid="meal-row"][data-date="2027-02-06"][data-meal="DINNER"]');
     await expect(lunch.getByTestId("meal-total")).toHaveText("3");
-    await expect(lunch).toContainText("2 / 1");
+    await expect(lunch).toContainText("2 members, 1 mentor");
     await expect(dinner.getByTestId("meal-total")).toHaveText("1");
 
     const body = await (await page.request.get("/meals?week=2027-02-01")).text();
