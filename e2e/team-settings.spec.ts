@@ -42,7 +42,7 @@ test("an admin renames the team; titles, sign-in page and calendar feed follow",
   const visitor = await browser.newPage();
   await visitor.goto("/login");
   await expect(visitor.getByTestId("login-team")).toHaveText("Riverside Robotics Club");
-  await expect(visitor.getByText("Sign in with your team1619.test Google account.")).toBeVisible();
+  await expect(visitor.getByText("Sign in with your team1619.test account.")).toBeVisible();
   await visitor.close();
 });
 
