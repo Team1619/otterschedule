@@ -3,6 +3,8 @@ import { ActionForm } from "@/components/action-form";
 import { BackLink } from "@/components/back-link";
 import { Banner } from "@/components/m3";
 import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
+import { Avatar, photoUrl } from "@/components/avatar";
+import { plannerRemovePhoto, plannerSubteamsToRoster } from "../actions";
 import { prisma } from "@/lib/db";
 import { PersonWeek } from "@/components/person-week";
 import { mondayOf, pickDate } from "@/lib/calendar/weeks";
@@ -31,14 +33,23 @@ export default async function PlannerPersonPage({
   const { week, added } = await searchParams;
   const addedCount = Number.parseInt(added ?? "", 10);
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
+  const profile = await prisma.person.findUniqueOrThrow({
+    where: { id: person.id },
+    select: { rosterName: true, nameChosen: true, pronouns: true, subteamsChosen: true, photo: { select: { hash: true } } },
+  });
 
   return (
     <section className="space-y-6">
       <div className="space-y-1 pt-2">
         <BackLink href="/planner/people" label="People" />
-        <h1 className="text-headline-s text-on-surface" data-testid="person-name">
-          {person.displayName}
-        </h1>
+        <div className="flex items-center gap-3">
+          <Avatar name={person.displayName} src={photoUrl(person.id, profile.photo?.hash)} />
+          <h1 className="text-headline-s text-on-surface" data-testid="person-name">
+            {person.displayName}
+            {profile.pronouns && <span className="text-title-m text-on-surface-variant"> ({profile.pronouns})</span>}
+          </h1>
+        </div>
+        {profile.nameChosen && <p className="text-body-m text-on-surface-variant">Roster name: {profile.rosterName}</p>}
         <p className="text-body-m text-on-surface-variant">
           {kindLabel(person.kind)} · {person.email}
           {person.active ? "" : " · Inactive"}
@@ -66,6 +77,25 @@ export default async function PlannerPersonPage({
             confirmLabel: "Turn off",
           }}
           testId="planner-reset-link"
+        >
+          <input type="hidden" name="personId" value={person.id} />
+        </ActionForm>
+      )}
+      {profile.subteamsChosen && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-body-m text-on-surface-variant">They set their own subteams, so roster imports leave them alone.</p>
+          <ActionForm action={plannerSubteamsToRoster} submitLabel="Use the roster's subteams" submitVariant="text" className="space-y-0">
+            <input type="hidden" name="personId" value={person.id} />
+          </ActionForm>
+        </div>
+      )}
+      {profile.photo && (
+        <ActionForm
+          action={plannerRemovePhoto}
+          submitLabel="Remove their picture"
+          submitVariant="text"
+          submitIcon="delete"
+          confirm={{ title: "Remove their picture?", body: "Their initials show instead. They can upload another.", confirmLabel: "Remove" }}
         >
           <input type="hidden" name="personId" value={person.id} />
         </ActionForm>

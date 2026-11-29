@@ -86,6 +86,19 @@ never the only protection.
   that, admins grant and remove the role in the app or through the roster CSV's optional
   `admin` column. Nobody can remove their own admin rights.
 
+## Settings
+
+Everyone signed in has Settings, from the account menu, and changes only their own:
+
+- A preferred name, shown everywhere in the app. The roster name stays the official one:
+  imports keep updating it, planners see it, and it never replaces the preferred name. Blank
+  goes back to the roster name.
+- Pronouns and a picture (PNG, JPEG or WebP, 1 MB at most).
+- Members and mentors: their primary and secondary subteams. From then on roster imports
+  leave their subteams alone, until a planner hands them back to the roster. Nobody leaves a
+  subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they
+  leave move to their new primary subteam.
+
 ## Signing in
 
 - No passwords. People sign in with a provider an admin has set up (Google, or any OpenID
@@ -101,9 +114,10 @@ never the only protection.
 
 Most users of an FRC team's app are minors. OtterSchedule keeps the least data that works:
 
-- **Stored per person:** name, team email, kind, subteams and roles, planner and meal
-  coordinator flags, signups, skill sign-offs from the skills import, the private calendar
-  token, and, for mentors, who approved them. No phone numbers, birth dates, addresses, diets or
+- **Stored per person:** the roster name and, if they choose one, a preferred name; team
+  email; kind; subteams and roles; planner, meal coordinator and admin flags; signups; skill
+  sign-offs from the skills import; the private calendar token; for mentors, who approved
+  them. Optional, set by the person: pronouns and a picture. No phone numbers, birth dates, addresses, diets or
   allergies.
 - **Drop reasons and notes:** mentors and planners only.
 - **Emails:** planners only.
@@ -114,6 +128,12 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
   linked to anyone on the roster, and shown only on the Meals page.
 - **Calendar feeds:** the parent feed carries only that member's shift times and subteam. The
   subteam feed lists names, never reasons or emails. Feed requests are not logged.
+- **Pictures:** copied once from the sign-in provider (Google, or an OpenID Connect
+  `picture`) when the person has none, or uploaded by them; the provider's address is not
+  kept. Shown only to signed-in people; never in calendar feeds, Slack, exports or the meals
+  page. Removing a picture stops the import for good; a planner can remove anyone's.
+- **Pronouns:** shown next to the person's name to signed-in people only; never in feeds,
+  Slack or exports.
 - **Development:** fake data only, on laptops, in tests and in the repository.
 
 Each of these has a test, and a new view of people's data needs one too.

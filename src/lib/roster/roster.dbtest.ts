@@ -21,7 +21,7 @@ function toCsv(people: CurrentPerson[]): string {
   const line = (p: CurrentPerson) => {
     const primary = p.memberships.find((m) => m.isPrimary);
     const secondary = p.memberships.filter((m) => !m.isPrimary).map((m) => m.subteam);
-    return [p.displayName, p.email, p.kind.toLowerCase(), primary?.subteam ?? "", secondary.join(";"), role(primary?.role ?? "NONE"), p.isPlanner ? "yes" : "", p.isMealCoordinator ? "yes" : ""]
+    return [p.rosterName, p.email, p.kind.toLowerCase(), primary?.subteam ?? "", secondary.join(";"), role(primary?.role ?? "NONE"), p.isPlanner ? "yes" : "", p.isMealCoordinator ? "yes" : ""]
       .map((v) => (v.includes(",") ? `"${v}"` : v))
       .join(",");
   };
@@ -52,6 +52,27 @@ afterAll(async () => {
 });
 
 describe("roster import", () => {
+  it("keeps a preferred name and the subteams a person chose, while the roster name follows the file", async () => {
+    const p = original.find((x) => x.kind === "MEMBER" && x.memberships.length === 1 && x.memberships[0].role === "NONE")!;
+    const other = subteamNames.find((n) => n !== p.memberships[0].subteam)!;
+    const otherId = (await prisma.subteam.findFirstOrThrow({ where: { seasonId, name: other } })).id;
+    try {
+      await prisma.person.update({ where: { id: p.id }, data: { displayName: "Ace Example", nameChosen: true, subteamsChosen: true } });
+      await prisma.subteamMembership.deleteMany({ where: { personId: p.id } });
+      await prisma.subteamMembership.create({ data: { personId: p.id, subteamId: otherId, isPrimary: true } });
+
+      const renamed = original.map((x) => (x.id === p.id ? { ...x, rosterName: `${x.rosterName} Renamed` } : x));
+      await applyRoster(prisma, { seasonId, rows: rowsOf(toCsv(renamed)), actor: { id: null } });
+      const after = await prisma.person.findUniqueOrThrow({
+        where: { id: p.id },
+        select: { displayName: true, rosterName: true, memberships: { select: { subteam: { select: { name: true } } } } },
+      });
+      expect(after).toEqual({ displayName: "Ace Example", rosterName: `${p.rosterName} Renamed`, memberships: [{ subteam: { name: other } }] });
+    } finally {
+      await prisma.person.update({ where: { id: p.id }, data: { displayName: p.rosterName, nameChosen: false, subteamsChosen: false } });
+    }
+  });
+
   it("re-importing the current roster changes nothing", async () => {
     const s = await applyRoster(prisma, { seasonId, rows: rowsOf(toCsv(original)), actor: { id: null } });
     expect(s).toEqual({ added: 0, updated: 0, reactivated: 0, deactivated: 0, signupsDropped: 0, shiftsLeftShort: 0 });

@@ -1,0 +1,120 @@
+"use server";
+
+import { createHash } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import type { ActionState } from "@/components/action-form";
+import { audit } from "@/lib/audit";
+import { prisma } from "@/lib/db";
+import { canSignUp } from "@/lib/permissions";
+import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planSubteams, validatePhoto } from "@/lib/people/profile";
+import { getActiveSeason } from "@/lib/season";
+import { requireViewer } from "@/lib/session";
+
+// Every action here changes only the signed-in person: the id comes from the session.
+
+const done = (message: string): ActionState => {
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+};
+
+/** Preferred name (blank: the roster's) and pronouns. */
+export async function updateProfile(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireViewer();
+  const name = cleanPreferredName(form.get("preferredName"));
+  const pronouns = cleanPronouns(form.get("pronouns"));
+  const errors = [name, pronouns].flatMap((r) => (r.ok ? [] : [r.message]));
+  if (errors.length || !name.ok || !pronouns.ok) return { ok: false, errors };
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.person.findUniqueOrThrow({ where: { id: viewer.id }, select: { displayName: true, rosterName: true, nameChosen: true, pronouns: true } });
+    const data = { displayName: name.name ?? before.rosterName, nameChosen: name.name !== null, pronouns: pronouns.pronouns };
+    await tx.person.update({ where: { id: viewer.id }, data });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: "profile-update", before, after: data });
+  });
+  return done("Saved.");
+}
+
+export async function uploadPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireViewer();
+  const file = form.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose a picture." };
+  if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "The picture is larger than 1 MB. Use a smaller one." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const r = validatePhoto(bytes);
+  if (!r.ok) return { ok: false, message: r.message };
+  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  await prisma.$transaction(async (tx) => {
+    await tx.personPhoto.upsert({
+      where: { personId: viewer.id },
+      update: { contentType: r.contentType, data: bytes, hash, source: "UPLOAD" },
+      create: { personId: viewer.id, contentType: r.contentType, data: bytes, hash, source: "UPLOAD" },
+    });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: "photo-upload", after: { contentType: r.contentType, bytes: bytes.length } });
+  });
+  return done("Picture saved.");
+}
+
+/** Removes the picture and stops importing one from the sign-in provider. */
+export async function removePhoto(): Promise<ActionState> {
+  const viewer = await requireViewer();
+  await prisma.$transaction(async (tx) => {
+    await tx.personPhoto.deleteMany({ where: { personId: viewer.id } });
+    await tx.person.update({ where: { id: viewer.id }, data: { photoOptOut: true } });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: "photo-remove" });
+  });
+  return done("Picture removed.");
+}
+
+/** Lets the sign-in provider's picture come back at the next sign-in. */
+export async function allowProviderPhoto(): Promise<ActionState> {
+  const viewer = await requireViewer();
+  await prisma.person.update({ where: { id: viewer.id }, data: { photoOptOut: false } });
+  return done("Your sign-in picture will be used the next time you sign in.");
+}
+
+/**
+ * The person's own primary and secondary subteams. Roster imports leave them alone from now
+ * on. Upcoming signups under a subteam they leave move to their primary subteam.
+ */
+export async function updateSubteams(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireViewer();
+  if (!canSignUp(viewer)) return { ok: false, message: "Only members and mentors are on subteams." };
+  const season = await getActiveSeason();
+  if (!season) return { ok: false, message: "There is no active season." };
+  const seasonSubteams = await prisma.subteam.findMany({ where: { seasonId: season.id }, select: { id: true } });
+  const current = await prisma.subteamMembership.findMany({ where: { personId: viewer.id, subteam: { seasonId: season.id } } });
+  const plan = planSubteams({
+    current,
+    seasonSubteamIds: seasonSubteams.map((s) => s.id),
+    primary: String(form.get("primary") ?? ""),
+    secondary: form.getAll("secondary").map(String),
+  });
+  if (!plan.ok) return { ok: false, message: plan.message };
+  const now = new Date();
+  const wanted = [plan.primary, ...plan.secondary];
+  const moved = await prisma.$transaction(async (tx) => {
+    await tx.subteamMembership.deleteMany({ where: { personId: viewer.id, subteam: { seasonId: season.id }, subteamId: { notIn: wanted } } });
+    for (const subteamId of wanted) {
+      const role = current.find((m) => m.subteamId === subteamId)?.role ?? "NONE";
+      await tx.subteamMembership.upsert({
+        where: { personId_subteamId: { personId: viewer.id, subteamId } },
+        update: { isPrimary: subteamId === plan.primary },
+        create: { personId: viewer.id, subteamId, isPrimary: subteamId === plan.primary, role },
+      });
+    }
+    await tx.person.update({ where: { id: viewer.id }, data: { subteamsChosen: true } });
+    const rehomed = await tx.signup.updateMany({
+      where: { personId: viewer.id, status: "PLANNED", shift: { startsAt: { gt: now }, seasonId: season.id }, subteamId: { notIn: wanted } },
+      data: { subteamId: plan.primary },
+    });
+    await audit(tx, {
+      actorId: viewer.id,
+      entityType: "Person",
+      entityId: viewer.id,
+      action: "subteams-update",
+      before: current.map((m) => ({ subteamId: m.subteamId, isPrimary: m.isPrimary })),
+      after: { primary: plan.primary, secondary: plan.secondary, signupsMoved: rehomed.count },
+    });
+    return rehomed.count;
+  });
+  return done(moved ? `Subteams saved. ${moved} upcoming ${moved === 1 ? "signup moved" : "signups moved"} to your primary subteam.` : "Subteams saved.");
+}

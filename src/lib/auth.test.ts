@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 async function loadAuth(env: Record<string, string>) {
   vi.resetModules();
   vi.stubEnv("DATABASE_URL", "postgresql://unused:unused@127.0.0.1:1/unused");

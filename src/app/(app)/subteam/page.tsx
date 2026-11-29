@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { withPronouns } from "@/lib/people/profile";
 import { ActionForm } from "@/components/action-form";
 import { buttonVariants, Card, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
@@ -39,10 +40,10 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
   const fromWeek = iso(mondayOf(parseDateOnly(today < iso(season.startDate) ? iso(season.startDate) : today)));
   const members = await prisma.subteamMembership.findMany({
     where: { subteamId: subteam.id },
-    select: { personId: true, isPrimary: true, role: true, person: { select: { displayName: true, kind: true, active: true } } },
+    select: { personId: true, isPrimary: true, role: true, person: { select: { displayName: true, pronouns: true, kind: true, active: true } } },
     orderBy: { person: { displayName: "asc" } },
   });
-  const name = new Map(members.map((m) => [m.personId, m.person.displayName]));
+  const name = new Map(members.map((m) => [m.personId, withPronouns(m.person.displayName, m.person.pronouns)]));
   const checkMembers: SubteamMember[] = members.map((m) => ({
     personId: m.personId,
     kind: m.person.kind,

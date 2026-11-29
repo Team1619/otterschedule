@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { Avatar, photoUrl } from "@/components/avatar";
+import { withPronouns } from "@/lib/people/profile";
 import { Card, EmptyState, Icon, SectionHeader } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { MentorFlag } from "@/components/mentor-flag";
@@ -36,7 +38,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
       reason: true,
       reasonNote: true,
       subteam: { select: { name: true } },
-      person: { select: { displayName: true, kind: true, active: true } },
+      person: { select: { displayName: true, pronouns: true, kind: true, active: true, photo: { select: { hash: true } } } },
     },
     orderBy: { person: { displayName: "asc" } },
   });
@@ -86,9 +88,9 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
                 <ul className="divide-y divide-outline-variant">
                   {list.map((s) => (
                     <li key={s.personId} className="flex min-h-14 items-center gap-4 px-4 py-2">
-                      <Icon name={s.person.kind === "MENTOR" ? "supervisor_account" : "person"} className="text-on-surface-variant" />
+                      <Avatar name={s.person.displayName} src={photoUrl(s.personId, s.person.photo?.hash)} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-body-l text-on-surface">{s.person.displayName}</span>
+                        <span className="block text-body-l text-on-surface">{withPronouns(s.person.displayName, s.person.pronouns)}</span>
                         {s.reason === "LATE" && (
                           <span className="flex items-center gap-1 text-body-m text-on-surface-variant" data-testid="running-late">
                             <Icon name="directions_run" size={18} />

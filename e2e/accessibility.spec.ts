@@ -8,7 +8,7 @@ test.describe.configure({ timeout: 240_000 });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const ROUTES: Record<string, string[]> = {
-  member: ["/", "/my-shifts?week=2027-02-01", "/my-shifts/repeat", "/my-shifts/calendar-link", "/calendar?view=week&date=2027-02-08", "/calendar?view=month&date=2027-02-01", "/coverage?week=2027-02-01"],
+  member: ["/", "/my-shifts?week=2027-02-01", "/my-shifts/repeat", "/my-shifts/calendar-link", "/calendar?view=week&date=2027-02-08", "/calendar?view=month&date=2027-02-01", "/coverage?week=2027-02-01", "/settings"],
   "member-lead": ["/subteam", "/coverage?week=2027-02-01"],
   planner: [
     "/planner",
@@ -21,7 +21,7 @@ const ROUTES: Record<string, string[]> = {
     "/planner/calendar-changes",
     "/meals",
   ],
-  admin: ["/", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a", "/admin/sign-in"],
+  admin: ["/", "/settings", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a", "/admin/sign-in"],
 };
 
 async function shiftAndPerson() {

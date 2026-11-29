@@ -81,7 +81,19 @@ enum SpecialDateType {
 /// and role only. No birth dates, phone numbers, addresses, diets or allergies.
 model Person {
   id                String     @id @default(cuid())
+  /// The name shown everywhere: the person's preferred name when they set one, else rosterName.
   displayName       String
+  /// The name on the roster CSV. Every import updates it; it replaces displayName only while
+  /// the person has not chosen their own (nameChosen).
+  rosterName        String
+  nameChosen        Boolean    @default(false)
+  /// Optional, free text (e.g. "she/her"), set by the person. Shown to signed-in people only.
+  pronouns          String?
+  /// The person set their own subteams in Settings: roster imports leave them alone until a
+  /// planner hands them back to the roster.
+  subteamsChosen    Boolean    @default(false)
+  /// The person removed their picture: never import one from their sign-in provider again.
+  photoOptOut       Boolean    @default(false)
   email             String     @unique
   kind              PersonKind
   /// Mentors only: enforced by the CHECK constraint Person_planner_must_be_mentor
@@ -113,6 +125,7 @@ model Person {
   qualifications         QualificationGrant[] @relation("QualificationHolder")
   qualificationsImported QualificationGrant[] @relation("QualificationImportedBy")
   auditEntries           AuditLog[]
+  photo                  PersonPhoto?
   mealProvidersUpdated   MealProvider[]       @relation("MealProviderUpdatedBy")
 
   createdAt DateTime @default(now())
@@ -144,6 +157,25 @@ model QualificationGrant {
 
 /// The team running this instance. One row (id 1), edited by planners on Planner -> Team.
 /// Until it is saved the app uses TEAM_NUMBER, TEAM_NAME and TEAM_COLOR from the environment.
+enum PhotoSource {
+  PROVIDER
+  UPLOAD
+}
+
+/// A person's picture: copied from their sign-in provider, or uploaded in Settings. PNG, JPEG
+/// or WebP, 1 MB at most. Seen only by signed-in people; never in feeds, Slack or exports.
+model PersonPhoto {
+  personId    String      @id
+  person      Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  contentType String
+  data        Bytes
+  /// Short content hash, used in the image URL so browsers can cache it.
+  hash        String
+  source      PhotoSource
+
+  updatedAt DateTime @updatedAt
+}
+
 enum TeamAssetKind {
   LOGO
   LOGO_DARK

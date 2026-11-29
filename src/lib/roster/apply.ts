@@ -18,6 +18,9 @@ export async function currentRoster(db: PrismaClient, seasonId: string): Promise
       id: true,
       email: true,
       displayName: true,
+      rosterName: true,
+      nameChosen: true,
+      subteamsChosen: true,
       kind: true,
       active: true,
       isPlanner: true,
@@ -76,7 +79,12 @@ export async function applyRoster(
       const subteams = new Map(
         (await tx.subteam.findMany({ where: { seasonId: input.seasonId }, select: { id: true, name: true } })).map((s) => [s.name, s.id]),
       );
+      // Subteams a person chose in Settings stay theirs (until they become a volunteer).
+      const keepsOwnSubteams = (personId: string, row: RosterRow) =>
+        row.kind !== "VOLUNTEER" && !!current.find((p) => p.id === personId)?.subteamsChosen;
       const setMemberships = async (personId: string, row: RosterRow) => {
+        if (keepsOwnSubteams(personId, row)) return;
+        if (row.kind === "VOLUNTEER") await tx.person.update({ where: { id: personId }, data: { subteamsChosen: false } });
         const wanted = membershipsOf(row);
         await tx.subteamMembership.deleteMany({
           where: { personId, subteam: { seasonId: input.seasonId }, subteamId: { notIn: wanted.map((m) => subteams.get(m.subteam)!) } },
@@ -90,8 +98,10 @@ export async function applyRoster(
           });
         }
       };
-      const fields = (r: RosterRow) => ({
-        displayName: r.name,
+      // The roster name always follows the file; the shown name only while the person has not chosen one.
+      const fields = (r: RosterRow, nameChosen = false) => ({
+        rosterName: r.name,
+        ...(nameChosen ? {} : { displayName: r.name }),
         kind: r.kind,
         isPlanner: r.planner,
         isMealCoordinator: r.mealCoordinator,
@@ -101,7 +111,7 @@ export async function applyRoster(
 
       for (const row of diff.add) {
         const p = await tx.person.create({
-          data: { ...fields(row), email: row.email, ...(row.kind === "MENTOR" ? { approvedBy: "Roster import", approvedAt: now } : {}) },
+          data: { ...fields(row), displayName: row.name, email: row.email, ...(row.kind === "MENTOR" ? { approvedBy: "Roster import", approvedAt: now } : {}) },
         });
         await setMemberships(p.id, row);
         await audit(tx, { actorId, entityType: "Person", entityId: p.id, action: "roster-add", after: { ...fields(row), memberships: membershipsOf(row) } });
@@ -113,7 +123,7 @@ export async function applyRoster(
         const before = await tx.person.findUniqueOrThrow({ where: { id } });
         await tx.person.update({
           where: { id },
-          data: { ...fields(row), ...(row.kind === "MENTOR" && !before.approvedAt ? { approvedBy: "Roster import", approvedAt: now } : {}) },
+          data: { ...fields(row, before.nameChosen), ...(row.kind === "MENTOR" && !before.approvedAt ? { approvedBy: "Roster import", approvedAt: now } : {}) },
         });
         await setMemberships(id, row);
         await audit(tx, {
@@ -150,7 +160,7 @@ export async function applyRoster(
       // Someone moved off a subteam keeps their upcoming signups, under their new primary
       // subteam, so by-subteam counts stay right.
       for (const [id, row] of touched) {
-        if (!row.primarySubteam) continue;
+        if (!row.primarySubteam || keepsOwnSubteams(id, row)) continue;
         const mine = membershipsOf(row).map((m) => subteams.get(m.subteam)!);
         const moved = await tx.signup.updateMany({
           where: { personId: id, status: "PLANNED", shift: { startsAt: { gt: now }, seasonId: input.seasonId }, subteamId: { notIn: mine } },

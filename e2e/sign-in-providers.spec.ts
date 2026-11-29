@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, withDb } from "./helpers";
@@ -11,7 +13,8 @@ test.describe.configure({ mode: "serial" });
 let idp: Server;
 let port = 0;
 /** Who the fake provider says is signing in. */
-let profile: { sub: string; email: string; name: string; email_verified?: boolean } = { sub: "", email: "", name: "" };
+let profile: { sub: string; email: string; name: string; email_verified?: boolean; picture?: string } = { sub: "", email: "", name: "" };
+const PICTURE = readFileSync(path.join(import.meta.dirname, "fixtures", "example-icon.png"));
 
 test.beforeAll(async () => {
   idp = createServer((req, res) => {
@@ -23,6 +26,8 @@ test.beforeAll(async () => {
       res.writeHead(302, { location: back.toString() }).end();
     } else if (url.pathname === "/token") {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ access_token: "fake-access", token_type: "Bearer", expires_in: 3600 }));
+    } else if (url.pathname === "/picture.png") {
+      res.writeHead(200, { "content-type": "image/png" }).end(PICTURE);
     } else if (url.pathname === "/userinfo") {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(profile));
     } else res.writeHead(404).end();
@@ -76,12 +81,28 @@ test("an admin adds a provider: its secret is stored encrypted and its button ap
   await expect(page.getByTestId("sign-in-test-idp")).toHaveText("Sign in with Test IdP");
 });
 
-test("a roster member signs in through the provider when it says the address is verified", async ({ page }) => {
-  const person = (await withDb((db) => db.query(`select email, "displayName" from "Person" where kind = 'MENTOR' and active order by "displayName" limit 1`))).rows[0];
-  profile = { sub: "idp-1", email: person.email, name: person.displayName, email_verified: true };
-  await signInWithTestIdp(page);
-  await expect(page).toHaveURL("http://localhost:3000/");
-  await expect(page.getByTestId("viewer-name")).toContainText(person.displayName);
+test("a roster member signs in through the provider when it says the address is verified; their picture is copied in", async ({ page }) => {
+  const person = (await withDb((db) => db.query(`select id, email, "displayName" from "Person" where kind = 'MENTOR' and active order by "displayName" limit 1`))).rows[0];
+  await withDb((db) => db.query(`delete from "PersonPhoto" where "personId" = $1`, [person.id]));
+  profile = { sub: "idp-1", email: person.email, name: person.displayName, email_verified: true, picture: `http://host.docker.internal:${port}/picture.png` };
+  try {
+    await signInWithTestIdp(page);
+    await expect(page).toHaveURL("http://localhost:3000/");
+    await expect(page.getByTestId("viewer-name")).toContainText(person.displayName);
+    // The picture is copied just after the session starts: wait for it.
+    await expect.poll(async () => (await withDb((db) => db.query(`select 1 from "PersonPhoto" where "personId" = $1`, [person.id]))).rowCount).toBe(1);
+    const stored = await withDb(async (db) => ({
+      photo: (await db.query(`select source, "contentType" from "PersonPhoto" where "personId" = $1`, [person.id])).rows,
+      // The provider's address is not kept once the picture is copied.
+      image: (await db.query(`select u.image from "user" u join "Person" p on p."userId" = u.id where p.id = $1`, [person.id])).rows[0].image,
+    }));
+    expect(stored).toEqual({ photo: [{ source: "PROVIDER", contentType: "image/png" }], image: null });
+    await page.reload();
+    await expect(page.getByTestId("viewer-name").getByTestId("avatar-photo")).toBeVisible();
+  } finally {
+    await withDb((db) => db.query(`delete from "PersonPhoto" where "personId" = $1`, [person.id]));
+    profile.picture = undefined;
+  }
 });
 
 test("an unverified address, or one not on the roster, is turned away", async ({ page }) => {

@@ -25,8 +25,8 @@ beforeAll(async () => {
   await cleanup();
   seasonId = (await prisma.season.findFirstOrThrow({ where: { isActive: true } })).id;
   expect(seasonId).toBeTruthy();
-  await prisma.person.create({ data: { email: emails[0], displayName: "Gate Active", kind: "MEMBER" } });
-  await prisma.person.create({ data: { email: emails[1], displayName: "Gate Inactive", kind: "MEMBER", active: false } });
+  await prisma.person.create({ data: { email: emails[0], displayName: "Gate Active", rosterName: "Gate Active", kind: "MEMBER" } });
+  await prisma.person.create({ data: { email: emails[1], displayName: "Gate Inactive", rosterName: "Gate Inactive", kind: "MEMBER", active: false } });
 });
 afterAll(async () => {
   await cleanup();
@@ -56,18 +56,21 @@ describe("sign-in gate", () => {
     expect(await prisma.user.count({ where: { email: emails[0] } })).toBe(0);
   });
 
-  it("an active roster member gets an account linked to their Person, with no picture, and a session without IP or browser", async () => {
+  it("an active roster member gets an account linked to their Person, and a session without IP or browser; the picture's address goes once the session starts", async () => {
     const user = await create("Gate.Active@Team1619.test".toLowerCase());
     expect(user).toBeTruthy();
     const row = await prisma.user.findUniqueOrThrow({ where: { email: emails[0] } });
-    expect(row.image).toBeNull();
     const person = await prisma.person.findUniqueOrThrow({ where: { email: emails[0] } });
     expect(person.userId).toBe(row.id);
+    // Opted out of pictures, so the first session clears the address without fetching it.
+    await prisma.person.update({ where: { id: person.id }, data: { photoOptOut: true } });
 
     const session = await (await adapter()).createSession(row.id);
     expect(session).toBeTruthy();
     const stored = await prisma.session.findFirstOrThrow({ where: { userId: row.id } });
     expect(stored).toMatchObject({ ipAddress: null, userAgent: null });
+    await expect.poll(async () => (await prisma.user.findUniqueOrThrow({ where: { id: row.id } })).image).toBeNull();
+    expect(await prisma.personPhoto.count({ where: { personId: person.id } })).toBe(0);
   });
 
   it("once deactivated, the same person gets no new session", async () => {

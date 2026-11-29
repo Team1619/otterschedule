@@ -244,6 +244,7 @@ export interface OidcProfile {
   email_verified?: boolean | string;
   hd?: string;
   preferred_username?: string;
+  picture?: string;
 }
 
 /**
@@ -260,10 +261,14 @@ export function isVerified(p: Pick<ProviderRow, "kind" | "trustEmails">, profile
   return claimed || p.trustEmails;
 }
 
-/** Name and email only, never a picture. */
+/**
+ * Name, email and the picture's address. The picture is copied in once at sign-in
+ * (people/photo-import.ts) and the address is then cleared; nothing else is kept.
+ */
 export function mapProfile(p: Pick<ProviderRow, "kind" | "trustEmails">, profile: OidcProfile, domain: string) {
   const email = (profile.email ?? "").toLowerCase();
-  return { name: profile.name ?? profile.preferred_username ?? email, email, emailVerified: isVerified(p, profile, domain), image: undefined };
+  const image = typeof profile.picture === "string" && /^https?:\/\//.test(profile.picture) ? profile.picture : undefined;
+  return { name: profile.name ?? profile.preferred_username ?? email, email, emailVerified: isVerified(p, profile, domain), image };
 }
 
 /** A stable fingerprint of the providers in use, to know when Better Auth must be rebuilt. */

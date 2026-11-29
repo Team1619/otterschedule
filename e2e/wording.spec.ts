@@ -24,6 +24,7 @@ const ROUTES = [
   "/planner/templates",
   "/planner/season",
   "/planner/calendar-changes",
+  "/settings",
   "/admin",
   "/admin/team",
   "/admin/notifications",
@@ -93,7 +94,7 @@ test("People search: a type word lists that type, and \"students\" means members
   const kinds = async (q: string) => {
     await page.goto(`/planner/people?q=${q}`);
     const rows = await page.getByTestId("people").locator("li").allInnerTexts();
-    return { count: rows.length, kinds: [...new Set(rows.map((r) => r.split("\n")[1].split(" · ")[0]))] };
+    return { count: rows.length, kinds: [...new Set(rows.map((r) => r.trim().split("\n").at(-1)!.split(" · ")[0]))] };
   };
   const members = await kinds("members");
   expect(members).toEqual({ count: 40, kinds: ["Member"] });
