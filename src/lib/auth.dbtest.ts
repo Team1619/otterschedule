@@ -13,7 +13,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 const google = { method: "oauth" as const, oauth: { providerId: "google" } };
-const emails = ["gate.active@team1619.test", "gate.inactive@team1619.test", "gate.stranger@team1619.test"];
+const emails = ["gate.active@team1619.test", "gate.inactive@team1619.test", "gate.stranger@team1619.test", "gate.outsider@elsewhere.test"];
 let seasonId: string;
 
 async function cleanup() {
@@ -38,10 +38,18 @@ const create = async (email: string, emailVerified = true) =>
   (await adapter()).createUser({ email, name: "From Google", emailVerified, image: "https://example.com/photo.jpg" }, google);
 
 describe("sign-in gate", () => {
-  it("someone not on the roster gets no account", async () => {
-    const user = await create(emails[2]).catch(() => null);
+  it("someone on the team's domain but not on the roster joins as a person waiting for approval", async () => {
+    const user = await create(emails[2]);
+    expect(user).toBeTruthy();
+    const person = await prisma.person.findUniqueOrThrow({ where: { email: emails[2] } });
+    expect(person).toMatchObject({ pending: true, onboarded: false, kind: "MEMBER", isPlanner: false, isAdmin: false, displayName: "From Google" });
+  });
+
+  it("an address outside the team's domain gets no account", async () => {
+    const user = await create(emails[3]).catch(() => null);
     expect(user).toBeNull();
-    expect(await prisma.user.count({ where: { email: emails[2] } })).toBe(0);
+    expect(await prisma.user.count({ where: { email: emails[3] } })).toBe(0);
+    expect(await prisma.person.count({ where: { email: emails[3] } })).toBe(0);
   });
 
   it("a deactivated roster member gets no account", async () => {

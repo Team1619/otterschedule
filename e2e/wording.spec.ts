@@ -25,6 +25,7 @@ const ROUTES = [
   "/planner/season",
   "/planner/calendar-changes",
   "/settings",
+  "/planner/requests",
   "/admin",
   "/admin/team",
   "/admin/notifications",

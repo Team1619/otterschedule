@@ -40,14 +40,15 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
   const fromWeek = iso(mondayOf(parseDateOnly(today < iso(season.startDate) ? iso(season.startDate) : today)));
   const members = await prisma.subteamMembership.findMany({
     where: { subteamId: subteam.id },
-    select: { personId: true, isPrimary: true, role: true, person: { select: { displayName: true, pronouns: true, kind: true, active: true } } },
+    select: { personId: true, isPrimary: true, role: true, person: { select: { displayName: true, pronouns: true, kind: true, active: true, pending: true } } },
     orderBy: { person: { displayName: "asc" } },
   });
   const name = new Map(members.map((m) => [m.personId, withPronouns(m.person.displayName, m.person.pronouns)]));
   const checkMembers: SubteamMember[] = members.map((m) => ({
     personId: m.personId,
     kind: m.person.kind,
-    active: m.person.active,
+    // Someone waiting for approval is not on the team yet.
+    active: m.person.active && !m.person.pending,
     isPrimary: m.isPrimary,
     role: m.role,
   }));
@@ -64,7 +65,7 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
     })).map((m) => m.personId),
   );
   const notActive = members
-    .filter((m) => m.isPrimary && m.person.kind === "MEMBER" && m.person.active && !missing.includes(m.personId))
+    .filter((m) => m.isPrimary && m.person.kind === "MEMBER" && m.person.active && !m.person.pending && !missing.includes(m.personId))
     .map((m) => {
       const failing = weeks
         .map((w) => checkWeek({ id: m.personId, kind: "MEMBER", isLeadOrAssistant: leadRoles.has(m.personId) }, w, ruleShifts, ruleSignups, season))

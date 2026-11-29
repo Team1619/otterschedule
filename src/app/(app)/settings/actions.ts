@@ -6,7 +6,9 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { canSignUp } from "@/lib/permissions";
-import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planSubteams, validatePhoto } from "@/lib/people/profile";
+import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planRoleRequest, planSubteams, validatePhoto } from "@/lib/people/profile";
+import { recordRoleRequest } from "@/lib/people/requests";
+import { applyOwnSubteams } from "@/lib/people/subteams";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 
@@ -89,32 +91,40 @@ export async function updateSubteams(_prev: ActionState, form: FormData): Promis
     secondary: form.getAll("secondary").map(String),
   });
   if (!plan.ok) return { ok: false, message: plan.message };
-  const now = new Date();
-  const wanted = [plan.primary, ...plan.secondary];
   const moved = await prisma.$transaction(async (tx) => {
-    await tx.subteamMembership.deleteMany({ where: { personId: viewer.id, subteam: { seasonId: season.id }, subteamId: { notIn: wanted } } });
-    for (const subteamId of wanted) {
-      const role = current.find((m) => m.subteamId === subteamId)?.role ?? "NONE";
-      await tx.subteamMembership.upsert({
-        where: { personId_subteamId: { personId: viewer.id, subteamId } },
-        update: { isPrimary: subteamId === plan.primary },
-        create: { personId: viewer.id, subteamId, isPrimary: subteamId === plan.primary, role },
-      });
-    }
-    await tx.person.update({ where: { id: viewer.id }, data: { subteamsChosen: true } });
-    const rehomed = await tx.signup.updateMany({
-      where: { personId: viewer.id, status: "PLANNED", shift: { startsAt: { gt: now }, seasonId: season.id }, subteamId: { notIn: wanted } },
-      data: { subteamId: plan.primary },
-    });
+    const count = await applyOwnSubteams(tx, { personId: viewer.id, seasonId: season.id, primary: plan.primary, secondary: plan.secondary });
     await audit(tx, {
       actorId: viewer.id,
       entityType: "Person",
       entityId: viewer.id,
       action: "subteams-update",
       before: current.map((m) => ({ subteamId: m.subteamId, isPrimary: m.isPrimary })),
-      after: { primary: plan.primary, secondary: plan.secondary, signupsMoved: rehomed.count },
+      after: { primary: plan.primary, secondary: plan.secondary, signupsMoved: count },
     });
-    return rehomed.count;
+    return count;
   });
   return done(moved ? `Subteams saved. ${moved} upcoming ${moved === 1 ? "signup moved" : "signups moved"} to your primary subteam.` : "Subteams saved.");
+}
+
+/** Asks a planner for another kind or lead role; what already matches is not asked for. */
+export async function requestRole(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireViewer();
+  const role = planRoleRequest({ kind: String(form.get("kind") ?? ""), leadRole: String(form.get("leadRole") ?? "NONE") });
+  if (!role.ok) return { ok: false, message: role.message };
+  const season = await getActiveSeason();
+  await prisma.$transaction(async (tx) => {
+    await recordRoleRequest(tx, { personId: viewer.id, seasonId: season?.id ?? null, pending: false, currentKind: viewer.kind, kind: role.kind, leadRole: role.leadRole });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: "role-request", after: role });
+  });
+  const asked = await prisma.person.count({ where: { id: viewer.id, OR: [{ requestedKind: { not: null } }, { memberships: { some: { requestedRole: { not: null } } } }] } });
+  return done(asked ? "Sent to the planners." : "That is already your role.");
+}
+
+export async function withdrawRoleRequest(): Promise<ActionState> {
+  const viewer = await requireViewer();
+  await prisma.$transaction([
+    prisma.person.update({ where: { id: viewer.id }, data: { requestedKind: null } }),
+    prisma.subteamMembership.updateMany({ where: { personId: viewer.id }, data: { requestedRole: null } }),
+  ]);
+  return done("Request withdrawn.");
 }

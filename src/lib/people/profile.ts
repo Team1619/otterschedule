@@ -73,3 +73,42 @@ export function initialsOf(name: string): string {
     .join("")
     .toUpperCase();
 }
+
+export type Kind = "MEMBER" | "MENTOR" | "VOLUNTEER";
+export type LeadRole = Membership["role"];
+
+/**
+ * What someone says about themselves at onboarding (or asks for in Settings): their kind and
+ * a lead role on their primary subteam. These are requests a planner approves; nobody picks
+ * planner, meal coordinator or admin. A lead mentor is a mentor; a lead or assistant lead is
+ * a member; volunteers hold no subteam and no lead role.
+ */
+export function planRoleRequest(input: {
+  kind: string;
+  leadRole: string;
+}): { ok: true; kind: Kind; leadRole: LeadRole } | { ok: false; message: string } {
+  const kind = (["MEMBER", "MENTOR", "VOLUNTEER"] as const).find((k) => k === input.kind);
+  if (!kind) return { ok: false, message: "Pick member, mentor or volunteer." };
+  const leadRole = (["NONE", "LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] as const).find((r) => r === (input.leadRole || "NONE"));
+  if (!leadRole) return { ok: false, message: "Pick a lead role, or none." };
+  if (kind === "VOLUNTEER" && leadRole !== "NONE") return { ok: false, message: "Volunteers hold no lead role." };
+  if (kind === "MENTOR" && (leadRole === "LEAD" || leadRole === "ASSISTANT_LEAD")) {
+    return { ok: false, message: "Mentors lead a subteam as lead mentor." };
+  }
+  if (kind === "MEMBER" && leadRole === "LEAD_MENTOR") return { ok: false, message: "A lead mentor is a mentor." };
+  return { ok: true, kind, leadRole };
+}
+
+/**
+ * What changes for a person already on the team when they ask for a kind or lead role: the
+ * request only when it differs from what they have (null: nothing to ask).
+ */
+export function roleChanges(current: { kind: Kind; leadRole: LeadRole }, wanted: { kind: Kind; leadRole: LeadRole }) {
+  return {
+    requestedKind: wanted.kind !== current.kind ? wanted.kind : null,
+    requestedRole: wanted.leadRole !== current.leadRole ? wanted.leadRole : null,
+  };
+}
+
+export const KIND_WORD: Record<Kind, string> = { MEMBER: "Member", MENTOR: "Mentor", VOLUNTEER: "Volunteer" };
+export const LEAD_WORD: Record<LeadRole, string> = { NONE: "No lead role", LEAD: "Lead", ASSISTANT_LEAD: "Assistant lead", LEAD_MENTOR: "Lead mentor" };

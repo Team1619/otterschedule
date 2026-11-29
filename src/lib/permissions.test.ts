@@ -26,6 +26,8 @@ function viewer(over: Partial<Viewer> = {}, roles: MembershipRole[] = ["NONE"]):
     isPlanner: false,
     isMealCoordinator: false,
     isAdmin: false,
+    pending: false,
+    onboarded: true,
     memberships: roles.map((role, i) => ({ role, isPrimary: i === 0, subteam: { id: `s${i}`, name: `Sub ${i}` } })),
     ...over,
   };
@@ -44,15 +46,26 @@ describe("admins", () => {
     expect(hrefs(viewer())).not.toContain("/admin");
   });
 
-  it("being an admin grants no access to people's data or planner screens", () => {
+  it("an admin, of any kind, may see and do everything, but signs up only as a member or mentor", () => {
     const v = viewer({ kind: "VOLUNTEER", isAdmin: true }, []);
+    expect(isPlanner(v)).toBe(true);
+    expect(canSeeEmails(v)).toBe(true);
+    expect(canSeeReasonsAndNotes(v)).toBe(true);
+    expect(canSeeDroppedList(v)).toBe(true);
+    expect(canSeeMentorFlag(v)).toBe(true);
+    expect(canViewCoverage(v)).toBe(true);
+    expect(canViewMeals(v)).toBe(true);
+    expect(canViewSubteam(v, "any")).toBe(true);
+    expect(canSignUp(v)).toBe(false);
+    expect(hrefs(v)).toEqual(["/", "/calendar", "/coverage", "/subteam", "/meals", "/planner", "/admin"]);
+  });
+
+  it("a pending person can do nothing yet, even with flags set", () => {
+    const v = viewer({ kind: "MENTOR", isAdmin: true, isPlanner: true, pending: true });
+    expect(canSignUp(v)).toBe(false);
     expect(isPlanner(v)).toBe(false);
-    expect(canSeeEmails(v)).toBe(false);
-    expect(canSeeReasonsAndNotes(v)).toBe(false);
-    expect(canSeeDroppedList(v)).toBe(false);
+    expect(isAdmin(v)).toBe(false);
     expect(canViewCoverage(v)).toBe(false);
-    expect(canViewMeals(v)).toBe(false);
-    expect(hrefs(v)).toEqual(["/", "/admin"]);
   });
 
   it("a planner who is also an admin gets Admin after Planner", () => {

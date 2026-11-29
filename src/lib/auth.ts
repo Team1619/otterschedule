@@ -5,7 +5,10 @@ import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { devLoginPlugin } from "@/lib/dev-login-plugin";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { plannersWebhook } from "@/lib/app-settings";
 import { importProviderPhoto } from "@/lib/people/photo-import";
+import { newPersonAlert } from "@/lib/slack/messages";
+import { appUrl, sendSlack } from "@/lib/slack/send";
 import { rosterEmailDomain } from "@/lib/roster/config";
 import { activeProviders, mapProfile, type ProviderRow } from "@/lib/sign-in/providers";
 
@@ -52,10 +55,19 @@ export function buildAuth(providers: ProviderRow[]) {
       create: {
         // The roster is the source of who may sign in: only active roster members get an account.
         before: async (user) => {
-          // Google must have verified the address; the dev login sets this itself.
+          // The provider must have verified the address (sign-in/providers.ts also requires the
+          // team's domain); the dev login sets this itself.
           if (!user.emailVerified) return false;
-          const person = await prisma.person.findUnique({ where: { email: normalizeEmail(user.email) } });
-          if (!person || !person.active) return false;
+          const email = normalizeEmail(user.email);
+          if (!email.endsWith(`@${rosterEmailDomain()}`)) return false;
+          const person = await prisma.person.findUnique({ where: { email } });
+          if (person && !person.active) return false;
+          // Not on the roster yet: they join as a person waiting for approval, and onboarding
+          // asks for the rest. They can do nothing else until a planner or admin approves them.
+          if (!person) {
+            const name = (user.name ?? "").replace(/\s+/g, " ").trim().slice(0, 100) || email.split("@")[0];
+            await prisma.person.create({ data: { email, displayName: name, rosterName: name, kind: "MEMBER", pending: true } });
+          }
           // The picture's address stays only until the first session copies it in (photo-import.ts).
           return { data: { ...user } };
         },
@@ -66,6 +78,10 @@ export function buildAuth(providers: ProviderRow[]) {
             where: { email: normalizeEmail(user.email), userId: null },
             data: { userId: user.id },
           });
+          const person = await prisma.person.findUnique({ where: { email: normalizeEmail(user.email) }, select: { pending: true, displayName: true } });
+          if (person?.pending) {
+            await sendSlack([{ webhook: await plannersWebhook(), text: newPersonAlert({ name: person.displayName, appUrl: appUrl() }) }]);
+          }
         },
       },
     },

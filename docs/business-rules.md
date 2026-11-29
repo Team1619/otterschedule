@@ -60,31 +60,55 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
 Every page and server action checks permission on the server. Hiding a navigation item is
 never the only protection.
 
-| | Member | Member lead or assistant lead | Mentor | Planner (always a mentor) | Meal coordinator | Volunteer |
-| --- | --- | --- | --- | --- | --- | --- |
-| Sign up, drop, calendar | yes | yes | yes | yes | if member or mentor | no |
-| Coverage: counts and names | yes | yes | yes | yes | if member or mentor | no |
-| Mentor flag and Mentor gaps | no | yes | yes | yes | if mentor or lead | no |
-| Who dropped a shift | no | yes | yes | yes | if mentor or lead | no |
-| Drop reasons and notes | no | no | yes | yes | if mentor | no |
-| My subteam | no | their subteams | their subteams | every subteam | no | no |
-| Meals | no | no | no | yes | yes | no |
-| Emails | no | no | no | yes | no | no |
-| Planner screens | no | no | no | yes | no | no |
-| Admin screens | if admin | if admin | if admin | if admin | if admin | if admin |
-| Parent calendar link | yes | yes | no | no | if member | no |
+A person holds several roles at once: a kind (member, mentor or volunteer), a lead role on a
+subteam, and any of the planner, meal coordinator and admin flags. Each column below adds to
+what the others allow.
 
-- Planners are always mentors. The database refuses the planner flag on anyone else,
-  because planners see everyone's reasons and emails.
-- Lead rights never come from a planner flag or the other way round: they are separate.
-- **Admin** is a separate flag that any kind of person can hold, such as a parent volunteer
-  who runs the server. Admins manage the app itself: Team (name, number, brand color),
-  Notifications (the planners' Slack webhook, reminders on or off) and who else is an admin.
-  It grants no access to people's data: an admin sees reasons, notes, emails and signups only
-  if their other roles allow it, and the Admins screen shows names only.
-- The first admins come from `ADMIN_EMAILS` on the server, which the app cannot change. After
-  that, admins grant and remove the role in the app or through the roster CSV's optional
-  `admin` column. Nobody can remove their own admin rights.
+| | Member | Member lead or assistant lead | Mentor | Planner (always a mentor) | Meal coordinator | Volunteer | Admin (anyone) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Sign up, drop | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| Calendar | yes | yes | yes | yes | if member or mentor | no | yes |
+| Coverage: counts and names | yes | yes | yes | yes | if member or mentor | no | yes |
+| Mentor flag and Mentor gaps | no | yes | yes | yes | if mentor or lead | no | yes |
+| Who dropped a shift | no | yes | yes | yes | if mentor or lead | no | yes |
+| Drop reasons and notes | no | no | yes | yes | if mentor | no | yes |
+| My subteam | no | their subteams | their subteams | every subteam | no | no | every subteam |
+| Meals | no | no | no | yes | yes | no | yes |
+| Emails | no | no | no | yes | no | no | yes |
+| Planner screens and actions, Requests | no | no | no | yes | no | no | yes |
+| Admin screens | no | no | no | no | no | no | yes |
+| Parent calendar link | yes | yes | no | no | if member | no | if member |
+
+- Planners are always mentors. The database refuses the planner flag on anyone else.
+- **Admins see and do everything**: every page, everyone's reasons, notes and emails, every
+  planner screen and action, and the Admin screens (team and logo, sign-in, notifications,
+  admins). Admin is a separate flag any person can hold alongside their other roles, such as
+  a mentor who is also a planner, or a parent volunteer who runs the server. Admins sign up
+  for shifts only if they are a member or mentor.
+- Nobody chooses admin for themselves. The first admins come from `ADMIN_EMAILS` on the
+  server; after that, admins add and remove admins in the app (or through the roster CSV's
+  `admin` column). Nobody can remove their own admin rights. If every admin account is lost,
+  someone with access to the server runs `scripts/make-admin.ts` (see the wiki's Recovering
+  admin access).
+
+## Joining and asking for a role
+
+- Anyone with a verified email on the team's domain can sign in. Someone not on the roster
+  joins **waiting for approval**: they see only onboarding and a waiting screen, appear in
+  nothing else (lists, counts, reminders), and planners get a Slack note.
+- On first sign-in everyone **onboards**: name, pronouns, picture, member, mentor or
+  volunteer, subteams, and a lead role on their primary subteam.
+- Kind and lead role are **requests**. A planner or admin approves them on Planner → Requests:
+  letting a new person in (as the kind they choose, with or without the lead role asked for),
+  turning them away (they can no longer sign in), or approving or declining a team member's
+  change. Until then nothing changes: a mentor request never counts toward the mentor
+  minimum or shows anyone's reasons. Approve a mentor only after FIRST screening; the approval
+  is recorded with the planner's name.
+- A lead role must fit the kind: lead or assistant lead for members, lead mentor for mentors,
+  none for volunteers. Nobody can ask to be a planner, meal coordinator or admin.
+- Later, people ask for another kind or lead role from Settings, and can withdraw the request.
+- On the roster means approved: a roster import lets in anyone waiting who is in the file, and
+  never deactivates someone waiting who is not.
 
 ## Settings
 
@@ -98,16 +122,17 @@ Everyone signed in has Settings, from the account menu, and changes only their o
   leave their subteams alone, until a planner hands them back to the roster. Nobody leaves a
   subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they
   leave move to their new primary subteam.
+- Their role: a request for another kind or lead role (above).
 
 ## Signing in
 
 - No passwords. People sign in with a provider an admin has set up (Google, or any OpenID
-  Connect provider), or Google from the server's environment.
+  Connect provider), or one from the server's environment.
 - Whatever the provider, the account's email must be verified and on the team's email domain
-  (`ROSTER_EMAIL_DOMAIN`), and belong to a person who is active on the roster. Anyone else is
-  turned away with a message to ask a planner.
+  (`ROSTER_EMAIL_DOMAIN`). Anyone else is turned away. A person who was deactivated or turned
+  away stays out.
 - A provider that never says an address is verified (Microsoft Entra ID, for one) can be
-  trusted by an admin; the domain and roster checks still apply.
+  trusted by an admin; the domain check still applies.
 - A person deactivated on the roster loses access on their next request.
 
 ## Privacy

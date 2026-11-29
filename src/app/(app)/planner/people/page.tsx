@@ -24,6 +24,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const people = await prisma.person.findMany({
     where: {
       active: true,
+      // People waiting for approval are on Requests, not here.
+      pending: false,
       kind: { in: ["MEMBER", "MENTOR"] },
       ...(kindWord ? { kind: kindWord } : q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { rosterName: { contains: q, mode: "insensitive" } }, { memberships: { some: { subteam: { name: { contains: q, mode: "insensitive" }, seasonId: season.id } } } }] } : {}),
     },

@@ -17,6 +17,7 @@ const ROUTES: Record<string, string[]> = {
     "/planner/special-dates",
     "/planner/subteams",
     "/planner/people",
+    "/planner/requests",
     "/planner/roster",
     "/planner/calendar-changes",
     "/meals",

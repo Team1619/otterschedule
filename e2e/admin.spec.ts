@@ -19,14 +19,20 @@ test("only admins open the admin pages; planners and everyone else get a 404", a
   }
 });
 
-test("an admin who is a volunteer runs the app but sees no people's data", async ({ page }) => {
+test("an admin who is a volunteer sees and does everything, but signs up for nothing", async ({ page }) => {
   await signInAs(page, "admin");
   await expect(page.getByTestId("viewer-name")).toContainText("Volunteer · Admin");
   const nav = page.getByRole("navigation", { name: "Main" }).first();
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Admin"]);
-  for (const path of ["/coverage", "/planner", "/planner/people", "/meals", "/subteam"]) {
-    expect((await page.goto(path))?.status(), path).toBe(404);
+  // At phone width the bar holds five; My subteam, Meals and Admin are on the rail and in the Planner hub.
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Calendar", "Coverage", "Planner"]);
+  for (const path of ["/coverage", "/planner", "/planner/people", "/planner/requests", "/meals", "/subteam", "/calendar"]) {
+    expect((await page.goto(path))?.status(), path).toBe(200);
   }
+  expect((await page.goto("/my-shifts"))?.status()).toBe(404);
+  // Emails, which only planners and admins see.
+  await page.goto("/planner/people?q=members");
+  await page.getByTestId("people").getByRole("link").first().click();
+  await expect(page.getByText(/@team1619\.test/)).toBeVisible();
   await page.goto("/admin");
   await expect(page.getByRole("link", { name: /^Team Team 1619/ })).toHaveAttribute("href", "/admin/team");
 });

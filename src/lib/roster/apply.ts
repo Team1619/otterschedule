@@ -26,6 +26,7 @@ export async function currentRoster(db: PrismaClient, seasonId: string): Promise
       isPlanner: true,
       isMealCoordinator: true,
       isAdmin: true,
+      pending: true,
       memberships: { where: { subteam: { seasonId } }, select: { isPrimary: true, role: true, subteam: { select: { name: true } } } },
     },
   });
@@ -50,7 +51,7 @@ export interface RosterSummary {
 
 export async function applyRoster(
   db: PrismaClient,
-  input: { seasonId: string; rows: RosterRow[]; actor: { id: string | null }; now?: Date; allowLargeDeactivation?: boolean },
+  input: { seasonId: string; rows: RosterRow[]; actor: { id: string | null; isAdmin?: boolean }; now?: Date; allowLargeDeactivation?: boolean },
 ): Promise<RosterSummary> {
   const now = input.now ?? new Date();
   const actorId = input.actor.id;
@@ -69,7 +70,8 @@ export async function applyRoster(
       // Safety: an import never locks planners out.
       const plannerEmails = new Set(input.rows.filter((r) => r.planner).map((r) => r.email));
       if (plannerEmails.size === 0) throw new RosterRefusal("The file has no planners. Mark at least one mentor as a planner.");
-      if (actorId) {
+      // An admin keeps every power whatever the file says, so only a planner can lock themselves out.
+      if (actorId && !input.actor.isAdmin) {
         const me = await tx.person.findUnique({ where: { id: actorId }, select: { email: true } });
         if (me && !plannerEmails.has(me.email.toLowerCase())) {
           throw new RosterRefusal("This file would remove your own planner access. Add yourself as a planner, or ask another planner to import it.");
@@ -101,6 +103,9 @@ export async function applyRoster(
       // The roster name always follows the file; the shown name only while the person has not chosen one.
       const fields = (r: RosterRow, nameChosen = false) => ({
         rosterName: r.name,
+        // On the roster means approved: a person waiting for approval who appears in the file is in.
+        pending: false,
+        requestedKind: null,
         ...(nameChosen ? {} : { displayName: r.name }),
         kind: r.kind,
         isPlanner: r.planner,

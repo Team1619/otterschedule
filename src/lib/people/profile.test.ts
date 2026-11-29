@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPreferredName, cleanPronouns, initialsOf, planSubteams, validatePhoto, withPronouns } from "./profile";
+import { cleanPreferredName, cleanPronouns, initialsOf, planRoleRequest, planSubteams, roleChanges, validatePhoto, withPronouns } from "./profile";
 
 describe("name and pronouns", () => {
   it("cleans a preferred name; blank goes back to the roster's", () => {
@@ -54,5 +54,27 @@ describe("pictures", () => {
     expect(validatePhoto(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual({ ok: false, message: "Use a PNG, JPEG or WebP picture." });
     expect(validatePhoto(new Uint8Array())).toEqual({ ok: false, message: "Choose a picture." });
     expect(validatePhoto(new Uint8Array(1024 * 1024 + 1).fill(0xff)).ok).toBe(false);
+  });
+});
+
+describe("asking for a role", () => {
+  it("takes a kind and a lead role that fits it", () => {
+    expect(planRoleRequest({ kind: "MENTOR", leadRole: "LEAD_MENTOR" })).toEqual({ ok: true, kind: "MENTOR", leadRole: "LEAD_MENTOR" });
+    expect(planRoleRequest({ kind: "MEMBER", leadRole: "" })).toEqual({ ok: true, kind: "MEMBER", leadRole: "NONE" });
+    expect(planRoleRequest({ kind: "MEMBER", leadRole: "ASSISTANT_LEAD" }).ok).toBe(true);
+  });
+
+  it("refuses roles nobody can pick, and lead roles that do not fit the kind", () => {
+    expect(planRoleRequest({ kind: "ADMIN", leadRole: "NONE" }).ok).toBe(false);
+    expect(planRoleRequest({ kind: "MEMBER", leadRole: "PLANNER" }).ok).toBe(false);
+    expect(planRoleRequest({ kind: "MENTOR", leadRole: "LEAD" })).toEqual({ ok: false, message: "Mentors lead a subteam as lead mentor." });
+    expect(planRoleRequest({ kind: "MEMBER", leadRole: "LEAD_MENTOR" })).toEqual({ ok: false, message: "A lead mentor is a mentor." });
+    expect(planRoleRequest({ kind: "VOLUNTEER", leadRole: "LEAD" })).toEqual({ ok: false, message: "Volunteers hold no lead role." });
+  });
+
+  it("asks only for what differs from what the person has", () => {
+    expect(roleChanges({ kind: "MEMBER", leadRole: "NONE" }, { kind: "MEMBER", leadRole: "NONE" })).toEqual({ requestedKind: null, requestedRole: null });
+    expect(roleChanges({ kind: "MEMBER", leadRole: "NONE" }, { kind: "MENTOR", leadRole: "LEAD_MENTOR" })).toEqual({ requestedKind: "MENTOR", requestedRole: "LEAD_MENTOR" });
+    expect(roleChanges({ kind: "MEMBER", leadRole: "LEAD" }, { kind: "MEMBER", leadRole: "NONE" })).toEqual({ requestedKind: null, requestedRole: "NONE" });
   });
 });

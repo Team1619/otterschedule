@@ -180,6 +180,8 @@ export interface CurrentPerson {
   subteamsChosen: boolean;
   kind: Kind;
   active: boolean;
+  /** Signed up themselves, waiting for approval: an import never deactivates them. */
+  pending: boolean;
   isPlanner: boolean;
   isMealCoordinator: boolean;
   isAdmin: boolean;
@@ -224,11 +226,12 @@ export function diffRoster(current: CurrentPerson[], rows: RosterRow[]): RosterD
     const b = membershipsOf(row).map(memKey).sort().join(",");
     // Subteams the person set themselves stay, unless they stop being a member or mentor.
     if (a !== b && (!p.subteamsChosen || row.kind === "VOLUNTEER")) changes.push("subteams or lead role");
+    if (p.pending) changes.push("approved through the roster");
     if (!p.active) d.reactivate.push({ row, person: p });
     if (changes.length) d.update.push({ row, person: p, changes });
     else if (p.active) d.unchanged++;
   }
-  for (const p of current) if (p.active && !inFile.has(p.email.toLowerCase())) d.deactivate.push(p);
+  for (const p of current) if (p.active && !p.pending && !inFile.has(p.email.toLowerCase())) d.deactivate.push(p);
   return d;
 }
 

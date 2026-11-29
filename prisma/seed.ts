@@ -19,7 +19,7 @@ async function main() {
     console.log("Seed: people already present, skipping roster.");
     // Databases seeded before the admin role existed get the fake admin.
     const { memberships: _m, ...admin } = DEV_ADMIN;
-    await prisma.person.upsert({ where: { email: admin.email }, update: {}, create: { ...admin, rosterName: admin.displayName } });
+    await prisma.person.upsert({ where: { email: admin.email }, update: {}, create: { ...admin, rosterName: admin.displayName, onboarded: true } });
     return;
   }
   const subteamIds = new Map(
@@ -32,6 +32,8 @@ async function main() {
         data: {
           ...p,
           rosterName: p.displayName,
+          // The fake roster is set up already; onboarding is for real first sign-ins.
+          onboarded: true,
           approvedBy,
           approvedAt: approvedBy ? new Date("2026-11-01T00:00:00Z") : null,
           memberships: {
