@@ -89,7 +89,9 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
 - **Emails:** planners only.
 - **Slack messages:** say who dropped and which shift, never a reason, note or email. The
   signup reminder gives counts, never names.
-- **Meals:** counts only; the page never loads names.
+- **Meals:** counts only; the page never loads the names of people signed up. "Provided by" is
+  free text a meal coordinator or planner types for each meal (a family, a restaurant), never
+  linked to anyone on the roster, and shown only on the Meals page.
 - **Calendar feeds:** the parent feed carries only that member's shift times and subteam. The
   subteam feed lists names, never reasons or emails. Feed requests are not logged.
 - **Development:** fake data only, on laptops, in tests and in the repository.

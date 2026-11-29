@@ -49,3 +49,16 @@ export function mealCounts(shifts: MealShift[], signups: CoverageSignup[]): Map<
   }
   return out;
 }
+
+/**
+ * Who is providing a meal: free text a meal coordinator types ("Smith family", "Pizza from
+ * Mario's"), never a person on the roster. Trimmed, inner spaces collapsed, at most 100
+ * characters. Blank means "nobody yet" and clears it.
+ */
+export const PROVIDER_MAX = 100;
+
+export function cleanProvider(v: unknown): { ok: true; provider: string | null } | { ok: false; message: string } {
+  const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+  if (s.length > PROVIDER_MAX) return { ok: false, message: `Provided by: ${PROVIDER_MAX} characters at most.` };
+  return { ok: true, provider: s === "" ? null : s };
+}

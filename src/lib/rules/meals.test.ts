@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoverageSignup } from "./coverage";
-import { mealCounts, type MealShift } from "./meals";
+import { cleanProvider, mealCounts, PROVIDER_MAX, type MealShift } from "./meals";
 
 const sat = "2027-01-30";
 const shifts: MealShift[] = [
@@ -32,5 +32,18 @@ describe("meal headcounts", () => {
     ]);
     expect(m.get(sat)).toEqual({ LUNCH: { members: 0, mentors: 0, total: 0 }, DINNER: { members: 0, mentors: 0, total: 0 } });
     expect(m.has("2027-01-31")).toBe(false);
+  });
+});
+
+describe("meal provider text", () => {
+  it("trims and collapses spaces; blank clears it", () => {
+    expect(cleanProvider("  Smith   family ")).toEqual({ ok: true, provider: "Smith family" });
+    expect(cleanProvider("   ")).toEqual({ ok: true, provider: null });
+    expect(cleanProvider(undefined)).toEqual({ ok: true, provider: null });
+  });
+
+  it("refuses more than the maximum length", () => {
+    expect(cleanProvider("x".repeat(PROVIDER_MAX)).ok).toBe(true);
+    expect(cleanProvider("x".repeat(PROVIDER_MAX + 1))).toEqual({ ok: false, message: "Provided by: 100 characters at most." });
   });
 });

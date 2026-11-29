@@ -110,6 +110,7 @@ model Person {
   qualifications         QualificationGrant[] @relation("QualificationHolder")
   qualificationsImported QualificationGrant[] @relation("QualificationImportedBy")
   auditEntries           AuditLog[]
+  mealProvidersUpdated   MealProvider[]       @relation("MealProviderUpdatedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -189,6 +190,7 @@ model Season {
   specialDates   SpecialDate[]
   shifts         Shift[]
   qualifications QualificationGrant[]
+  mealProviders  MealProvider[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -266,6 +268,23 @@ model Shift {
 }
 
 /// Per season, so the list can change. Member targets on the core four.
+/// Who is providing a meal (a family, a restaurant): free text typed by a meal coordinator or
+/// planner, never linked to a person. Seen only where meal headcounts are (Meals page).
+model MealProvider {
+  id       String   @id @default(cuid())
+  seasonId String
+  season   Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  meal     Meal
+  provider String
+
+  updatedById String?
+  updatedBy   Person? @relation("MealProviderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([seasonId, date, meal])
+}
+
 model Subteam {
   id                    String              @id @default(cuid())
   seasonId              String

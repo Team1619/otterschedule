@@ -1,19 +1,25 @@
-import { EmptyState, Icon, IconLink } from "@/components/m3";
+import { ActionForm } from "@/components/action-form";
+import { Card, EmptyState, Icon, IconLink, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { addDays, formatLongDate, parseDateOnly, zonedDate } from "@/lib/dates";
 import { canViewMeals } from "@/lib/permissions";
-import { mealCounts, type Meal } from "@/lib/rules/meals";
+import { mealCounts, PROVIDER_MAX, type Meal } from "@/lib/rules/meals";
+import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { NoSeason } from "@/components/no-season";
+import { setMealProvider } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const LABEL: Record<Meal, string> = { LUNCH: "Lunch (12:00)", DINNER: "Dinner (5:00)" };
 
-/** Meal headcounts. Counts only: this page never loads names. */
+/**
+ * Meal headcounts, and who is providing each meal. Counts only: this page never loads the names
+ * of people signed up. "Provided by" is free text the coordinator types, never a person.
+ */
 export default async function MealsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   await requireAllowed(canViewMeals);
   const season = await getActiveSeason();
@@ -28,12 +34,20 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
     ruleSignups,
   );
   const dates = [...counts.keys()].sort();
+  const providers = new Map(
+    (
+      await prisma.mealProvider.findMany({
+        where: { seasonId: season.id, date: { gte: days[0], lte: days.at(-1)! } },
+        select: { date: true, meal: true, provider: true },
+      })
+    ).map((p) => [`${iso(p.date)}:${p.meal}`, p.provider]),
+  );
 
   return (
     <section className="space-y-4">
       <PageHeader title="Meal headcounts">
         People signed up for the shifts that serve each meal, each counted once. Counts change as people sign up and
-        drop. Diets and allergies stay on the meal sheet.
+        drop. Note who is providing each meal; diets and allergies stay on the meal sheet.
       </PageHeader>
       <nav className="flex items-center justify-between gap-1" aria-label="Weeks">
         <IconLink href={`/meals?week=${iso(addDays(first, -28))}`} icon="chevron_left" label="Earlier weeks" />
@@ -45,44 +59,56 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
           Meals are served on full days and weekend shifts. Use the arrows to look further ahead.
         </EmptyState>
       ) : (
-        <div className="overflow-hidden rounded-shape-md border border-outline-variant">
-          <table className="w-full text-body-m" data-testid="meals">
-            <thead className="bg-surface-container text-left text-on-surface-variant">
-              <tr>
-                <th scope="col" className="px-4 py-3 text-title-s">Date</th>
-                <th scope="col" className="px-2 py-3 text-title-s">Meal</th>
-                <th scope="col" className="px-2 py-3 text-right text-title-s">People</th>
-                <th scope="col" className="px-4 py-3 text-right text-title-s">Members / mentors</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
-              {dates.flatMap((d) =>
-                (["LUNCH", "DINNER"] as Meal[])
-                  .filter((m) => counts.get(d)![m])
-                  .map((m) => {
-                    const c = counts.get(d)![m]!;
-                    return (
-                      <tr key={`${d}-${m}`} data-testid="meal-row" data-date={d} data-meal={m}>
-                        <td className="px-4 py-3 text-on-surface">{formatLongDate(parseDateOnly(d))}</td>
-                        <td className="px-2 py-3 text-on-surface">
-                          <span className="inline-flex items-center gap-1">
-                            <Icon name="restaurant" size={18} className="text-on-surface-variant" />
-                            {LABEL[m]}
-                          </span>
-                        </td>
-                        <td className="px-2 py-3 text-right text-title-m text-on-surface" data-testid="meal-total">
-                          {c.total}
-                        </td>
-                        <td className="px-4 py-3 text-right text-on-surface-variant">
-                          {c.members} / {c.mentors}
-                        </td>
-                      </tr>
-                    );
-                  }),
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ul className="space-y-3" data-testid="meals">
+          {dates.map((d) => (
+            <li key={d}>
+              <Card variant="outlined" className="space-y-1 p-0">
+                <h2 className="px-4 pt-3 text-title-m text-on-surface">{formatLongDate(parseDateOnly(d))}</h2>
+                <ul className="divide-y divide-outline-variant">
+                  {(["LUNCH", "DINNER"] as Meal[])
+                    .filter((m) => counts.get(d)![m])
+                    .map((m) => {
+                      const c = counts.get(d)![m]!;
+                      const provider = providers.get(`${d}:${m}`);
+                      return (
+                        <li key={m} className="space-y-3 px-4 py-3" data-testid="meal-row" data-date={d} data-meal={m}>
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span className="inline-flex items-center gap-2 text-title-s text-on-surface">
+                              <Icon name="restaurant" size={18} className="text-on-surface-variant" />
+                              {LABEL[m]}
+                            </span>
+                            <span className="text-body-m text-on-surface-variant">
+                              <span className="text-title-m text-on-surface" data-testid="meal-total">
+                                {c.total}
+                              </span>{" "}
+                              {c.total === 1 ? "person" : "people"} · {c.members} {c.members === 1 ? "member" : "members"},{" "}
+                              {c.mentors} {c.mentors === 1 ? "mentor" : "mentors"}
+                            </span>
+                          </div>
+                          <ActionForm
+                            action={setMealProvider}
+                            submitLabel="Save"
+                            submitVariant="tonal"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-1 space-y-0 [&>[role=alert]]:basis-full [&>[role=status]]:basis-full"
+                          >
+                            <input type="hidden" name="date" value={d} />
+                            <input type="hidden" name="meal" value={m} />
+                            <TextField
+                              label="Provided by"
+                              name="provider"
+                              defaultValue={provider ?? ""}
+                              maxLength={PROVIDER_MAX}
+                              className="min-w-48 flex-1"
+                            />
+                          </ActionForm>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </Card>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
