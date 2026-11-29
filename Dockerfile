@@ -1,4 +1,6 @@
-# Production image (docker-compose.prod.yml). Development uses Dockerfile.dev.
+# Production image, published as ghcr.io/team1619/otterschedule and run with compose.yaml.
+# Development uses Dockerfile.dev. Build it yourself with:
+#   docker build --build-arg VERSION=local -t ghcr.io/team1619/otterschedule:local .
 FROM node:24-alpine AS deps
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -11,6 +13,13 @@ COPY . .
 RUN npx prisma generate && npm run build && npm prune --omit=dev && npm cache clean --force
 
 FROM node:24-alpine AS runner
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="OtterSchedule" \
+      org.opencontainers.image.description="Build-season shift scheduling for FRC teams" \
+      org.opencontainers.image.source="https://github.com/Team1619/otterschedule" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.vendor="Team 1619 Up-A-Creek Robotics" \
+      org.opencontainers.image.version="${VERSION}"
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 # Only what running, migrating and the two admin scripts need.

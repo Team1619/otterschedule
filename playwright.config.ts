@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// Runs against the app started by `docker compose up` on port 3000.
+// Runs against the dev stack (`docker compose -f compose.dev.yaml up`) on port 3000.
 // Uses the installed Google Chrome (channel "chrome") so no browser download is needed.
 export default defineConfig({
   testDir: "e2e",

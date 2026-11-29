@@ -1,9 +1,11 @@
-name: otterschedule
-# Local development stack: app (Next.js dev server) + db (PostgreSQL 16).
-# Fake data only. Production uses docker-compose.prod.yml.
+# Local development stack: app (Next.js dev server) + db (PostgreSQL 18). Fake data only.
+#   docker compose -f compose.dev.yaml up --build
+# (With COMPOSE_FILE=compose.dev.yaml in .env, as in .env.example, plain `docker compose up` works.)
+# Production runs the published image with compose.yaml.
+name: otterschedule-dev
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: otterschedule
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-otterschedule-dev}
@@ -11,7 +13,7 @@ services:
     ports:
       - "127.0.0.1:5433:5432" # for running tests and `npm run dev` from the host
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U otterschedule -d otterschedule"]
       interval: 2s

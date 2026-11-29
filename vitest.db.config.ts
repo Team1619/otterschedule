@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 // Integration tests that run the real signup service against the compose database
-// (`docker compose up db`, fake data only). Run with: npm run test:db
+// (`docker compose -f compose.dev.yaml up db`, fake data only). Run with: npm run test:db
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {

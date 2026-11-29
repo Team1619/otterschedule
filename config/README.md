@@ -4,7 +4,7 @@ An OtterSchedule instance is set up for one team in three places:
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Sign-in domain, secrets, Slack planners' webhook | `.env` next to the compose file (see `.env.production.example`) | the server admin |
+| Sign-in domain, secrets, Slack planners' webhook | `.env` next to `compose.yaml` (see `.env.production.example`) | the server admin |
 | Team number, name and brand color | Planner → Team in the app. `TEAM_NUMBER`, `TEAM_NAME` and `TEAM_COLOR` in `.env` are the starting values | planners |
 | The season: dates, rules, subteams, shift templates, special dates | a season config file, loaded once with `setup:season`, then edited in the app (Planner → Season settings, Shift templates, Special dates, Subteams) | planners |
 
@@ -14,7 +14,7 @@ A JSON file describing one build season. `config/examples/team-1619/season.json`
 complete example. Copy it and change it for your team, then load it:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/setup-season.ts - < season.json
+docker compose exec -T app npx tsx scripts/setup-season.ts - < season.json
 ```
 
 The file is checked before anything is written; problems are listed by field. Loading the

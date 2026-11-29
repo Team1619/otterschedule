@@ -3,7 +3,7 @@
 #   scripts/restore.sh /var/backups/otterschedule/otterschedule-2027-01-20-0230.dump
 set -eu
 cd "$(dirname "$0")/.."
-COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml}"
 backup="${1:-}"
 [ -f "$backup" ] || { echo "Usage: $0 <backup.dump>"; exit 1; }
 [ "$(head -c 5 "$backup")" = "PGDMP" ] || { echo "Not a backup made by backup.sh: $backup"; exit 1; }

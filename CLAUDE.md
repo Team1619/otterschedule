@@ -7,12 +7,14 @@ by Team 1619 Up-A-Creek Robotics; MIT-licensed.
 ## Stack
 
 - Next.js 16 (App Router, mostly server components) + React 19 + TypeScript
-- PostgreSQL 16 through Prisma 7 (`prisma/schema.prisma`, client generated to `src/generated/`)
+- PostgreSQL 18 through Prisma 7 (`prisma/schema.prisma`, client generated to `src/generated/`)
 - Better Auth: Google sign-in, plus a dev-only "pick a fake user" login that the server
   refuses to start with in production (`src/lib/dev-login-guard.ts`)
 - Tailwind CSS v4. The UI is moving to Material 3 (see "Work in progress")
 - Vitest (unit and DB tests), Playwright (end-to-end)
-- Docker Compose: `docker-compose.yml` (dev), `docker-compose.prod.yml` (production)
+- Docker Compose: `compose.dev.yaml` (dev stack, builds from source), `compose.yaml`
+  (production, runs the published image `ghcr.io/team1619/otterschedule`). `.env.example`
+  sets `COMPOSE_FILE=compose.dev.yaml`, so in a dev checkout plain `docker compose` is the dev stack
 
 ## Commands
 
@@ -59,8 +61,8 @@ npm run test:e2e            # Playwright against the running dev stack
 The repo is being renamed and cleaned up for an open-source release. The phased plan is in
 `internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
 maintainer's machine, along with the archived original requirements and design notes.
-Done: Phase 1 (rename, license), Phase 2 (team settings, season config files). Coming up:
-Compose using the published image, GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
+Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), Phase 3
+(Compose files). Coming up: GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.

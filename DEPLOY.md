@@ -1,7 +1,7 @@
 # Deploying OtterSchedule
 
-The app is two containers, `app` (Next.js) and `db` (PostgreSQL 16), started with
-`docker-compose.prod.yml` on a server. Put it behind a reverse proxy or tunnel at your public
+The app is two containers, `app` (the published image `ghcr.io/team1619/otterschedule`) and
+`db` (PostgreSQL 18), started with `compose.yaml` on a server. Put it behind a reverse proxy or tunnel at your public
 hostname (this guide uses `https://schedule.example.org`): the app listens on `127.0.0.1:3000`
 on the server, and the database is not published at all.
 
@@ -18,13 +18,15 @@ on the server, and the database is not published at all.
 A separate dev OAuth client with redirect URI `http://localhost:3000/api/auth/callback/google`
 is useful for testing Google sign-in on a laptop.
 
-## Environment variables (`.env` next to `docker-compose.prod.yml`)
+## Environment variables (`.env` next to `compose.yaml`)
 
 Copy `.env.production.example` to `.env` and fill it in. Keep a copy in your password
 manager. Never commit it.
 
 | Variable | Notes |
 | --- | --- |
+| `OTTERSCHEDULE_VERSION` | the release to run, e.g. `1.2.3`; `latest` follows every release |
+| `APP_BIND`, `APP_PORT` | where the app listens on the server; default `127.0.0.1:3000` |
 | `POSTGRES_PASSWORD` | `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | `https://schedule.example.org` |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`; changing it signs everyone out |
@@ -38,11 +40,16 @@ Do not set `DEV_LOGIN`: the server refuses to start if `DEV_LOGIN=true` in produ
 
 ## First install
 
+The server needs Docker with the Compose plugin, and a few files from the repository:
+`compose.yaml`, `.env.production.example`, and `scripts/backup.sh` and `scripts/restore.sh`
+for backups. A clone is the simplest way to get them:
+
 ```bash
-git clone <repo> /opt/otterschedule && cd /opt/otterschedule
+git clone https://github.com/Team1619/otterschedule.git /opt/otterschedule && cd /opt/otterschedule
 cp .env.production.example .env        # then edit .env
-docker compose -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/setup-season.ts - < season.json
+docker compose pull
+docker compose up -d
+docker compose exec -T app npx tsx scripts/setup-season.ts - < season.json
 ```
 
 `setup-season` reads your season config file (see [config/README.md](config/README.md); start from
@@ -55,8 +62,8 @@ sign in until the roster exists; it creates the first planners. Mark at least on
 planner in the CSV.
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/import-roster.ts - < roster.csv          # preview
-docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/import-roster.ts - --apply < roster.csv  # apply
+docker compose exec -T app npx tsx scripts/import-roster.ts - < roster.csv          # preview
+docker compose exec -T app npx tsx scripts/import-roster.ts - --apply < roster.csv  # apply
 rm roster.csv
 ```
 
@@ -98,13 +105,28 @@ Jo Parent,jo.parent@example.org,volunteer,,,,,yes
 
 ## Updating
 
+Set the new release in `.env` (`OTTERSCHEDULE_VERSION=1.2.3`), then:
+
 ```bash
-cd /opt/otterschedule && git pull
-docker compose -f docker-compose.prod.yml up -d --build
+cd /opt/otterschedule && git pull      # picks up changes to compose.yaml and the scripts
+docker compose pull
+docker compose up -d
 docker image prune -f
 ```
 
-Database migrations run automatically when the app starts.
+Database migrations run automatically when the app starts. To go back, set the previous
+version and run the same commands, but only if the release notes say its migrations allow it;
+otherwise restore the backup taken before the update.
+
+### Running your own build
+
+To run code that has no published image (a fork, or a branch under test), build it on the
+server and point `OTTERSCHEDULE_VERSION` at it:
+
+```bash
+docker build --build-arg VERSION=local -t ghcr.io/team1619/otterschedule:local .
+OTTERSCHEDULE_VERSION=local docker compose up -d
+```
 
 ## Backups
 
@@ -149,7 +171,7 @@ reminder is recorded when sent, so restarts never repeat one.
 ## Logs
 
 ```bash
-docker compose -f docker-compose.prod.yml logs -f app
+docker compose logs -f app
 ```
 
 Slack failures are logged as `Slack: post failed` (without the webhook URL).

@@ -7,7 +7,7 @@ src/generated
 test-results
 playwright-report
 Dockerfile.dev
-docker-compose*.yml
+compose*.yaml
 *.md
 e2e
 .git

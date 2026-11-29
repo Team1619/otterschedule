@@ -1,0 +1,58 @@
+# OtterSchedule: run the published image with PostgreSQL.
+#
+#   cp .env.production.example .env    # then fill it in
+#   docker compose up -d
+#
+# The app listens on 127.0.0.1:3000 only: put a reverse proxy or tunnel in front of it (see
+# DEPLOY.md). The database is never published. Development uses compose.dev.yaml instead.
+name: otterschedule
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: otterschedule
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: otterschedule
+    volumes:
+      # Postgres 18 keeps its data in a version folder under this path.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U otterschedule -d otterschedule"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  app:
+    # Pin a release in .env (OTTERSCHEDULE_VERSION=1.2.3) so updates happen when you choose.
+    image: ghcr.io/team1619/otterschedule:${OTTERSCHEDULE_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://otterschedule:${POSTGRES_PASSWORD}@db:5432/otterschedule
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      ROSTER_EMAIL_DOMAIN: ${ROSTER_EMAIL_DOMAIN:?set ROSTER_EMAIL_DOMAIN in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SLACK_WEBHOOK_PLANNERS: ${SLACK_WEBHOOK_PLANNERS:-}
+      REMINDERS: ${REMINDERS:-}
+      TEAM_NUMBER: ${TEAM_NUMBER:-}
+      TEAM_NAME: ${TEAM_NAME:-}
+      TEAM_COLOR: ${TEAM_COLOR:-}
+    ports:
+      # Set APP_BIND=0.0.0.0 only if the proxy runs on another machine and a firewall limits
+      # who can reach this port.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    logging: *logging
+
+volumes:
+  db-data:

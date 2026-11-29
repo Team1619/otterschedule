@@ -1,11 +1,11 @@
 #!/bin/sh
-# Nightly database backup for the VM. Writes a PostgreSQL custom-format dump (compressed)
+# Nightly database backup, run on the server next to compose.yaml. Writes a PostgreSQL custom-format dump (compressed)
 # and keeps 14 days. Fails loudly: a non-zero exit and no new file if the dump fails.
 # Run from cron (see DEPLOY.md), e.g.:  30 2 * * *  /opt/otterschedule/scripts/backup.sh
 set -eu
 umask 077 # dumps hold names and emails: owner-only
 cd "$(dirname "$0")/.."
-COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/otterschedule}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 mkdir -p "$BACKUP_DIR"
