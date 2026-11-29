@@ -94,8 +94,9 @@ Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), P
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.
 - The repo is `github.com/Team1619/otterschedule` (remote `origin`, default branch `main`);
-  images go to `ghcr.io/team1619/otterschedule`. Locally the work is on the `otterschedule`
-  branch, which tracks `origin/main`. The local `main` branch and the `archive` remote are
+  images go to `ghcr.io/team1619/otterschedule`. Every change goes through a pull request
+  against `main`, never a direct push: branch from `origin/main`, push the branch, open the PR
+  with `gh pr create`. Locally the `otterschedule` branch tracks `origin/main`. The local `main` branch and the `archive` remote are
   the original private history: never push either of them to `origin`, and never push to
   `archive`.
 - Design ideas only: https://github.com/emilyastranova/rallly (a Rallly fork with a sheet-like
