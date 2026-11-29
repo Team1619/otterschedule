@@ -22,6 +22,7 @@ export async function currentRoster(db: PrismaClient, seasonId: string): Promise
       active: true,
       isPlanner: true,
       isMealCoordinator: true,
+      isAdmin: true,
       memberships: { where: { subteam: { seasonId } }, select: { isPrimary: true, role: true, subteam: { select: { name: true } } } },
     },
   });
@@ -94,6 +95,7 @@ export async function applyRoster(
         kind: r.kind,
         isPlanner: r.planner,
         isMealCoordinator: r.mealCoordinator,
+        ...(r.admin === undefined ? {} : { isAdmin: r.admin }),
         active: true,
       });
 
@@ -119,7 +121,7 @@ export async function applyRoster(
           entityType: "Person",
           entityId: id,
           action: before.active ? "roster-update" : "roster-reactivate",
-          before: { displayName: before.displayName, kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, active: before.active },
+          before: { displayName: before.displayName, kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, isAdmin: before.isAdmin, active: before.active },
           after: { ...fields(row), memberships: membershipsOf(row) },
         });
       }

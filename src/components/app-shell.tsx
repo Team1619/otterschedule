@@ -15,13 +15,14 @@ const ICONS: Record<string, IconName> = {
   "/subteam": "groups",
   "/meals": "restaurant",
   "/planner": "tune",
+  "/admin": "admin_panel_settings",
 };
 
 /**
  * The signed-in frame: a top app bar (team, who is signed in, theme, sign out), the main
  * navigation (a bar along the bottom on phones, a rail on the left from 600px) and the page.
- * Phones show at most five destinations: for planners, My subteam and Meals live on the rail
- * and in the Planner hub.
+ * Phones show at most five destinations: for planners, My subteam, Meals and Admin live on
+ * the rail and in the Planner hub.
  */
 export async function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
   const [team, jar] = await Promise.all([getTeam(), cookies()]);
@@ -31,7 +32,7 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
     href: i.href,
     label: i.label,
     icon: ICONS[i.href] ?? "home",
-    railOnly: crowded && (i.href === "/subteam" || i.href === "/meals"),
+    railOnly: crowded && (i.href === "/subteam" || i.href === "/meals" || i.href === "/admin"),
   }));
   return (
     <div className="min-h-dvh medium:pl-20">
@@ -48,6 +49,7 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
           >
             {viewer.displayName} · {kindLabel(viewer.kind)}
             {isPlanner(viewer) ? " · Planner" : ""}
+            {viewer.isAdmin ? " · Admin" : ""}
           </span>
           <ThemeCycleButton mode={parseThemeMode(jar.get(THEME_COOKIE)?.value)} />
           <form action={signOut}>

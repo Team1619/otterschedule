@@ -7,7 +7,8 @@ import { MAX_CSV_BYTES, rosterEmailDomain } from "@/lib/roster/config";
 import { isLargeDeactivation, readRoster } from "@/lib/roster/csv";
 import { getActiveSeason } from "@/lib/season";
 import { rosterShortAlert } from "@/lib/slack/messages";
-import { appUrl, plannersWebhook, sendSlack } from "@/lib/slack/send";
+import { plannersWebhook } from "@/lib/app-settings";
+import { appUrl, sendSlack } from "@/lib/slack/send";
 import { requirePlanner } from "@/lib/session";
 
 export interface RosterState {
@@ -85,7 +86,7 @@ export async function applyRosterAction(_prev: RosterState | null, form: FormDat
       allowLargeDeactivation: form.get("confirmLarge") === "yes",
     });
     if (s.shiftsLeftShort > 0) {
-      await sendSlack([{ webhook: plannersWebhook(), text: rosterShortAlert({ count: s.shiftsLeftShort, min: p.season.minMentorsPerShift, appUrl: appUrl() }) }]);
+      await sendSlack([{ webhook: await plannersWebhook(), text: rosterShortAlert({ count: s.shiftsLeftShort, min: p.season.minMentorsPerShift, appUrl: appUrl() }) }]);
     }
     revalidatePath("/", "layout");
     return {

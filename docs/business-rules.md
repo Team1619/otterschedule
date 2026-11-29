@@ -71,11 +71,20 @@ never the only protection.
 | Meals | no | no | no | yes | yes | no |
 | Emails | no | no | no | yes | no | no |
 | Planner screens | no | no | no | yes | no | no |
+| Admin screens | if admin | if admin | if admin | if admin | if admin | if admin |
 | Parent calendar link | yes | yes | no | no | if member | no |
 
 - Planners are always mentors. The database refuses the planner flag on anyone else,
   because planners see everyone's reasons and emails.
 - Lead rights never come from a planner flag or the other way round: they are separate.
+- **Admin** is a separate flag that any kind of person can hold, such as a parent volunteer
+  who runs the server. Admins manage the app itself: Team (name, number, brand color),
+  Notifications (the planners' Slack webhook, reminders on or off) and who else is an admin.
+  It grants no access to people's data: an admin sees reasons, notes, emails and signups only
+  if their other roles allow it, and the Admins screen shows names only.
+- The first admins come from `ADMIN_EMAILS` on the server, which the app cannot change. After
+  that, admins grant and remove the role in the app or through the roster CSV's optional
+  `admin` column. Nobody can remove their own admin rights.
 
 ## Privacy
 

@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/action-form";
 import { TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
-import { requirePlanner } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { updateTeam } from "./actions";
@@ -9,11 +9,11 @@ import { updateTeam } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function TeamSettingsPage() {
-  await requirePlanner();
+  await requireAdmin();
   const team = await getTeam();
   return (
     <section className="space-y-6">
-      <PageHeader title="Team" back={{ href: "/planner", label: "Planner" }}>
+      <PageHeader title="Team" back={{ href: "/admin", label: "Admin" }}>
         Shown as <span data-testid="team-label">{teamLabel(team)}</span> in page titles, calendar feeds and on the
         sign-in page. The brand color sets the whole app&apos;s colors.
       </PageHeader>

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { setupSeason } from "./season-setup";
-import { buildRoster, EXAMPLE_SEASON_CONFIG, SUBTEAMS } from "./seed-data";
+import { buildRoster, DEV_ADMIN, EXAMPLE_SEASON_CONFIG, SUBTEAMS } from "./seed-data";
 
 /** Development seed: the season and calendar, plus the fake roster. Never in production. */
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
@@ -17,6 +17,9 @@ async function main() {
 
   if ((await prisma.person.count()) > 0) {
     console.log("Seed: people already present, skipping roster.");
+    // Databases seeded before the admin role existed get the fake admin.
+    const { memberships: _m, ...admin } = DEV_ADMIN;
+    await prisma.person.upsert({ where: { email: admin.email }, update: {}, create: admin });
     return;
   }
   const subteamIds = new Map(

@@ -6,16 +6,15 @@ import { changeCount } from "@/lib/calendar/generate";
 import { prisma } from "@/lib/db";
 import { formatLongDate } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
+import { isAdmin } from "@/lib/permissions";
 import { requirePlanner } from "@/lib/session";
-import { getTeam } from "@/lib/team";
-import { teamLabel } from "@/lib/team-config";
 import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlannerPage() {
-  await requirePlanner();
-  const [season, team] = await Promise.all([getActiveSeason(), getTeam()]);
+  const viewer = await requirePlanner();
+  const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const [work, special, changes] = await Promise.all([
     prisma.shiftTemplate.count({ where: { seasonId: season.id } }),
@@ -23,7 +22,6 @@ export default async function PlannerPage() {
     computeChanges(prisma, season.id).then(changeCount),
   ]);
   const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
-    { href: "/planner/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color`, icon: "palette" },
     { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups", icon: "person" },
     { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV", icon: "upload" },
     { href: "/planner/subteams", title: "Subteams", detail: "Slack channels, member targets", icon: "groups" },
@@ -36,10 +34,13 @@ export default async function PlannerPage() {
     { href: "/planner/templates", title: "Shift templates", detail: `${work} templates`, icon: "schedule" },
     { href: "/planner/special-dates", title: "Special dates", detail: `${special} dates marked`, icon: "event_busy" },
   ];
-  // On phones the navigation bar holds five destinations; these two live here too.
+  // On phones the navigation bar holds five destinations; these live here too.
   const elsewhere: { href: string; title: string; detail: string; icon: IconName }[] = [
     { href: "/subteam", title: "My subteam", detail: "Who has not signed up, calendar link, Star Chart", icon: "groups" },
     { href: "/meals", title: "Meals", detail: "Headcounts for each meal", icon: "restaurant" },
+    ...(isAdmin(viewer)
+      ? [{ href: "/admin", title: "Admin", detail: "Team, notifications, admins", icon: "admin_panel_settings" as const }]
+      : []),
   ];
   return (
     <section className="space-y-6">

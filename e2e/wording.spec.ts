@@ -24,7 +24,11 @@ const ROUTES = [
   "/planner/templates",
   "/planner/season",
   "/planner/calendar-changes",
-  "/planner/team",
+  "/admin",
+  "/admin/team",
+  "/admin/notifications",
+  "/admin/admins",
+  "/admin/admins?q=a",
 ];
 
 /** Pages and files whose address holds an id: one member's page, one shift's roster, a subteam's CSV. */
@@ -56,7 +60,7 @@ function visibleStudentWords(body: string): string[] {
 // drop out of this check unnoticed (see the last test).
 const opened = new Set<string>();
 
-for (const who of ["member", "member-lead", "mentor", "planner", "meal-coordinator"]) {
+for (const who of ["member", "member-lead", "mentor", "planner", "meal-coordinator", "admin"]) {
   test(`no page says "student" to a ${who}`, async ({ page }) => {
     await signInAs(page, who);
     for (const route of [...ROUTES, ...(await idRoutes())]) {

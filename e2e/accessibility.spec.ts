@@ -12,7 +12,6 @@ const ROUTES: Record<string, string[]> = {
   "member-lead": ["/subteam", "/coverage?week=2027-02-01"],
   planner: [
     "/planner",
-    "/planner/team",
     "/planner/season",
     "/planner/templates",
     "/planner/special-dates",
@@ -22,6 +21,7 @@ const ROUTES: Record<string, string[]> = {
     "/planner/calendar-changes",
     "/meals",
   ],
+  admin: ["/", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a"],
 };
 
 async function shiftAndPerson() {

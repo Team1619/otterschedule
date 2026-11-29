@@ -1,7 +1,8 @@
 /**
  * Roster CSV. Pure: parse, validate, and diff against the current
  * roster for the preview. Columns (header row, any order, case-insensitive):
- *   name, email, kind, primary_subteam, secondary_subteams, lead_role, planner, meal_coordinator
+ *   name, email, kind, primary_subteam, secondary_subteams, lead_role, planner, meal_coordinator,
+ *   admin (optional: without the column, admin rights are left as they are)
  * - kind: member | mentor | volunteer ("student" is also accepted and means member, in any
  *   letter case; it is never displayed)
  * - secondary_subteams: separated by ";"
@@ -23,6 +24,8 @@ export interface RosterRow {
   leadRole: LeadRole;
   planner: boolean;
   mealCoordinator: boolean;
+  /** Undefined when the file has no admin column: admin rights then stay as they are. */
+  admin?: boolean;
 }
 
 export interface RowError {
@@ -31,7 +34,7 @@ export interface RowError {
 }
 
 export const MAX_ROWS = 2000;
-const COLUMNS = ["name", "email", "kind", "primary_subteam", "secondary_subteams", "lead_role", "planner", "meal_coordinator"] as const;
+const COLUMNS = ["name", "email", "kind", "primary_subteam", "secondary_subteams", "lead_role", "planner", "meal_coordinator", "admin"] as const;
 const REQUIRED = ["name", "email", "kind"] as const;
 
 /** RFC 4180 CSV: quoted fields, doubled quotes, commas and newlines inside quotes, CRLF. */
@@ -144,6 +147,7 @@ export function readRoster(
     if (!leadRole) err(`Lead role must be lead, assistant lead, lead mentor or blank (got "${get("lead_role")}").`);
     const planner = yes(get("planner"));
     const mealCoordinator = yes(get("meal_coordinator"));
+    const admin = col.has("admin") ? yes(get("admin")) : undefined;
 
     if (kind === "VOLUNTEER") {
       if (primaryRaw || secondarySubteams.length) err("Volunteers are not on a subteam.");
@@ -157,7 +161,7 @@ export function readRoster(
     if (planner && kind !== "MENTOR") err("Only mentors can be planners.");
 
     if (errors.length === before && kind && leadRole) {
-      rows.push({ line, name, email, kind, primarySubteam, secondarySubteams, leadRole, planner, mealCoordinator });
+      rows.push({ line, name, email, kind, primarySubteam, secondarySubteams, leadRole, planner, mealCoordinator, ...(admin === undefined ? {} : { admin }) });
     }
   });
   return { rows, errors };
@@ -173,6 +177,7 @@ export interface CurrentPerson {
   active: boolean;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  isAdmin: boolean;
   /** Memberships in the active season, by subteam name. */
   memberships: { subteam: string; isPrimary: boolean; role: LeadRole }[];
 }
@@ -209,6 +214,7 @@ export function diffRoster(current: CurrentPerson[], rows: RosterRow[]): RosterD
     if (p.kind !== row.kind) changes.push(`kind ${p.kind.toLowerCase()} → ${row.kind.toLowerCase()}`);
     if (p.isPlanner !== row.planner) changes.push(row.planner ? "becomes a planner" : "no longer a planner");
     if (p.isMealCoordinator !== row.mealCoordinator) changes.push(row.mealCoordinator ? "becomes meal coordinator" : "no longer meal coordinator");
+    if (row.admin !== undefined && p.isAdmin !== row.admin) changes.push(row.admin ? "becomes an admin" : "no longer an admin");
     const a = p.memberships.map(memKey).sort().join(",");
     const b = membershipsOf(row).map(memKey).sort().join(",");
     if (a !== b) changes.push("subteams or lead role");

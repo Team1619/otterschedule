@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { isPlanner, type Viewer } from "@/lib/permissions";
+import { adminEmailsFromEnv } from "@/lib/admin-config";
+import { isAdmin, isPlanner, type Viewer } from "@/lib/permissions";
 
 /**
  * The signed-in roster member, or null. Checked on every request: a signed-in account whose
@@ -18,9 +19,11 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     select: {
       id: true,
       displayName: true,
+      email: true,
       kind: true,
       isPlanner: true,
       isMealCoordinator: true,
+      isAdmin: true,
       active: true,
       memberships: {
         where: { subteam: { season: { isActive: true } } },
@@ -30,8 +33,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     },
   });
   if (!person || !person.active) return null;
-  const { active: _active, ...viewer } = person;
-  return viewer;
+  const { active: _active, email, ...viewer } = person;
+  return { ...viewer, isAdmin: person.isAdmin || adminEmailsFromEnv().has(email.toLowerCase()) };
 });
 
 export async function requireViewer(): Promise<Viewer> {
@@ -45,6 +48,11 @@ export async function requireAllowed(check: (v: Viewer) => boolean): Promise<Vie
   const viewer = await requireViewer();
   if (!check(viewer)) notFound();
   return viewer;
+}
+
+/** For admin pages and every admin server action. */
+export function requireAdmin(): Promise<Viewer> {
+  return requireAllowed(isAdmin);
 }
 
 /** For planner pages and every planner server action. */

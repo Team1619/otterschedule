@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAs, withDb } from "./helpers";
 
-// Planner -> Team: the saved team replaces the environment's defaults everywhere it is named.
+// Admin -> Team: the saved team replaces the environment's defaults everywhere it is named.
 // The test removes the saved row afterwards, so the rest of the suite sees the defaults.
 const TOKEN = "e2eteamfeed" + "0".repeat(32); // 43 characters, like a real token
 
@@ -12,9 +12,9 @@ test.afterEach(async () => {
   });
 });
 
-test("a planner renames the team; titles, sign-in page and calendar feed follow", async ({ page, browser }) => {
-  await signInAs(page, "planner");
-  await page.goto("/planner/team");
+test("an admin renames the team; titles, sign-in page and calendar feed follow", async ({ page, browser }) => {
+  await signInAs(page, "admin");
+  await page.goto("/admin/team");
   await expect(page.getByTestId("team-label")).toHaveText("Team 1619"); // from TEAM_NUMBER in the dev stack
   await expect(page).toHaveTitle("Team 1619 · OtterSchedule");
 
@@ -47,8 +47,8 @@ test("a planner renames the team; titles, sign-in page and calendar feed follow"
 });
 
 test("the team form refuses a bad number or a blank name", async ({ page }) => {
-  await signInAs(page, "planner");
-  await page.goto("/planner/team");
+  await signInAs(page, "admin");
+  await page.goto("/admin/team");
   const form = page.getByTestId("team-form");
   await form.locator('input[name="teamNumber"]').evaluate((el: HTMLInputElement) => el.removeAttribute("pattern"));
   await form.locator('input[name="teamNumber"]').fill("16.5");
