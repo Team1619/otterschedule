@@ -48,7 +48,7 @@ what is on `main`.
    Edit the release notes to call out anything a server admin must do (new `.env` settings,
    migrations that cannot be rolled back).
 5. Update servers: set `OTTERSCHEDULE_VERSION` in `.env`, then
-   `docker compose pull && docker compose up -d` (see [deployment.md](deployment.md)).
+   `docker compose pull && docker compose up -d` (see [Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment)).
 
 A release candidate works the same way with a tag such as `v1.2.3-rc.1` (and that version in
 `package.json`). It becomes a pre-release and never moves `latest`.

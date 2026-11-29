@@ -31,10 +31,11 @@ images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs.
 
 ## Docs
 
-`docs/` is the source of truth for how the app behaves: `features.md` (screens),
-`business-rules.md` (rules, roles and permissions, privacy), `configuration.md` (env, team,
-season file, roster CSV, Slack), `deployment.md`, `architecture.md`, `releasing.md`. Change the
-doc in the same commit as the behavior. README screenshots come from `npm run screenshots`
+Docs for teams running the app live in the GitHub wiki (`git@github.com:Team1619/otterschedule.wiki.git`):
+Features (screens), Configuration (env, Google sign-in, team, season file, roster CSV, Slack),
+Deployment. Developer docs stay in `docs/`: `business-rules.md` (rules, roles and permissions,
+privacy, the source of truth for behavior), `architecture.md`, `releasing.md`. Change the docs
+along with the behavior: `docs/` in the same commit, and the wiki page when the change ships. README screenshots come from `npm run screenshots`
 (dev stack running).
 
 ## Where things live
@@ -44,7 +45,7 @@ doc in the same commit as the behavior. README screenshots come from `npm run sc
 - `src/lib/signups/`, `src/lib/calendar/`, `src/lib/roster/`: signup service, season
   generator and calendar feeds, roster CSV import
 - `src/lib/team.ts`, `src/lib/team-config.ts`: team identity (Planner → Team, env fallback)
-- `src/lib/season-config.ts`: the season config file format; `docs/configuration.md` documents it
+- `src/lib/season-config.ts`: the season config file format; the Configuration wiki page documents it
 - `config/examples/team-1619/`: the example team's season and team settings
 - `prisma/seed-data.ts`: the fake example roster; it loads the example season
 - `prisma/migrations/`: one squashed `init`, plus new migrations from here on. Hand-written

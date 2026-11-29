@@ -18,7 +18,7 @@ are safe to share. If you would like credit in the release notes, say so in your
 ## Supported versions
 
 Security fixes go into the latest release. Run a current version: see
-[docs/deployment.md](docs/deployment.md#updating).
+[Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment#updating) in the wiki.
 
 ## What is in scope
 

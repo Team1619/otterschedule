@@ -3,7 +3,7 @@
 The rules OtterSchedule checks, who sees what, and what it keeps private. The code for each
 rule is a pure function in `src/lib/rules/` with unit tests; permissions are in
 `src/lib/permissions.ts`. The thresholds are season settings (see
-[configuration.md](configuration.md#rules-and-their-defaults)); the defaults are given here.
+[Configuration](https://github.com/Team1619/otterschedule/wiki/Configuration#rules-and-their-defaults)); the defaults are given here.
 
 ## One safety rule, the rest warn
 

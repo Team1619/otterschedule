@@ -59,8 +59,9 @@ npm run test:e2e    # Playwright, against the running dev stack
 - **Database changes** go in a new Prisma migration (`npm run db:migrate`). CHECK constraints
   are written by hand in the migration.
 - **Flows:** signup, drop and planner edits keep end-to-end tests in `e2e/`.
-- **Docs:** a change people will notice updates the matching page in `docs/`. If it changes
-  a screen shown in the README, run `npm run screenshots` with the dev stack up.
+- **Docs:** a change people will notice updates `docs/` (rules, architecture) in the same pull
+  request, and the matching [wiki](https://github.com/Team1619/otterschedule/wiki) page when
+  it ships. If it changes a screen shown in the README, run `npm run screenshots` with the dev stack up.
 
 ## Pull requests
 

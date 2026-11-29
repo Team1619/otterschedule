@@ -44,7 +44,7 @@ replace a signup spreadsheet that broke every season. Any team can run its own.
 - **Your team's colors**: the whole Material 3 color scheme is generated from your brand
   color, in light and dark, and checked against WCAG 2.2 AA.
 
-More in [docs/features.md](docs/features.md).
+More on the [Features](https://github.com/Team1619/otterschedule/wiki/Features) wiki page.
 
 ## Run it
 
@@ -65,7 +65,7 @@ docker compose exec -T app npx tsx scripts/import-roster.ts - --apply < roster.c
 ```
 
 The full guide covers the Google OAuth client, the proxy, backups and updates:
-[docs/deployment.md](docs/deployment.md).
+the [Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment) wiki page.
 
 ## Configuration
 
@@ -89,7 +89,7 @@ The main variables:
 | `TEAM_NUMBER`, `TEAM_NAME`, `TEAM_COLOR` | Optional starting team settings |
 
 Every setting, the season file format and the roster CSV:
-[docs/configuration.md](docs/configuration.md).
+the [Configuration](https://github.com/Team1619/otterschedule/wiki/Configuration) wiki page.
 
 ## Develop
 
@@ -116,10 +116,15 @@ start with it in production.
 
 ## Docs
 
-- [Features](docs/features.md): what each screen does
+For teams running OtterSchedule, in the [wiki](https://github.com/Team1619/otterschedule/wiki/):
+
+- [Features](https://github.com/Team1619/otterschedule/wiki/Features): what each screen does
+- [Configuration](https://github.com/Team1619/otterschedule/wiki/Configuration): environment, Google sign-in, team, season file, roster CSV, Slack
+- [Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment): install, proxy, backups, restore, updates
+
+For developers, in this repository:
+
 - [Business rules](docs/business-rules.md): the rules, who sees what, and privacy
-- [Configuration](docs/configuration.md): environment, team, season file, roster CSV, Slack
-- [Deployment](docs/deployment.md): install, proxy, backups, restore, updates
 - [Architecture](docs/architecture.md): stack, data model, season generator
 - [Releasing](docs/releasing.md): CI, images and versions
 - [DESIGN.md](DESIGN.md) and [PRODUCT.md](PRODUCT.md): the design system and who it is for

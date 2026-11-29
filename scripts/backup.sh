@@ -1,7 +1,7 @@
 #!/bin/sh
 # Nightly database backup, run on the server next to compose.yaml. Writes a PostgreSQL custom-format dump (compressed)
 # and keeps 14 days. Fails loudly: a non-zero exit and no new file if the dump fails.
-# Run from cron (see docs/deployment.md), e.g.:  30 2 * * *  /opt/otterschedule/scripts/backup.sh
+# Run from cron (see the Deployment page in the wiki), e.g.:  30 2 * * *  /opt/otterschedule/scripts/backup.sh
 set -eu
 umask 077 # dumps hold names and emails: owner-only
 cd "$(dirname "$0")/.."
