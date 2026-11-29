@@ -1,10 +1,12 @@
-import { ActionForm, Field, inputClass } from "@/components/action-form";
-import { BackLink } from "@/components/back-link";
+import { ActionForm } from "@/components/action-form";
+import { Checkbox, Disclosure, TextField } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { plannersWebhook } from "@/lib/slack/send";
 import { targetsOf } from "@/lib/rules/targets";
+import { NoSeason } from "@/components/no-season";
 import {
   testSubteamWebhook,
   updateMemberTargets,
@@ -16,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function SubteamsPage() {
   await requirePlanner();
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const subteams = await prisma.subteam.findMany({
     where: { seasonId: season.id },
     orderBy: { name: "asc" },
@@ -32,105 +34,71 @@ export default async function SubteamsPage() {
     },
   });
   return (
-    <section className="space-y-4">
-      <BackLink />
-      <div>
-        <h1 className="text-2xl font-semibold">Subteams</h1>
-        <p className="text-sm text-muted-foreground">
-          Late drops (within the late-drop window) are posted to the
-          subteam&apos;s own Slack channel through its incoming webhook, or to
-          the planners&apos; channel if it has none. Planners&apos; channel
-          webhook:{" "}
-          {plannersWebhook()
-            ? "set"
-            : "not set (your server admin sets SLACK_WEBHOOK_PLANNERS)"}
-          .
+    <section className="space-y-6">
+      <PageHeader title="Subteams" back={{ href: "/planner", label: "Planner" }}>
+        <p>
+          Late drops (within the late-drop window) are posted to the subteam&apos;s own Slack channel through its incoming
+          webhook, or to the planners&apos; channel if it has none. Planners&apos; channel webhook:{" "}
+          {plannersWebhook() ? "set" : "not set (your server admin sets SLACK_WEBHOOK_PLANNERS)"}.
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The core subteams have member targets per shift, members only: below
-          the minimum shows amber on Coverage, the goal and optimal show green,
-          and the cap warns anyone signing up past it (it never blocks).
+        <p className="mt-2">
+          The core subteams have member targets per shift, members only: below the minimum shows as a warning on
+          Coverage, the goal and optimal show as met, and the cap warns anyone signing up past it (it never blocks).
         </p>
-      </div>
+      </PageHeader>
       <ul className="space-y-2" data-testid="subteams">
         {subteams.map((s) => {
           const t = targetsOf(s);
           return (
-            <li key={s.id} className="rounded-md border border-border">
-              <details>
-                <summary className="cursor-pointer px-3 py-2">
-                  <span className="font-medium">{s.name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {s.slackChannel ? `#${s.slackChannel}` : "No channel"} ·
-                    webhook {s.slackWebhookUrl ? "set" : "not set"}
-                  </span>
-                  {t && (
-                    <span
-                      className="block text-sm text-muted-foreground"
-                      data-testid="targets-summary"
-                    >
-                      Members per shift: minimum {t.min} · goal {t.goal} ·
-                      optimal {t.optimal} · cap {t.cap}
+            <li key={s.id}>
+              <Disclosure
+                icon="groups"
+                summary={s.name}
+                supporting={
+                  <>
+                    <span className="block">
+                      {s.slackChannel ? `#${s.slackChannel}` : "No channel"} · webhook {s.slackWebhookUrl ? "set" : "not set"}
                     </span>
-                  )}
-                </summary>
-                <div className="space-y-3 border-t border-border p-3">
-                  <ActionForm
-                    action={updateSubteam}
-                    testId={`subteam-${s.name}`}
-                  >
+                    {t && (
+                      <span className="block" data-testid="targets-summary">
+                        Members per shift: minimum {t.min} · goal {t.goal} · optimal {t.optimal} · cap {t.cap}
+                      </span>
+                    )}
+                  </>
+                }
+              >
+                <div className="space-y-6">
+                  <ActionForm action={updateSubteam} testId={`subteam-${s.name}`} className="max-w-xl">
                     <input type="hidden" name="id" value={s.id} />
-                    <Field label="Slack channel">
-                      <input
-                        name="slackChannel"
-                        defaultValue={s.slackChannel ?? ""}
-                        placeholder="fab"
-                        className={inputClass}
-                      />
-                    </Field>
-                    <Field
+                    <TextField
+                      label="Slack channel"
+                      name="slackChannel"
+                      defaultValue={s.slackChannel ?? ""}
+                      supportingText="Without the #, e.g. fab"
+                    />
+                    <TextField
                       label="Slack incoming webhook URL"
-                      hint={
+                      name="slackWebhookUrl"
+                      type="password"
+                      autoComplete="off"
+                      supportingText={
                         s.slackWebhookUrl
                           ? "A webhook is set. Leave blank to keep it."
                           : "From your Slack workspace. Kept secret: never shown again."
                       }
-                    >
-                      <input
-                        name="slackWebhookUrl"
-                        type="password"
-                        autoComplete="off"
-                        className={inputClass}
-                      />
-                    </Field>
-                    {s.slackWebhookUrl && (
-                      <label className="flex min-h-11 items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name="clearWebhook"
-                          className="size-5"
-                        />{" "}
-                        Remove the webhook
-                      </label>
-                    )}
+                    />
+                    {s.slackWebhookUrl && <Checkbox name="clearWebhook">Remove the webhook</Checkbox>}
                   </ActionForm>
                   {s.slackWebhookUrl && (
-                    <ActionForm
-                      action={testSubteamWebhook}
-                      submitLabel="Send a test message"
-                    >
+                    <ActionForm action={testSubteamWebhook} submitLabel="Send a test message" submitVariant="tonal" submitIcon="send">
                       <input type="hidden" name="id" value={s.id} />
                     </ActionForm>
                   )}
                   {t && (
-                    <ActionForm
-                      action={updateMemberTargets}
-                      submitLabel="Save targets"
-                      testId={`targets-${s.name}`}
-                    >
+                    <ActionForm action={updateMemberTargets} submitLabel="Save targets" testId={`targets-${s.name}`}>
                       <input type="hidden" name="id" value={s.id} />
-                      <p className="text-sm font-medium">Members per shift</p>
-                      <div className="grid grid-cols-4 gap-2">
+                      <p className="text-title-s text-on-surface">Members per shift</p>
+                      <div className="grid grid-cols-2 gap-3 medium:grid-cols-4">
                         {(
                           [
                             ["memberMin", "Minimum", t.min],
@@ -139,24 +107,23 @@ export default async function SubteamsPage() {
                             ["memberCap", "Cap", t.cap],
                           ] as const
                         ).map(([name, label, value]) => (
-                          <Field key={name} label={label}>
-                            <input
-                              name={name}
-                              type="number"
-                              min={0}
-                              max={99}
-                              step={1}
-                              required
-                              defaultValue={value}
-                              className={inputClass}
-                            />
-                          </Field>
+                          <TextField
+                            key={name}
+                            label={label}
+                            name={name}
+                            type="number"
+                            min={0}
+                            max={99}
+                            step={1}
+                            required
+                            defaultValue={value}
+                          />
                         ))}
                       </div>
                     </ActionForm>
                   )}
                 </div>
-              </details>
+              </Disclosure>
             </li>
           );
         })}

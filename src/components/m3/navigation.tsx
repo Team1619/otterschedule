@@ -11,6 +11,8 @@ export interface Destination {
   icon: IconName;
   /** A count shown on the icon, such as pending calendar changes. */
   badge?: number;
+  /** On the rail only: phones show at most five destinations, so extras live elsewhere too. */
+  railOnly?: boolean;
 }
 
 /** A destination is current on its own path and below it ("/planner" for "/planner/season"). */
@@ -72,9 +74,11 @@ export function AppNavigation({ destinations, label = "Main" }: { destinations: 
         className="fixed inset-x-0 bottom-0 z-30 bg-surface-container pb-[env(safe-area-inset-bottom)] medium:hidden"
       >
         <ul className="flex">
-          {destinations.map((d) => (
-            <Item key={d.href} d={d} pathname={pathname} rail={false} />
-          ))}
+          {destinations
+            .filter((d) => !d.railOnly)
+            .map((d) => (
+              <Item key={d.href} d={d} pathname={pathname} rail={false} />
+            ))}
         </ul>
       </nav>
       <nav aria-label={label} className="fixed inset-y-0 left-0 z-30 hidden w-20 bg-surface pt-11 medium:block">

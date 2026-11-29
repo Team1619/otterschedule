@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { BackLink } from "@/components/back-link";
+import { Banner } from "@/components/m3";
 import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
 import { prisma } from "@/lib/db";
 import { PersonWeek } from "@/components/person-week";
@@ -10,6 +11,7 @@ import { kindLabel } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,7 @@ export default async function PlannerPersonPage({
 }) {
   await requirePlanner();
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const { id } = await params;
   const person = await loadWeekPerson(id, season.id);
   if (!person || person.kind === "VOLUNTEER") notFound();
@@ -31,32 +33,38 @@ export default async function PlannerPersonPage({
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
 
   return (
-    <section className="space-y-4">
-      <BackLink href="/planner/people" label="People" />
-      <div>
-        <h1 className="text-2xl font-semibold" data-testid="person-name">
+    <section className="space-y-6">
+      <div className="space-y-1 pt-2">
+        <BackLink href="/planner/people" label="People" />
+        <h1 className="text-headline-s text-on-surface" data-testid="person-name">
           {person.displayName}
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body-m text-on-surface-variant">
           {kindLabel(person.kind)} · {person.email}
           {person.active ? "" : " · Inactive"}
           {person.memberships.length ? ` · ${person.memberships.map((m) => m.subteam.name).join(", ")}` : ""}
         </p>
-        <p className="text-sm text-muted-foreground">
-          Your changes are recorded with your name. You will be warned before saving anything that breaks a rule.
-        </p>
       </div>
+      <Banner tone="info">
+        Your changes are recorded with your name. You will be warned before saving anything that breaks a rule.
+      </Banner>
       {addedCount > 0 && (
-        <p role="status" className="rounded-md border border-primary bg-primary/5 px-3 py-2" data-testid="added-notice">
+        <Banner tone="success" testId="added-notice">
           Added {addedCount} shifts.
-        </p>
+        </Banner>
       )}
       {/* Only whether a link exists is read here, never the link itself. */}
       {(await prisma.person.count({ where: { id: person.id, calendarToken: { not: null } } })) > 0 && (
         <ActionForm
           action={plannerResetCalendarLink}
           submitLabel="Turn off their calendar link"
-          confirm="Their parent calendar link stops working. They can make a new one."
+          submitVariant="outlined"
+          submitIcon="link"
+          confirm={{
+            title: "Turn off their calendar link?",
+            body: "Their parent calendar link stops working. They can make a new one.",
+            confirmLabel: "Turn off",
+          }}
           testId="planner-reset-link"
         >
           <input type="hidden" name="personId" value={person.id} />

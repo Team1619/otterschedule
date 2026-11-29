@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ActionForm, Field, inputClass } from "@/components/action-form";
+import { ActionForm, type Confirm } from "@/components/action-form";
+import { buttonVariants, Icon, IconLink, LinkButton, Radio, Select, TextField } from "@/components/m3";
 import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/my-shifts/actions";
 import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/app/(app)/planner/people/actions";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
@@ -152,69 +152,66 @@ export async function PersonWeek({
   const inSeason = (d: Date) => d <= season.endDate && addDays(d, 6) >= season.startDate;
   const weekHref = (d: Date) => `${basePath}?week=${iso(d)}`;
 
+  const dropConfirm = shortAfterDropConfirm;
+
   return (
     <div className="space-y-4">
-      {showRepeat && (
-        <Link
-          href={`${basePath}/repeat`}
-          className="flex min-h-11 items-center justify-center rounded-md border border-primary px-4 font-medium text-primary"
-          data-testid="repeat-link"
-        >
-          Repeat weekly
-        </Link>
-      )}
-
-      <nav className="flex items-center justify-between gap-2 text-sm" aria-label="Week">
-        {inSeason(prev) ? (
-          <Link href={weekHref(prev)} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-            ← Previous week
-          </Link>
-        ) : (
-          <span />
+      <div className="flex flex-wrap items-center gap-2">
+        <nav className="flex flex-1 items-center justify-between gap-1" aria-label="Week">
+          {inSeason(prev) ? (
+            <IconLink href={weekHref(prev)} icon="chevron_left" label="Previous week" />
+          ) : (
+            <span className="size-10" />
+          )}
+          <span className="text-title-m text-on-surface" data-testid="week-label">
+            {days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} –{" "}
+            {days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}
+          </span>
+          {inSeason(next) ? (
+            <IconLink href={weekHref(next)} icon="chevron_right" label="Next week" />
+          ) : (
+            <span className="size-10" />
+          )}
+        </nav>
+        {showRepeat && (
+          <LinkButton href={`${basePath}/repeat`} variant="tonal" icon="repeat" data-testid="repeat-link">
+            Repeat weekly
+          </LinkButton>
         )}
-        <span className="font-medium" data-testid="week-label">
-          {days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} –{" "}
-          {days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}
-        </span>
-        {inSeason(next) ? (
-          <Link href={weekHref(next)} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-            Next week →
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      </div>
 
       <div
-        className={cn("rounded-md border px-3 py-2", summary.warnings.length ? "border-danger/60" : "border-border")}
+        className={cn(
+          "rounded-shape-md px-4 py-3",
+          summary.warnings.length ? "bg-warning-container text-on-warning-container" : "bg-surface-container text-on-surface",
+        )}
         data-testid="week-summary"
       >
-        <p className="font-medium">
+        <p className="text-title-s">
           {summary.planned} {summary.planned === 1 ? "shift" : "shifts"} this week
           {summary.checked ? "" : person.kind === "MEMBER" ? " (no weekly minimum this week)" : ""}
         </p>
         {summary.warnings.map((w) => (
-          <p key={w.rule} className="text-sm text-danger" data-testid="week-warning">
+          <p key={w.rule} className="flex items-center gap-2 text-body-m" data-testid="week-warning">
+            <Icon name="warning" size={18} />
             {w.message}
           </p>
         ))}
       </div>
 
-      <ol className="space-y-3">
+      <ol className="space-y-5">
         {days.map((d) => {
-          const list = shifts.filter(
-            (s) => iso(s.localDate) === iso(d),
-          );
+          const list = shifts.filter((s) => iso(s.localDate) === iso(d));
           return (
-            <li key={iso(d)} data-date={iso(d)}>
-              <h2 className="mb-1 text-sm font-medium text-muted-foreground">
+            <li key={iso(d)} data-date={iso(d)} className="space-y-2">
+              <h2 className="text-title-s text-on-surface-variant">
                 {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
                 {dayLabel(markers.get(iso(d)), list.length) && (
                   <span data-testid="day-label"> · {dayLabel(markers.get(iso(d)), list.length)}</span>
                 )}
               </h2>
               {list.length === 0 ? (
-                <p className="text-sm text-muted-foreground" data-testid="no-shifts">
+                <p className="text-body-m text-on-surface-variant" data-testid="no-shifts">
                   {noShiftsText(markers.get(iso(d)))}
                 </p>
               ) : (
@@ -231,41 +228,49 @@ export async function PersonWeek({
                       !planner && person.kind === "MENTOR" && mentors <= season.minMentorsPerShift
                         ? `Only ${mentors} ${mentors === 1 ? "mentor is" : "mentors are"} signed up. Dropping leaves this shift with fewer than ${season.minMentorsPerShift} mentors.`
                         : null;
-                    const label = (
-                      <span className={cn(cancelled && "line-through")}>
-                        <span className="block font-medium">
-                          {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
-                        </span>
-                        <span className="block text-sm">
-                          {s.name}
-                          {s.code ? ` · ${s.code}` : ""}
-                          {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
-                        </span>
-                      </span>
-                    );
                     return (
                       <li
                         key={s.id}
                         data-testid="shift"
                         data-state={cancelled ? "cancelled" : active ? "signed-up" : "open"}
                         className={cn(
-                          "space-y-2 rounded-md border px-3 py-2",
-                          active && !cancelled ? "border-primary bg-primary/5" : "border-border",
-                          cancelled && "opacity-70",
+                          "space-y-3 rounded-shape-md p-4 [--field-bg:var(--md-sys-color-surface)]",
+                          cancelled
+                            ? "border border-outline-variant text-on-surface-variant"
+                            : active
+                              ? "bg-secondary-container text-on-secondary-container [--field-bg:var(--md-sys-color-secondary-container)]"
+                              : "border border-outline-variant",
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          {label}
-                          <span className="shrink-0 text-right text-sm">
-                            {cancelled && <span className="block font-medium text-danger">Cancelled</span>}
+                        <div className="flex items-start justify-between gap-3">
+                          <span className={cn("min-w-0", cancelled && "line-through")}>
+                            <time className="block text-title-m" data-numeric>
+                              {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
+                            </time>
+                            <span className="block text-body-m">
+                              {s.name}
+                              {s.code ? ` · ${s.code}` : ""}
+                              {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 flex-col items-end gap-1 text-label-l">
+                            {cancelled && (
+                              <span className="rounded-shape-sm bg-error-container px-2 py-0.5 text-on-error-container">Cancelled</span>
+                            )}
                             {active && (
-                              <span className="block font-medium" data-testid="signed-up">
-                                ✓ {my.subteam.name}
+                              <span className="inline-flex items-center gap-1" data-testid="signed-up">
+                                <Icon name="check_circle" size={18} filled />
+                                {my.subteam.name}
                               </span>
                             )}
-                            {active && my.reason === "LATE" && <span className="block text-muted-foreground">Running late</span>}
+                            {active && my.reason === "LATE" && (
+                              <span className="inline-flex items-center gap-1 text-label-m">
+                                <Icon name="directions_run" size={18} />
+                                Running late
+                              </span>
+                            )}
                             {my?.status === "DROPPED" && (
-                              <span className="block text-muted-foreground">
+                              <span className="text-label-m text-on-surface-variant">
                                 Dropped{my.reason ? ` (${REASON_LABEL[my.reason]})` : ""}
                               </span>
                             )}
@@ -273,7 +278,7 @@ export async function PersonWeek({
                         </div>
 
                         {!cancelled && (
-                          <p className="text-sm text-muted-foreground" data-testid="shift-count">
+                          <p className={cn("text-body-m", active ? "" : "text-on-surface-variant")} data-testid="shift-count">
                             {(() => {
                               const sub = active ? my.subteamId : primary;
                               const name = subteamName.get(sub) ?? "";
@@ -286,24 +291,33 @@ export async function PersonWeek({
                         )}
 
                         {!cancelled && !started && !active && atCapFor(s.id).length > 0 && (
-                          <p className="text-sm font-medium text-amber-700 dark:text-amber-400" data-testid="at-cap">
+                          <p
+                            className="inline-flex items-center gap-1 rounded-shape-sm bg-warning-container px-2 py-0.5 text-label-l text-on-warning-container"
+                            data-testid="at-cap"
+                          >
                             At cap
                             {subteams.length > 1 ? `: ${atCapFor(s.id).map((t) => t.name).join(", ")}` : ""}
                           </p>
                         )}
 
                         {!cancelled && !started && !active && (
-                          <ActionForm action={act.add} submitLabel={my?.status === "DROPPED" ? "Sign up again" : "Sign up"} testId="sign-up" className="flex flex-wrap items-end gap-2 space-y-0">
+                          <ActionForm
+                            action={act.add}
+                            submitLabel={my?.status === "DROPPED" ? "Sign up again" : "Sign up"}
+                            submitIcon="event_available"
+                            testId="sign-up"
+                            className="flex flex-wrap items-center gap-2 space-y-0"
+                          >
                             {planner && <input type="hidden" name="personId" value={person.id} />}
                             <input type="hidden" name="shiftId" value={s.id} />
                             {subteams.length > 1 ? (
-                              <select name="subteamId" defaultValue={primary} aria-label="Subteam" className={cn(inputClass, "w-auto flex-1")}>
+                              <Select label="Subteam" name="subteamId" defaultValue={primary} className="min-w-48 flex-1">
                                 {subteams.map((t) => (
                                   <option key={t.id} value={t.id}>
                                     {t.name}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                             ) : (
                               <input type="hidden" name="subteamId" value={primary} />
                             )}
@@ -311,86 +325,112 @@ export async function PersonWeek({
                         )}
 
                         {active && !cancelled && !hasStarted(s.endsAt) && (
-                          <div className="space-y-2 text-sm">
-                            <div className="flex flex-wrap items-start gap-2">
-                              {!started &&
-                                (reasonNeeded ? (
-                                  <details className="w-full" data-testid="drop">
-                                    <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-danger px-4 font-medium text-danger">
-                                      Drop
-                                    </summary>
-                                    <ActionForm
-                                      action={act.drop}
-                                      submitLabel="Drop this shift"
-                                      className="mt-2 space-y-3"
-                                      confirm={shortAfterDrop ? `${shortAfterDrop} Drop anyway?` : undefined}
-                                    >
-                                      {shortAfterDrop && (
-                                        <p className="text-danger" data-testid="mentor-drop-warning">
-                                          {shortAfterDrop}
-                                        </p>
-                                      )}
-                                      {planner && <input type="hidden" name="personId" value={person.id} />}
-                                      <input type="hidden" name="signupId" value={my.id} />
-                                      <fieldset>
-                                        <legend className="mb-1 font-medium">Reason (required)</legend>
-                                        <div className="flex flex-wrap gap-2">
-                                          {(["SICK", "CONFLICT"] as const).map((r) => (
-                                            <label key={r} className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3">
-                                              <input type="radio" name="reason" value={r} required />
-                                              {REASON_LABEL[r]}
-                                            </label>
-                                          ))}
-                                        </div>
-                                      </fieldset>
-                                      <Field label="Note (optional)" hint={planner ? undefined : "Only you, mentors and planners see this."}>
-                                        <input name="note" maxLength={200} className={inputClass} />
-                                      </Field>
-                                      <p className="text-xs text-muted-foreground">The subteam&apos;s leads are told in its Slack channel.</p>
-                                    </ActionForm>
-                                  </details>
-                                ) : (
+                          <div className="flex flex-wrap items-start gap-2">
+                            {!started &&
+                              (reasonNeeded ? (
+                                <details className="group/drop w-full" data-testid="drop">
+                                  <summary className="w-fit cursor-pointer list-none rounded-shape-full focus-ring [&::-webkit-details-marker]:hidden">
+                                    <span className={cn(buttonVariants({ variant: "outlined" }), "border-error text-error")}>Drop</span>
+                                  </summary>
                                   <ActionForm
                                     action={act.drop}
-                                    submitLabel="Drop"
-                                    testId="drop"
-                                    className="space-y-0"
-                                    confirm={shortAfterDrop ? `${shortAfterDrop} Drop anyway?` : undefined}
+                                    submitLabel="Drop this shift"
+                                    submitVariant="danger"
+                                    className="mt-3 space-y-4"
+                                    confirm={dropConfirm(shortAfterDrop)}
                                   >
+                                    {shortAfterDrop && (
+                                      <p className="flex items-start gap-2 text-body-m text-error" data-testid="mentor-drop-warning">
+                                        <Icon name="warning" size={20} className="mt-px" />
+                                        {shortAfterDrop}
+                                      </p>
+                                    )}
                                     {planner && <input type="hidden" name="personId" value={person.id} />}
                                     <input type="hidden" name="signupId" value={my.id} />
+                                    <fieldset>
+                                      <legend className="text-title-s">Reason (required)</legend>
+                                      <div className="flex flex-wrap gap-x-4">
+                                        {(["SICK", "CONFLICT"] as const).map((r) => (
+                                          <Radio key={r} name="reason" value={r} required>
+                                            {REASON_LABEL[r]}
+                                          </Radio>
+                                        ))}
+                                      </div>
+                                    </fieldset>
+                                    <TextField
+                                      label="Note (optional)"
+                                      name="note"
+                                      maxLength={200}
+                                      supportingText={planner ? undefined : "Only you, mentors and planners see this."}
+                                    />
+                                    <p className="text-body-s text-on-surface-variant">The subteam&apos;s leads are told in its Slack channel.</p>
                                   </ActionForm>
-                                ))}
-                              {(my.reason !== "LATE" || (!started && subteams.length > 1)) && (
-                                <details className="w-full" data-testid="more">
-                                  <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-border px-4 font-medium">
-                                    More
-                                  </summary>
-                                  <div className="mt-2 space-y-3">
-                                    {my.reason !== "LATE" && (
-                                      <ActionForm action={act.late} submitLabel="I'm running late" testId="late" className="space-y-2">
-                                        <input type="hidden" name="signupId" value={my.id} />
-                                        <Field label="Note (optional)" hint={planner ? undefined : "Everyone sees that you are running late. Only you, mentors and planners see this note."}>
-                                          <input name="note" maxLength={200} placeholder="e.g. there by 6:30" className={inputClass} />
-                                        </Field>
-                                      </ActionForm>
-                                    )}
-                                    {!started && subteams.length > 1 && (
-                                      <ActionForm action={act.sub} submitLabel="Change subteam" testId="change-subteam" className="flex flex-wrap items-end gap-2 space-y-0">
-                                        <input type="hidden" name="signupId" value={my.id} />
-                                        <select name="subteamId" defaultValue={my.subteamId} aria-label="Subteam" className={cn(inputClass, "w-auto flex-1")}>
-                                          {subteams.map((t) => (
-                                            <option key={t.id} value={t.id}>
-                                              {subteamName.get(t.id)}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      </ActionForm>
-                                    )}
-                                  </div>
                                 </details>
-                              )}
-                            </div>
+                              ) : (
+                                <ActionForm
+                                  action={act.drop}
+                                  submitLabel="Drop"
+                                  submitVariant="outlined"
+                                  testId="drop"
+                                  className="space-y-0"
+                                  confirm={dropConfirm(shortAfterDrop)}
+                                >
+                                  {planner && <input type="hidden" name="personId" value={person.id} />}
+                                  <input type="hidden" name="signupId" value={my.id} />
+                                </ActionForm>
+                              ))}
+                            {(my.reason !== "LATE" || (!started && subteams.length > 1)) && (
+                              <details className="group/more w-full" data-testid="more">
+                                <summary className="w-fit cursor-pointer list-none rounded-shape-full focus-ring [&::-webkit-details-marker]:hidden">
+                                  <span className={buttonVariants({ variant: "text" })}>
+                                    More
+                                    <Icon name="keyboard_arrow_down" size={18} className="transition-transform group-open/more:rotate-180" />
+                                  </span>
+                                </summary>
+                                <div className="mt-3 space-y-4">
+                                  {my.reason !== "LATE" && (
+                                    <ActionForm
+                                      action={act.late}
+                                      submitLabel="I'm running late"
+                                      submitVariant="tonal"
+                                      submitIcon="directions_run"
+                                      testId="late"
+                                      className="space-y-3"
+                                    >
+                                      <input type="hidden" name="signupId" value={my.id} />
+                                      <TextField
+                                        label="Note (optional)"
+                                        name="note"
+                                        maxLength={200}
+                                        supportingText={
+                                          planner
+                                            ? "For example: there by 6:30."
+                                            : "For example: there by 6:30. Everyone sees that you are running late; only you, mentors and planners see this note."
+                                        }
+                                      />
+                                    </ActionForm>
+                                  )}
+                                  {!started && subteams.length > 1 && (
+                                    <ActionForm
+                                      action={act.sub}
+                                      submitLabel="Change subteam"
+                                      submitVariant="tonal"
+                                      testId="change-subteam"
+                                      className="flex flex-wrap items-center gap-2 space-y-0"
+                                    >
+                                      <input type="hidden" name="signupId" value={my.id} />
+                                      <Select label="Subteam" name="subteamId" defaultValue={my.subteamId} className="min-w-48 flex-1">
+                                        {subteams.map((t) => (
+                                          <option key={t.id} value={t.id}>
+                                            {subteamName.get(t.id)}
+                                          </option>
+                                        ))}
+                                      </Select>
+                                    </ActionForm>
+                                  )}
+                                </div>
+                              </details>
+                            )}
                           </div>
                         )}
                       </li>
@@ -404,4 +444,9 @@ export async function PersonWeek({
       </ol>
     </div>
   );
+}
+
+/** The dialog a mentor sees before a drop that leaves the shift short. */
+function shortAfterDropConfirm(shortAfterDrop: string | null): Confirm | undefined {
+  return shortAfterDrop ? { title: "Drop anyway?", body: shortAfterDrop, confirmLabel: "Drop" } : undefined;
 }

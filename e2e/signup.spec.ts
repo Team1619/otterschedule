@@ -156,14 +156,13 @@ test("a mentor dropping from a short shift is told it leaves fewer than two ment
     // A mentor sees two plain numbers: their own subteam's mentors and the whole team's.
     await expect(fri.getByTestId("shift-count")).toHaveText(/^1 .+ mentor · 1 mentor in all$/);
     // Dropping asks first; cancelling keeps the shift.
-    let asked = "";
-    page.once("dialog", (d) => {
-      asked = d.message();
-      void d.dismiss();
-    });
     await fri.getByTestId("drop").getByRole("button", { name: "Drop" }).click();
+    const ask = page.getByRole("dialog");
+    await expect(ask).toContainText("Drop anyway?");
+    await expect(ask).toContainText("Only 1 mentor is signed up. Dropping leaves this shift with fewer than 2 mentors.");
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(ask).toBeHidden();
     await expect(fri).toHaveAttribute("data-state", "signed-up");
-    expect(asked).toBe("Only 1 mentor is signed up. Dropping leaves this shift with fewer than 2 mentors. Drop anyway?");
   } finally {
     await clearWeek(id);
   }

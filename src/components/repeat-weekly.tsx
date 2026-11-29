@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ActionForm, inputClass } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { Banner, Button, Checkbox, Disclosure, LinkButton, Select } from "@/components/m3";
 import type { WeekPerson } from "@/components/person-week";
 import { repeatWeekly } from "@/app/(app)/my-shifts/actions";
 import { plannerRepeat } from "@/app/(app)/planner/people/actions";
@@ -10,7 +11,6 @@ import { checkWeek, weekOf } from "@/lib/rules/weekly";
 import { allSlots, slotKey, type NotFilled } from "@/lib/signups/repeat";
 import { previewRepeat } from "@/lib/signups/service";
 import { parseSlots } from "@/lib/signups/slot-params";
-import { cn } from "@/lib/utils";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -82,56 +82,71 @@ export async function RepeatWeekly({
   const slotFields = (s: { templateId: string; weekday: number }) => {
     const key = slotKey(s);
     return subteams.length > 1 ? (
-      <select name={`st-${key}`} defaultValue={one(`st-${key}`) ?? primary} aria-label="Subteam" className={cn(inputClass, "min-h-9 w-auto text-sm")}>
+      <Select label="Subteam" name={`st-${key}`} defaultValue={one(`st-${key}`) ?? primary} className="w-full medium:w-56">
         {subteams.map((t) => (
           <option key={t.id} value={t.id}>
             {t.name}
           </option>
         ))}
-      </select>
+      </Select>
     ) : null;
   };
 
   return (
-    <div className="space-y-4">
-      <form method="get" action={basePath} className="space-y-3" data-testid="repeat-pick">
+    <div className="space-y-6">
+      <form method="get" action={basePath} className="space-y-4" data-testid="repeat-pick">
         <input type="hidden" name="step" value="preview" />
         <input type="hidden" name="from" value={iso(from)} />
         {subteams.length === 1 && <input type="hidden" name="defaultSubteam" value={primary} />}
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-prose text-body-m text-on-surface-variant">
           Tick the shifts you come to every week. They are added for the whole season, from kickoff to the last
           meeting; shifts that have already started are left alone. Holidays and spring break run a different schedule,
           so they are not filled; add those by hand. Nothing is dropped.
         </p>
-        <fieldset className="space-y-2">
-          <legend className="mb-1 font-medium">Every week, I come to</legend>
-          {slots.map((s) => (
-            <div key={slotKey(s)} className="flex flex-wrap items-center gap-2">
-              <label className="flex min-h-11 flex-1 items-center gap-2 rounded-md border border-border px-3">
-                <input type="checkbox" name="slot" value={slotKey(s)} defaultChecked={ticked.has(slotKey(s))} />
-                {s.label}
-              </label>
-              {slotFields(s)}
-            </div>
-          ))}
+        <fieldset className="rounded-shape-md border border-outline-variant p-2">
+          <legend className="px-2 text-title-s text-on-surface">Every week, I come to</legend>
+          <div className="divide-y divide-outline-variant">
+            {slots.map((s) => (
+              <div key={slotKey(s)} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-1">
+                <Checkbox name="slot" value={slotKey(s)} defaultChecked={ticked.has(slotKey(s))} className="flex-1">
+                  {s.label}
+                </Checkbox>
+                {slotFields(s)}
+              </div>
+            ))}
+          </div>
         </fieldset>
-        <button className="min-h-11 rounded-md border border-border px-4 font-medium">Preview</button>
+        <Button type="submit" variant="tonal" icon="search">
+          Preview
+        </Button>
       </form>
 
-      {previewing && !plan && <p className="text-danger">Pick at least one weekly shift.</p>}
+      {previewing && !plan && (
+        <Banner tone="warning" role="alert">
+          Pick at least one weekly shift.
+        </Banner>
+      )}
 
       {plan && (
-        <section className="space-y-3 rounded-md border border-primary p-3" data-testid="repeat-preview">
-          <h2 className="font-medium">
+        <section
+          className="space-y-4 rounded-shape-lg bg-surface-container-low p-4 [--field-bg:var(--md-sys-color-surface-container-low)]"
+          data-testid="repeat-preview"
+        >
+          <h2 className="text-title-m text-on-surface">
             {plan.toAdd.length === 0
               ? "Nothing to add."
               : `Adds ${plan.toAdd.length} shifts, ${formatLongDate(parseDateOnly(plan.toAdd[0].localDate))} to ${formatLongDate(parseDateOnly(plan.toAdd.at(-1)!.localDate))}`}
           </h2>
-          {plan.alreadySignedUp > 0 && <p className="text-sm">{plan.alreadySignedUp} you already have stay as they are.</p>}
+          {plan.alreadySignedUp > 0 && (
+            <p className="text-body-m text-on-surface-variant">{plan.alreadySignedUp} you already have stay as they are.</p>
+          )}
           {plan.notFilled.length > 0 && (
-            <details className="text-sm" open={plan.notFilled.some((n) => n.why === "HOLIDAY_SCHEDULE")}>
-              <summary className="cursor-pointer font-medium">Not filled ({plan.notFilled.length})</summary>
-              <ul className="mt-1 space-y-1" data-testid="not-filled">
+            <Disclosure
+              summary={`Not filled (${plan.notFilled.length})`}
+              icon="event_busy"
+              open={plan.notFilled.some((n) => n.why === "HOLIDAY_SCHEDULE")}
+            >
+              <ul className="space-y-1 text-body-m" data-testid="not-filled">
                 {plan.notFilled.map((n) => (
                   <li key={`${n.localDate}-${n.slot}`}>
                     {formatLongDate(parseDateOnly(n.localDate))}, {n.slot}: {WHY[n.why]}
@@ -139,26 +154,22 @@ export async function RepeatWeekly({
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
           {plan.overCap.length > 0 && (
-            <details className="text-sm" data-testid="over-cap">
-              <summary className="cursor-pointer font-medium">
-                Over a subteam&apos;s cap ({plan.overCap.length}): added anyway
-              </summary>
-              <ul className="mt-1 space-y-1">
+            <Disclosure summary={`Over a subteam's cap (${plan.overCap.length}): added anyway`} icon="warning" data-testid="over-cap">
+              <ul className="space-y-1 text-body-m">
                 {plan.overCap.map((o) => (
                   <li key={o.shiftId}>
                     {formatLongDate(parseDateOnly(o.localDate))}: {o.subteamName} already has {o.members} members
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
           {brokenWeeks.length > 0 && (
-            <div className="text-sm" data-testid="weeks-still-short">
-              <p className="font-medium text-danger">Weeks that will still need adjusting</p>
-              <ul className="mt-1 space-y-1">
+            <Banner tone="warning" title="Weeks that will still need adjusting" testId="weeks-still-short">
+              <ul className="space-y-1">
                 {brokenWeeks.map((w) => (
                   <li key={w.week}>
                     <Link href={`${backHref}?week=${w.week}`} className="underline">
@@ -168,10 +179,15 @@ export async function RepeatWeekly({
                   </li>
                 ))}
               </ul>
-            </div>
+            </Banner>
           )}
           {plan.toAdd.length > 0 && (
-            <ActionForm action={mode === "planner" ? plannerRepeat : repeatWeekly} submitLabel={`Add ${plan.toAdd.length} shifts`} testId="repeat-apply">
+            <ActionForm
+              action={mode === "planner" ? plannerRepeat : repeatWeekly}
+              submitLabel={`Add ${plan.toAdd.length} shifts`}
+              submitIcon="add"
+              testId="repeat-apply"
+            >
               {mode === "planner" && <input type="hidden" name="personId" value={person.id} />}
               <input type="hidden" name="from" value={iso(from)} />
               {subteams.length === 1 && <input type="hidden" name="defaultSubteam" value={primary} />}
@@ -185,9 +201,9 @@ export async function RepeatWeekly({
           )}
         </section>
       )}
-      <Link href={`${backHref}?week=${iso(from)}`} className="inline-block text-sm text-primary underline">
+      <LinkButton href={`${backHref}?week=${iso(from)}`} variant="text" icon="arrow_back" className="-ml-3">
         Back to the week
-      </Link>
+      </LinkButton>
     </div>
   );
 }

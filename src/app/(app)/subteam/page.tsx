@@ -1,6 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionForm, inputClass } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { buttonVariants, Card, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { CopyField } from "@/components/copy-field";
 import { importStarChart, makeSubteamCalendarLink } from "./actions";
 import { skillGaps } from "@/lib/rules/skills";
@@ -15,6 +16,7 @@ import { notSignedUp, type SubteamMember } from "@/lib/rules/subteam-checks";
 import { checkWeek, weekOf } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function SubteamPage({ searchParams }: { searchParams: Promise<{ subteam?: string }> }) {
   const viewer = await requireAllowed(canViewSomeSubteam);
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const all = await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const mine = isPlanner(viewer) ? all : all.filter((s) => viewableSubteamIds(viewer).includes(s.id));
   const requested = (await searchParams).subteam;
@@ -72,61 +74,77 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
 
   return (
     <section className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">{subteam.name}</h1>
+      <div className="space-y-3">
+        <PageHeader title={subteam.name} />
         {mine.length > 1 && (
-          <form method="get" className="flex gap-2">
-            <select name="subteam" defaultValue={subteam.id} aria-label="Subteam" className={inputClass}>
-              {mine.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
+          <nav aria-label="Subteam" className="-mx-4 overflow-x-auto px-4 pb-1">
+            <ul className="flex w-max gap-2">
+              {mine.map((t) => (
+                <li key={t.id}>
+                  <LinkChip href={`/subteam?subteam=${t.id}`} selected={t.id === subteam.id}>
+                    {t.name}
+                  </LinkChip>
+                </li>
               ))}
-            </select>
-            <button className="min-h-11 rounded-md border border-border px-4">Show</button>
-          </form>
+            </ul>
+          </nav>
         )}
-        <div className="flex flex-wrap gap-x-4 text-sm">
-          <Link href={`/coverage?subteam=${subteam.id}`} className="text-primary underline">
-            This subteam&apos;s coverage, shift by shift
-          </Link>
-          <a href={`/subteam/export?subteam=${subteam.id}`} className="text-primary underline" data-testid="export-csv">
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href={`/coverage?subteam=${subteam.id}`} variant="tonal" icon="fact_check">
+            Coverage, shift by shift
+          </LinkButton>
+          <a
+            href={`/subteam/export?subteam=${subteam.id}`}
+            className={buttonVariants({ variant: "outlined" })}
+            data-testid="export-csv"
+          >
+            <Icon name="download" size={18} />
             Download signups (CSV)
           </a>
         </div>
       </div>
 
-      <div data-testid="not-signed-up">
-        <h2 className="font-medium">Not signed up yet ({missing.length})</h2>
-        <p className="text-sm text-muted-foreground">
+      <Card variant="outlined" className="space-y-2" data-testid="not-signed-up">
+        <h2 className="text-title-m text-on-surface">Not signed up yet ({missing.length})</h2>
+        <p className="text-body-m text-on-surface-variant">
           Members of this subteam with no shifts this season (mentors are not listed). Deadline:{" "}
           {season.signupDeadline.toLocaleDateString("en-US", { timeZone: season.timeZone, month: "short", day: "numeric" })}.
         </p>
-        <ul className="mt-1 list-disc pl-5">
-          {missing.map((id) => (
-            <li key={id}>{name.get(id)}</li>
-          ))}
-        </ul>
-      </div>
+        {missing.length === 0 ? (
+          <p className="flex items-center gap-2 text-body-m text-on-surface">
+            <Icon name="check_circle" size={20} className="text-success" />
+            Everyone has signed up.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {missing.map((id) => (
+              <li key={id} className="inline-flex h-8 items-center gap-1 rounded-shape-sm border border-outline-variant px-3 text-label-l text-on-surface">
+                <Icon name="person" size={18} className="text-on-surface-variant" />
+                {name.get(id)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
-      <div data-testid="not-active">
-        <h2 className="font-medium">Below the weekly minimum ({notActive.length})</h2>
-        <p className="text-sm text-muted-foreground">
+      <Card variant="outlined" className="space-y-2" data-testid="not-active">
+        <h2 className="text-title-m text-on-surface">Below the weekly minimum ({notActive.length})</h2>
+        <p className="text-body-m text-on-surface-variant">
           Members with an upcoming week under {season.minShiftsPerWeek} shifts ({season.leadMinShiftsPerWeek} for leads)
           {season.requiredWeekdays.length > 0 ? ` or without a ${weekdayList(season.requiredWeekdays)} shift` : ""}.
         </p>
-        <ul className="mt-1 space-y-1">
+        <ul className="divide-y divide-outline-variant">
           {notActive.map((x) => (
-            <li key={x.personId}>
-              <span className="font-medium">{name.get(x.personId)}</span>
-              <span className="block text-sm text-muted-foreground">
+            <li key={x.personId} className="py-2">
+              <span className="block text-body-l text-on-surface">{name.get(x.personId)}</span>
+              <span className="block text-body-m text-on-surface-variant">
                 {x.failing.length} {x.failing.length === 1 ? "week" : "weeks"}, from the week of{" "}
                 {formatLongDate(parseDateOnly(x.failing[0].week))}
               </span>
             </li>
           ))}
         </ul>
-      </div>
+      </Card>
 
       <SkillCoverage subteamId={subteam.id} seasonId={season.id} ruleShifts={ruleShifts} ruleSignups={ruleSignups} />
 
@@ -140,9 +158,9 @@ async function SubteamCalendarLink({ subteamId }: { subteamId: string }) {
   const s = await prisma.subteam.findUniqueOrThrow({ where: { id: subteamId }, select: { calendarToken: true } });
   const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return (
-    <div className="space-y-2" data-testid="subteam-calendar">
-      <h2 className="font-medium">Subteam calendar link</h2>
-      <p className="text-sm text-muted-foreground">
+    <Card variant="outlined" className="space-y-3" data-testid="subteam-calendar">
+      <h2 className="text-title-m text-on-surface">Subteam calendar link</h2>
+      <p className="text-body-m text-on-surface-variant">
         A calendar of this subteam&apos;s shifts with the names of who is coming, for Google Calendar or a phone.
         <strong> Anyone with the link sees those names and schedules</strong>, so keep it among the subteam&apos;s leads
         and mentors. Make a new link if it is shared too widely, or when a lead or mentor leaves the subteam.
@@ -150,16 +168,23 @@ async function SubteamCalendarLink({ subteamId }: { subteamId: string }) {
       {s.calendarToken ? (
         <>
           <CopyField value={`${base}/cal/${s.calendarToken}.ics`} testId="subteam-calendar-url" />
-          <ActionForm action={makeSubteamCalendarLink} submitLabel="Make a new link" confirm="The old link stops working. Make a new one?" testId="subteam-reset-link">
+          <ActionForm
+            action={makeSubteamCalendarLink}
+            submitLabel="Make a new link"
+            submitVariant="outlined"
+            submitIcon="refresh"
+            confirm={{ title: "Make a new link?", body: "The old link stops working.", confirmLabel: "Make a new link" }}
+            testId="subteam-reset-link"
+          >
             <input type="hidden" name="subteamId" value={subteamId} />
           </ActionForm>
         </>
       ) : (
-        <ActionForm action={makeSubteamCalendarLink} submitLabel="Make the subteam calendar link" testId="subteam-make-link">
+        <ActionForm action={makeSubteamCalendarLink} submitLabel="Make the subteam calendar link" submitIcon="link" testId="subteam-make-link">
           <input type="hidden" name="subteamId" value={subteamId} />
         </ActionForm>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -194,9 +219,9 @@ async function SkillCoverage({
     .filter((g) => g.missing.length > 0);
 
   return (
-    <div className="space-y-2" data-testid="skill-coverage">
-      <h2 className="font-medium">Machine skills ({gaps.length} upcoming shifts with a gap)</h2>
-      <p className="text-sm text-muted-foreground">
+    <Card variant="outlined" className="space-y-3" data-testid="skill-coverage">
+      <h2 className="text-title-m text-on-surface">Machine skills ({gaps.length} upcoming shifts with a gap)</h2>
+      <p className="text-body-m text-on-surface-variant">
         A gap is a required skill ({s.requiredSkills.join(", ")}) that nobody signed up for the shift holds, from the
         latest Star Chart.{" "}
         {last
@@ -204,25 +229,41 @@ async function SkillCoverage({
           : "No Star Chart imported yet."}
       </p>
       {gaps.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">Show the shifts</summary>
-          <ul className="mt-1 space-y-1 text-sm" data-testid="skill-gaps">
+        <Disclosure summary="Show the shifts" icon="warning">
+          <ul className="space-y-2 text-body-m" data-testid="skill-gaps">
             {gaps.map(({ sh, missing }) => (
               <li key={sh.id}>
-                <span className="rounded bg-amber-500/20 px-1">
+                <span className="text-on-surface">
                   {formatLongDate(sh.localDate)}, {formatTime(sh.startLocal)} · {sh.name}
                 </span>
-                : no {missing.join(", ")}
+                <span className="text-on-warning-container">: no {missing.join(", ")}</span>
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
-      <ActionForm action={importStarChart} submitLabel="Import Star Chart CSV" testId="star-chart-import" confirm="This replaces the current Star Chart sign-offs. Continue?">
+      <ActionForm
+        action={importStarChart}
+        submitLabel="Import Star Chart CSV"
+        submitVariant="tonal"
+        submitIcon="upload"
+        testId="star-chart-import"
+        confirm={{
+          title: "Replace the Star Chart sign-offs?",
+          body: "This replaces the current Star Chart sign-offs with the file's.",
+          confirmLabel: "Import",
+        }}
+      >
         <input type="hidden" name="subteamId" value={subteamId} />
-        <input type="file" name="file" accept=".csv,text/csv" className={inputClass} />
-        <textarea name="csv" rows={3} placeholder={`email,${s.requiredSkills.join(",")}`} className={`${inputClass} py-2 font-mono text-sm`} aria-label="Or paste the CSV" />
+        <TextField label="Star Chart CSV file" name="file" type="file" accept=".csv,text/csv" />
+        <TextArea
+          label="Or paste the CSV"
+          name="csv"
+          rows={3}
+          className="[&_textarea]:font-mono"
+          supportingText={`Header row: email,${s.requiredSkills.join(",")}`}
+        />
       </ActionForm>
-    </div>
+    </Card>
   );
 }

@@ -1,45 +1,61 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { signOut } from "@/app/actions";
-import { Button } from "@/components/ui/button";
+import { AppNavigation, IconButton, ThemeCycleButton, type Destination, type IconName } from "@/components/m3";
 import { isPlanner, kindLabel, navItemsFor, type Viewer } from "@/lib/permissions";
+import { getTeam } from "@/lib/team";
+import { teamLabel } from "@/lib/team-config";
+import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 
-export function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
+const ICONS: Record<string, IconName> = {
+  "/": "home",
+  "/my-shifts": "event_available",
+  "/calendar": "calendar_month",
+  "/coverage": "fact_check",
+  "/subteam": "groups",
+  "/meals": "restaurant",
+  "/planner": "tune",
+};
+
+/**
+ * The signed-in frame: a top app bar (team, who is signed in, theme, sign out), the main
+ * navigation (a bar along the bottom on phones, a rail on the left from 600px) and the page.
+ * Phones show at most five destinations: for planners, My subteam and Meals live on the rail
+ * and in the Planner hub.
+ */
+export async function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
+  const [team, jar] = await Promise.all([getTeam(), cookies()]);
   const items = navItemsFor(viewer);
+  const crowded = items.length > 5;
+  const destinations: Destination[] = items.map((i) => ({
+    href: i.href,
+    label: i.label,
+    icon: ICONS[i.href] ?? "home",
+    railOnly: crowded && (i.href === "/subteam" || i.href === "/meals"),
+  }));
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
-        <div className="flex items-center justify-between gap-2 px-4 py-2">
-          <Link href="/" className="font-semibold">
-            OtterSchedule
+    <div className="min-h-dvh medium:pl-20">
+      <AppNavigation destinations={destinations} />
+      <header className="sticky top-0 z-20 bg-surface">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 medium:px-6">
+          <Link href="/" className="focus-ring shrink-0 rounded-shape-sm text-title-l text-on-surface">
+            {teamLabel(team)}
           </Link>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="truncate text-muted-foreground" data-testid="viewer-name">
-              {viewer.displayName} · {kindLabel(viewer.kind)}
-              {isPlanner(viewer) ? " · Planner" : ""}
-            </span>
-            <form action={signOut}>
-              <Button variant="ghost" type="submit" className="min-h-9 px-2">
-                Sign out
-              </Button>
-            </form>
-          </div>
+          <span
+            className="min-w-0 flex-1 truncate text-right text-body-m text-on-surface-variant"
+            data-testid="viewer-name"
+            title={viewer.displayName}
+          >
+            {viewer.displayName} · {kindLabel(viewer.kind)}
+            {isPlanner(viewer) ? " · Planner" : ""}
+          </span>
+          <ThemeCycleButton mode={parseThemeMode(jar.get(THEME_COOKIE)?.value)} />
+          <form action={signOut}>
+            <IconButton type="submit" icon="logout" label="Sign out" />
+          </form>
         </div>
-        <nav aria-label="Main" className="overflow-x-auto px-2 pb-2">
-          <ul className="flex gap-1">
-            {items.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="inline-flex min-h-10 items-center rounded-md px-3 text-sm whitespace-nowrap hover:bg-muted"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       </header>
-      <main className="flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pt-2 pb-28 medium:px-6 medium:pb-12">{children}</main>
     </div>
   );
 }

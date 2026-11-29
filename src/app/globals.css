@@ -61,19 +61,6 @@
   --color-outline-variant: var(--md-sys-color-outline-variant);
   --color-scrim: var(--md-sys-color-scrim);
 
-  /*
-   * The names the screens used before Material 3, mapped onto M3 roles so every screen takes
-   * the team's scheme now. Phase 6 moves screens to the roles above; then these go.
-   */
-  --color-background: var(--md-sys-color-surface);
-  --color-foreground: var(--md-sys-color-on-surface);
-  --color-muted: var(--md-sys-color-surface-container-high);
-  --color-muted-foreground: var(--md-sys-color-on-surface-variant);
-  --color-border: var(--md-sys-color-outline-variant);
-  --color-primary-foreground: var(--md-sys-color-on-primary);
-  --color-ring: var(--md-sys-color-secondary);
-  --color-danger: var(--md-sys-color-error);
-
   /* Type: Roboto Flex for everything; product UI needs one well-tuned family. */
   --font-sans: "Roboto Flex Variable", "Roboto", ui-sans-serif, system-ui, sans-serif;
 

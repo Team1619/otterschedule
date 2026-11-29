@@ -4,6 +4,8 @@ import { mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
+import { NoSeason } from "@/components/no-season";
+import { PageHeader } from "@/components/page-header";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,7 @@ export default async function PlannerRepeatPage({
 }) {
   await requirePlanner();
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const { id } = await params;
   const person = await loadWeekPerson(id, season.id);
   if (!person || person.kind === "VOLUNTEER" || person.memberships.length === 0) notFound();
@@ -25,7 +27,7 @@ export default async function PlannerRepeatPage({
   const from = mondayOf(season.startDate);
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Repeat weekly for {person.displayName}</h1>
+      <PageHeader title={`Repeat weekly for ${person.displayName}`} back={{ href: `/planner/people/${person.id}`, label: person.displayName }} />
       <RepeatWeekly
         person={person}
         season={season}

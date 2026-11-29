@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { Card, EmptyState, Icon, SectionHeader } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { MentorFlag } from "@/components/mentor-flag";
 import { formatDateOnly, formatLongDate, formatTime } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -54,66 +55,71 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
   const groups = [...new Set(coming.map((s) => s.subteam.name))].sort();
 
   return (
-    <section className="space-y-4">
-      <BackLink href={`/coverage?week=${formatDateOnly(shift.localDate)}`} label="Coverage" />
-      <div>
-        <h1 className="text-2xl font-semibold">{shift.name}</h1>
-        <p className="text-muted-foreground">
-          {formatLongDate(shift.localDate)} · {formatTime(shift.startLocal)}–{formatTime(shift.endLocal)}
-          {shift.status === "CANCELLED" ? " · Cancelled" : ""}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2" data-testid="roster-counts">
-        <span className="font-medium">
+    <section className="space-y-6">
+      <PageHeader title={shift.name} back={{ href: `/coverage?week=${formatDateOnly(shift.localDate)}`, label: "Coverage" }}>
+        {formatLongDate(shift.localDate)} ·{" "}
+        <time data-numeric>
+          {formatTime(shift.startLocal)}–{formatTime(shift.endLocal)}
+        </time>
+        {shift.status === "CANCELLED" ? " · Cancelled" : ""}
+      </PageHeader>
+      <div className="flex flex-wrap items-center gap-3 rounded-shape-md bg-surface-container px-4 py-3" data-testid="roster-counts">
+        <span className="text-title-s text-on-surface" data-numeric>
           {c.mentors} mentors · {c.members} members · {c.total} at HQ
         </span>
         {showFlag && shift.status === "OPEN" && <MentorFlag mentors={c.mentors} min={shift.season.minMentorsPerShift} />}
       </div>
 
       {coming.length === 0 ? (
-        <p className="text-muted-foreground">Nobody is signed up yet.</p>
+        <EmptyState icon="groups" title="Nobody is signed up yet" />
       ) : (
-        <div className="space-y-3" data-testid="roster">
+        <div className="space-y-4" data-testid="roster">
           {groups.map((g) => {
-            const list = coming.filter((s) => s.subteam.name === g).sort((a, b) => (a.person.kind === b.person.kind ? 0 : a.person.kind === "MENTOR" ? -1 : 1));
+            const list = coming
+              .filter((s) => s.subteam.name === g)
+              .sort((a, b) => (a.person.kind === b.person.kind ? 0 : a.person.kind === "MENTOR" ? -1 : 1));
             return (
-              <div key={g}>
-                <h2 className="mb-1 text-sm font-medium text-muted-foreground">
+              <Card key={g} variant="outlined" className="p-0">
+                <SectionHeader>
                   {g} ({list.length})
-                </h2>
-                <ul className="divide-y divide-border rounded-md border border-border">
+                </SectionHeader>
+                <ul className="divide-y divide-outline-variant">
                   {list.map((s) => (
-                    <li key={s.personId} className="flex items-center justify-between gap-2 px-3 py-2">
-                      <span>{s.person.displayName}</span>
-                      <span className="text-right text-sm text-muted-foreground">
-                        {s.person.kind === "MENTOR" ? "Mentor" : "Member"}
+                    <li key={s.personId} className="flex min-h-14 items-center gap-4 px-4 py-2">
+                      <Icon name={s.person.kind === "MENTOR" ? "supervisor_account" : "person"} className="text-on-surface-variant" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body-l text-on-surface">{s.person.displayName}</span>
                         {s.reason === "LATE" && (
-                          <span className="block" data-testid="running-late">
+                          <span className="flex items-center gap-1 text-body-m text-on-surface-variant" data-testid="running-late">
+                            <Icon name="directions_run" size={18} />
                             Running late
                             {showNotes && s.reasonNote ? <span data-testid="private">: {s.reasonNote}</span> : ""}
                           </span>
                         )}
                       </span>
+                      <span className="shrink-0 text-label-m text-on-surface-variant">
+                        {s.person.kind === "MENTOR" ? "Mentor" : "Member"}
+                      </span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             );
           })}
         </div>
       )}
 
       {showDropped && dropped.length > 0 && (
-        <div data-testid="dropped">
-          <h2 className="mb-1 text-sm font-medium text-muted-foreground">
-            Dropped
-          </h2>
-          <ul className="divide-y divide-border rounded-md border border-border text-sm">
+        <Card variant="outlined" className="p-0" data-testid="dropped">
+          <SectionHeader>Dropped</SectionHeader>
+          <ul className="divide-y divide-outline-variant">
             {dropped.map((s) => (
-              <li key={s.personId} className="px-3 py-2">
-                {s.person.displayName} · {s.subteam.name}
+              <li key={s.personId} className="px-4 py-2">
+                <span className="block text-body-l text-on-surface">
+                  {s.person.displayName} · {s.subteam.name}
+                </span>
                 {showNotes && (
-                  <span className="block text-muted-foreground" data-testid="private">
+                  <span className="block text-body-m text-on-surface-variant" data-testid="private">
                     {s.reason ? REASON_LABEL[s.reason] : "No reason"}
                     {s.reasonNote ? `: ${s.reasonNote}` : ""}
                   </span>
@@ -121,7 +127,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
       )}
     </section>
   );

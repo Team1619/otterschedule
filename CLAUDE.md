@@ -50,8 +50,8 @@ images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs.
 - Build screens from `src/components/m3/` (gallery: `/dev/components` in the dev stack). Colors
   come only from M3 roles (`bg-primary`, `text-on-surface-variant`, ...); never hard-code a hex.
   The scheme is generated per team from its brand color (`src/lib/theme/scheme.ts`).
-- The old token names (`muted`, `border`, `danger`, `foreground`, ...) are aliases kept until every
-  screen is migrated; do not use them in new code.
+- Screens open with `PageHeader`; empty lists use `EmptyState`; expandable sections use `Disclosure`
+  (native `<details>`, which the tests open by its `<summary>`).
 - Icons: add the name in `scripts/build-icons.ts` and run `npm run icons`.
 - Every view of a shift shows its mentor state with `MentorSeats`.
 

@@ -88,12 +88,14 @@ test("Star Chart import and skill gaps, for the Fab lead", async ({ page }) => {
     await page.goto("/subteam");
     const form = page.getByTestId("star-chart-import");
     await form.locator("textarea").fill(`email,ProtoTRAK,Lathe\nnobody@team1619.test,yes,`);
-    page.on("dialog", (d) => d.accept());
     await form.getByRole("button", { name: "Import Star Chart CSV" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Replace the Star Chart sign-offs?");
+    await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
     await expect(form.getByRole("alert")).toContainText("nobody@team1619.test is not an active roster member");
 
     await form.locator("textarea").fill(`email,ProtoTRAK,Lathe,Atrump,ENCY,Knee mill,Miltronics\n${a.email},yes,yes,yes,yes,yes,\n${b.email},,,,,,yes`);
     await form.getByRole("button", { name: "Import Star Chart CSV" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
     await expect(form.getByRole("status")).toContainText("Imported 6 sign-offs for 2 people");
     await page.reload();
     await page.getByTestId("skill-coverage").getByText("Show the shifts").click();

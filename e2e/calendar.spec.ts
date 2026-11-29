@@ -148,11 +148,9 @@ test("deleting a template cancels its future shifts that have signups and remove
     await page.goto("/planner/templates");
     const item = page.getByTestId("template-list").locator("li", { hasText: "E2E Wednesday" });
     await item.locator("summary").click();
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain("1 upcoming shifts have signups");
-      d.accept();
-    });
     await item.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("dialog")).toContainText("1 upcoming shifts have signups");
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
     await expect(page.getByTestId("template-list").locator("li", { hasText: "E2E Wednesday" })).toHaveCount(0);
 
     const left = await withDb(async (db) => {

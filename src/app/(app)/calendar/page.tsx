@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon, IconLink, LinkButton } from "@/components/m3";
 import { addDays, formatTime, hasStarted, zonedDate } from "@/lib/dates";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { addMonths, iso, mondayOf, monthGrid, pickDate, weekDays } from "@/lib/calendar/weeks";
@@ -8,6 +9,7 @@ import { canSignUp, isPlanner } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
   const viewer = await requireAllowed(canSignUp);
   const planner = isPlanner(viewer);
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const sp = await searchParams;
   const view = sp.view === "month" ? "month" : "week";
   const today = zonedDate(new Date(), season.timeZone);
@@ -50,130 +52,151 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
       : date.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       {/* A personal season map on top, the team calendar underneath. */}
       <SeasonMap viewerId={viewer.id} season={season} today={today} selectedMonday={view === "week" ? iso(mondayOf(date)) : null} />
 
-      <div id="team-calendar" className="flex scroll-mt-28 flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-        <h1 className="text-2xl font-semibold" data-testid="calendar-title">
-          {title}
-        </h1>
-        <div className="flex rounded-md border border-border text-sm" role="group" aria-label="View">
-          {(["week", "month"] as const).map((v) => (
-            <Link
-              key={v}
-              href={href(v, date)}
-              aria-current={view === v ? "page" : undefined}
-              className={cn("min-h-10 px-3 py-2", view === v && "bg-muted font-medium")}
-            >
-              {v === "week" ? "Week" : "Month"}
-            </Link>
-          ))}
-        </div>
-      </div>
-      <nav className="flex justify-between text-sm" aria-label="Calendar navigation">
-        <Link href={href(view, prev)} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          ← Previous
-        </Link>
-        <Link href={`/calendar?view=${view}#team-calendar`} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          Today
-        </Link>
-        <Link href={href(view, next)} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          Next →
-        </Link>
-      </nav>
-
-      {view === "week" ? (
-        <ol className="space-y-3" data-testid="week">
-          {days.map((d) => {
-            const list = byDay.get(iso(d)) ?? [];
-            return (
-              <li key={iso(d)} data-date={iso(d)}>
-                <h2 className="mb-1 text-sm font-medium text-muted-foreground">
-                  {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
-                  {dayLabel(markers.get(iso(d)), list.length) && (
-                    <span data-testid="day-label"> · {dayLabel(markers.get(iso(d)), list.length)}</span>
-                  )}
-                </h2>
-                {list.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" data-testid="no-shifts">
-                    {noShiftsText(markers.get(iso(d)))}
-                  </p>
-                ) : (
-                  <ul className="space-y-1">
-                    {list.map((s) => (
-                      <li
-                        key={s.id}
-                        data-testid="shift"
-                        className={cn(
-                          "flex items-start justify-between gap-2 rounded-md border px-3 py-2",
-                          "border-border",
-                          s.status === "CANCELLED" && "opacity-60",
-                        )}
-                      >
-                        <span className={cn(s.status === "CANCELLED" && "line-through")}>
-                          <span className="block font-medium">
-                            {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
-                          </span>
-                          <span className="block text-sm">
-                            {s.name}
-                            {s.code ? ` · ${s.code}` : ""}
-                            {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
-                          </span>
-                        </span>
-                        <span data-slot="flags" className="flex shrink-0 flex-col items-end gap-1 text-sm">
-                          {s.status === "CANCELLED" && <span className="font-medium text-danger">Cancelled</span>}
-                          {planner && !hasStarted(s.startsAt) && (
-                            <Link href={`/planner/shifts/${s.id}`} className="text-primary underline">
-                              Edit
-                            </Link>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+      <div id="team-calendar" className="scroll-mt-20 space-y-4 border-t border-outline-variant pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-headline-s text-on-surface" data-testid="calendar-title">
+            {title}
+          </h1>
+          <div className="inline-flex" role="group" aria-label="View">
+            {(["week", "month"] as const).map((v, i) => (
+              <Link
+                key={v}
+                href={href(v, date)}
+                aria-current={view === v ? "page" : undefined}
+                className={cn(
+                  "state-layer focus-ring inline-flex h-10 min-w-20 items-center justify-center gap-2 border border-outline px-3 text-label-l text-on-surface",
+                  i === 0 ? "rounded-l-shape-full" : "-ml-px rounded-r-shape-full",
+                  view === v && "bg-secondary-container text-on-secondary-container",
                 )}
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <div data-testid="month">
-          <div className="grid grid-cols-7 text-center text-xs text-muted-foreground">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-              <div key={d} className="py-1">
-                {d}
-              </div>
+              >
+                {view === v && <Icon name="check" size={18} />}
+                {v === "week" ? "Week" : "Month"}
+              </Link>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-border bg-border">
+        </div>
+        <nav className="flex items-center justify-between gap-1" aria-label="Calendar navigation">
+          <IconLink href={href(view, prev)} icon="chevron_left" label={view === "week" ? "Previous week" : "Previous month"} />
+          <LinkButton href={`/calendar?view=${view}#team-calendar`} variant="text">
+            Today
+          </LinkButton>
+          <IconLink href={href(view, next)} icon="chevron_right" label={view === "week" ? "Next week" : "Next month"} />
+        </nav>
+
+        {view === "week" ? (
+          <ol className="space-y-5" data-testid="week">
             {days.map((d) => {
-              const list = (byDay.get(iso(d)) ?? []).filter((s) => s.status === "OPEN");
-              const work = list;
-              const inMonth = d.getUTCMonth() === date.getUTCMonth();
+              const list = byDay.get(iso(d)) ?? [];
               return (
-                <Link
-                  key={iso(d)}
-                  href={href("week", d)}
-                  data-date={iso(d)}
-                  className={cn("min-h-16 bg-background p-1 text-left hover:bg-muted", !inMonth && "opacity-40")}
-                >
-                  <span className="block text-xs">{d.getUTCDate()}</span>
-                  {work.length > 0 && (
-                    <span className="block text-xs font-medium" data-testid="work-count">
-                      {work.map((s) => s.code).join(" ")}
-                    </span>
+                <li key={iso(d)} data-date={iso(d)} className="space-y-2">
+                  <h2 className={cn("text-title-s", iso(d) === today ? "text-primary" : "text-on-surface-variant")}>
+                    {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
+                    {iso(d) === today ? " · Today" : ""}
+                    {dayLabel(markers.get(iso(d)), list.length) && (
+                      <span data-testid="day-label"> · {dayLabel(markers.get(iso(d)), list.length)}</span>
+                    )}
+                  </h2>
+                  {list.length === 0 ? (
+                    <p className="text-body-m text-on-surface-variant" data-testid="no-shifts">
+                      {noShiftsText(markers.get(iso(d)))}
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-outline-variant overflow-hidden rounded-shape-md border border-outline-variant">
+                      {list.map((s) => (
+                        <li key={s.id} data-testid="shift" className="flex items-center justify-between gap-3 px-4 py-3">
+                          <span className={cn("min-w-0", s.status === "CANCELLED" && "text-on-surface-variant line-through")}>
+                            <time className="block text-title-s text-on-surface" data-numeric>
+                              {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
+                            </time>
+                            <span className="block text-body-m text-on-surface-variant">
+                              {s.name}
+                              {s.code ? ` · ${s.code}` : ""}
+                              {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
+                            </span>
+                          </span>
+                          <span data-slot="flags" className="flex shrink-0 items-center gap-2">
+                            {s.status === "CANCELLED" && (
+                              <span className="rounded-shape-sm bg-error-container px-2 py-0.5 text-label-l text-on-error-container">
+                                Cancelled
+                              </span>
+                            )}
+                            {planner && !hasStarted(s.startsAt) && (
+                              <LinkButton href={`/planner/shifts/${s.id}`} variant="text" icon="edit">
+                                Edit
+                              </LinkButton>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                  {list.length > work.length && <span className="block text-[10px] text-muted-foreground">+ leads</span>}
-                </Link>
+                </li>
               );
             })}
+          </ol>
+        ) : (
+          <div data-testid="month" className="space-y-2">
+            <div className="grid grid-cols-7 text-center text-label-m text-on-surface-variant">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                <div key={d} className="py-1">
+                  {d}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {days.map((d) => {
+                const work = (byDay.get(iso(d)) ?? []).filter((s) => s.status === "OPEN");
+                const inMonth = d.getUTCMonth() === date.getUTCMonth();
+                const isToday = iso(d) === today;
+                return (
+                  <Link
+                    key={iso(d)}
+                    href={href("week", d)}
+                    data-date={iso(d)}
+                    className={cn(
+                      "state-layer focus-ring flex min-h-16 flex-col rounded-shape-sm p-1.5 text-left",
+                      work.length ? "bg-surface-container" : "bg-surface-container-lowest",
+                      !inMonth && "opacity-50",
+                    )}
+                  >
+                    {/* The link's name is its own text with the words a sighted reader infers
+                        from the grid added for screen readers: "Monday, February 1 E, 1 shift". */}
+                    <span className="sr-only">
+                      {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" })},{" "}
+                      {d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long" })}{" "}
+                    </span>
+                    <span
+                      className={cn(
+                        "inline-grid size-6 place-items-center rounded-shape-full text-label-m text-on-surface",
+                        isToday && "bg-primary text-on-primary",
+                      )}
+                      data-numeric
+                    >
+                      {d.getUTCDate()}
+                    </span>{" "}
+                    {work.length > 0 && (
+                      <span className="mt-auto block text-label-m text-primary" data-testid="work-count">
+                        {work.map((s) => s.code).join(" ")}
+                      </span>
+                    )}
+                    <span className="sr-only">
+                      , {work.length} {work.length === 1 ? "shift" : "shifts"}
+                      {isToday ? ", today" : ""}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            <p className="text-body-s text-on-surface-variant">
+              Letters are the day&apos;s shifts (M, A, E). Tap a day to see its week.
+            </p>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Letters are the day&apos;s shifts (M, A, E). Tap a day to see its week.
-          </p>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

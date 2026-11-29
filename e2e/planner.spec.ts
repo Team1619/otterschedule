@@ -79,9 +79,9 @@ test("planner adds and deletes a shift template", async ({ page }) => {
   const item = page.getByTestId("template-list").locator("li", { hasText: "E2E test shift" });
   await expect(item).toContainText("Wed · 6:00 pm–8:00 pm · E");
 
-  page.once("dialog", (d) => d.accept());
   await item.locator("summary").click();
   await item.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("template-list").locator("li", { hasText: "E2E test shift" })).toHaveCount(0);
 });
 

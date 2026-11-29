@@ -64,7 +64,7 @@ export function FilterChip({
         className,
       )}
     >
-      <input type={type} className="peer sr-only" {...props} />
+      <input type={type} className="peer absolute inset-0 z-10 cursor-pointer appearance-none rounded-[inherit] opacity-0" {...props} />
       <Icon name="check" size={18} className="hidden peer-checked:block" />
       {children}
     </label>

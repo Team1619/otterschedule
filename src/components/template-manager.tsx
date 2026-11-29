@@ -1,10 +1,12 @@
-import { ActionForm, Field, inputClass } from "@/components/action-form";
+import { ActionForm } from "@/components/action-form";
+import { Card, Disclosure, Divider, EmptyState, FilterChip, Select, TextField } from "@/components/m3";
 import { prisma } from "@/lib/db";
 import { formatTime, WEEKDAYS } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { deleteTemplate, saveTemplate } from "@/app/(app)/planner/actions";
 import { countSignedUpFutureShifts } from "@/lib/calendar/apply";
+import { NoSeason } from "@/components/no-season";
 
 type Template = Awaited<ReturnType<typeof prisma.shiftTemplate.findMany>>[number];
 
@@ -22,7 +24,7 @@ export function describeDays(days: number[]): string {
 export async function TemplateManager() {
   await requirePlanner(); // this component reads planner data, so it checks for itself too
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const templates = await prisma.shiftTemplate.findMany({
     where: { seasonId: season.id },
   });
@@ -32,42 +34,53 @@ export async function TemplateManager() {
   const signedUp = new Map(
     await Promise.all(templates.map(async (t) => [t.id, await countSignedUpFutureShifts(prisma, { templateId: t.id })] as const)),
   );
-  const deleteWarning = (t: Template) => {
+  const deleteConfirm = (t: Template) => {
     const n = signedUp.get(t.id) ?? 0;
-    return n
-      ? `Delete "${t.name}"? ${n} upcoming shifts have signups and will be cancelled; the rest are removed.`
-      : `Delete "${t.name}"? Its upcoming shifts are removed.`;
+    return {
+      title: `Delete "${t.name}"?`,
+      body: n
+        ? `${n} upcoming shifts have signups and will be cancelled; the rest are removed.`
+        : "Its upcoming shifts are removed.",
+      confirmLabel: "Delete",
+    };
   };
 
   return (
-    <div className="space-y-4">
-      {templates.length === 0 && <p className="text-muted-foreground">None yet.</p>}
+    <div className="space-y-6">
+      {templates.length === 0 && (
+        <EmptyState icon="schedule" title="No shift templates yet">
+          Add the weekly shifts below; the calendar is generated from them.
+        </EmptyState>
+      )}
       <ul className="space-y-2" data-testid="template-list">
         {templates.map((t) => (
-          <li key={t.id} className="rounded-md border border-border">
-            <details>
-              <summary className="cursor-pointer px-3 py-2">
-                <span className="font-medium">{t.name}</span>
-                <span className="block text-sm text-muted-foreground">
+          <li key={t.id}>
+            <Disclosure
+              icon="schedule"
+              summary={t.name}
+              supporting={
+                <>
                   {describeDays(t.weekdays)} · {formatTime(t.startTime)}–{formatTime(t.endTime)}
                   {t.code ? ` · ${t.code}` : ""}
                   {t.meals.length ? ` · ${t.meals.map((m) => MEAL_LABEL[m]).join(", ")}` : ""}
-                </span>
-              </summary>
-              <div className="space-y-4 border-t border-border p-3">
+                </>
+              }
+            >
+              <div className="space-y-6">
                 <TemplateFields template={t} />
-                <ActionForm action={deleteTemplate} submitLabel="Delete" confirm={deleteWarning(t)}>
+                <Divider />
+                <ActionForm action={deleteTemplate} submitLabel="Delete" submitVariant="outlined" submitIcon="delete" confirm={deleteConfirm(t)}>
                   <input type="hidden" name="id" value={t.id} />
                 </ActionForm>
               </div>
-            </details>
+            </Disclosure>
           </li>
         ))}
       </ul>
-      <div className="rounded-md border border-border p-3">
-        <h2 className="mb-3 font-medium">Add a shift template</h2>
+      <Card variant="filled" className="space-y-4">
+        <h2 className="text-title-m text-on-surface">Add a shift template</h2>
         <TemplateFields />
-      </div>
+      </Card>
     </div>
   );
 }
@@ -78,47 +91,38 @@ function TemplateFields({ template }: { template?: Template }) {
     <ActionForm
       action={saveTemplate}
       submitLabel={t ? "Save" : "Add"}
+      submitIcon={t ? "check" : "add"}
       testId={t ? undefined : "add-template"}
       resetOnSuccess={!t}
     >
       {t && <input type="hidden" name="id" value={t.id} />}
-      <Field label="Name">
-        <input name="name" defaultValue={t?.name} required className={inputClass} />
-      </Field>
+      <TextField label="Name" name="name" defaultValue={t?.name} required />
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Days</legend>
+        <legend className="mb-2 text-title-s text-on-surface">Days</legend>
         <div className="flex flex-wrap gap-2">
           {DAY_ORDER.map((d) => (
-            <label key={d} className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
-              <input type="checkbox" name="weekdays" value={d} defaultChecked={t?.weekdays.includes(d)} />
+            <FilterChip key={d} name="weekdays" value={d} defaultChecked={t?.weekdays.includes(d)}>
               {WEEKDAYS[d]}
-            </label>
+            </FilterChip>
           ))}
         </div>
       </fieldset>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Start">
-          <input name="startTime" type="time" defaultValue={t?.startTime} required className={inputClass} />
-        </Field>
-        <Field label="End">
-          <input name="endTime" type="time" defaultValue={t?.endTime} required className={inputClass} />
-        </Field>
+        <TextField label="Start" name="startTime" type="time" defaultValue={t?.startTime} required />
+        <TextField label="End" name="endTime" type="time" defaultValue={t?.endTime} required />
       </div>
-      <Field label="Code">
-        <select name="code" defaultValue={t?.code ?? "E"} className={inputClass}>
-          <option value="M">M (morning)</option>
-          <option value="A">A (afternoon)</option>
-          <option value="E">E (evening)</option>
-        </select>
-      </Field>
+      <Select label="Code" name="code" defaultValue={t?.code ?? "E"}>
+        <option value="M">M (morning)</option>
+        <option value="A">A (afternoon)</option>
+        <option value="E">E (evening)</option>
+      </Select>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Meals served</legend>
+        <legend className="mb-2 text-title-s text-on-surface">Meals served</legend>
         <div className="flex gap-2">
           {(["LUNCH", "DINNER"] as const).map((m) => (
-            <label key={m} className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
-              <input type="checkbox" name="meals" value={m} defaultChecked={t?.meals.includes(m)} />
+            <FilterChip key={m} name="meals" value={m} defaultChecked={t?.meals.includes(m)}>
               {MEAL_LABEL[m]}
-            </label>
+            </FilterChip>
           ))}
         </div>
       </fieldset>

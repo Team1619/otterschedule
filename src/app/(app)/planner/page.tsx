@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Card, CardLink, Icon, type IconName, List, ListItemLink, SectionHeader } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
+import { cn } from "@/lib/utils";
 import { computeChanges } from "@/lib/calendar/apply";
 import { changeCount } from "@/lib/calendar/generate";
 import { prisma } from "@/lib/db";
@@ -7,59 +9,71 @@ import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlannerPage() {
   await requirePlanner();
   const [season, team] = await Promise.all([getActiveSeason(), getTeam()]);
-  if (!season) return <p>No active season yet. Set one up with <code>npm run setup:season</code>.</p>;
+  if (!season) return <NoSeason />;
   const [work, special, changes] = await Promise.all([
     prisma.shiftTemplate.count({ where: { seasonId: season.id } }),
     prisma.specialDate.count({ where: { seasonId: season.id } }),
     computeChanges(prisma, season.id).then(changeCount),
   ]);
-  const sections = [
-    { href: "/planner/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color` },
-    { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups" },
-    { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV" },
-    { href: "/planner/subteams", title: "Subteams", detail: "Slack channels and technical subteams" },
+  const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
+    { href: "/planner/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color`, icon: "palette" },
+    { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups", icon: "person" },
+    { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV", icon: "upload" },
+    { href: "/planner/subteams", title: "Subteams", detail: "Slack channels, member targets", icon: "groups" },
     {
       href: "/planner/season",
       title: "Season settings",
       detail: `${formatLongDate(season.startDate)} to ${formatLongDate(season.endDate)}, rule thresholds`,
+      icon: "tune",
     },
-    { href: "/planner/templates", title: "Shift templates", detail: `${work} templates` },
-    { href: "/planner/special-dates", title: "Special dates", detail: `${special} dates marked` },
+    { href: "/planner/templates", title: "Shift templates", detail: `${work} templates`, icon: "schedule" },
+    { href: "/planner/special-dates", title: "Special dates", detail: `${special} dates marked`, icon: "event_busy" },
+  ];
+  // On phones the navigation bar holds five destinations; these two live here too.
+  const elsewhere: { href: string; title: string; detail: string; icon: IconName }[] = [
+    { href: "/subteam", title: "My subteam", detail: "Who has not signed up, calendar link, Star Chart", icon: "groups" },
+    { href: "/meals", title: "Meals", detail: "Headcounts for each meal", icon: "restaurant" },
   ];
   return (
-    <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Planner</h1>
-        <p className="text-muted-foreground">{season.name}</p>
-      </div>
-      <Link
+    <section className="space-y-6">
+      <PageHeader title="Planner">{season.name}</PageHeader>
+      <CardLink
         href="/planner/calendar-changes"
         data-testid="pending-changes"
-        className={`block rounded-md border px-4 py-3 ${changes ? "border-danger/60 bg-danger/5" : "border-border"}`}
+        variant={changes ? "filled" : "outlined"}
+        className={cn("flex items-center gap-4", changes ? "bg-error-container text-on-error-container" : "")}
       >
-        <span className="block font-medium">
-          {changes ? `${changes} calendar changes pending` : "Calendar is up to date"}
+        <Icon name={changes ? "warning" : "check_circle"} className={changes ? "" : "text-success"} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-title-s">{changes ? `${changes} calendar changes pending` : "Calendar is up to date"}</span>
+          <span className={cn("block text-body-m", changes ? "" : "text-on-surface-variant")}>
+            {changes ? "Review and apply them to update the shifts." : "Shifts match the templates and special dates."}
+          </span>
         </span>
-        <span className="block text-sm text-muted-foreground">
-          {changes ? "Review and apply them to update the shifts." : "Shifts match the templates and special dates."}
-        </span>
-      </Link>
-      <ul className="grid gap-2">
-        {sections.map((s) => (
-          <li key={s.href}>
-            <Link href={s.href} className="block rounded-md border border-border px-4 py-3 hover:bg-muted">
-              <span className="block font-medium">{s.title}</span>
-              <span className="block text-sm text-muted-foreground">{s.detail}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+        <Icon name="chevron_right" />
+      </CardLink>
+      <Card variant="outlined" className="p-0">
+        <List className="divide-y divide-outline-variant py-0">
+          {sections.map((s) => (
+            <ListItemLink key={s.href} href={s.href} leadingIcon={s.icon} headline={s.title} supporting={s.detail} />
+          ))}
+        </List>
+      </Card>
+      <Card variant="outlined" className="p-0 medium:hidden">
+        <SectionHeader>Also on the rail on larger screens</SectionHeader>
+        <List className="divide-y divide-outline-variant pt-0">
+          {elsewhere.map((s) => (
+            <ListItemLink key={s.href} href={s.href} leadingIcon={s.icon} headline={s.title} supporting={s.detail} />
+          ))}
+        </List>
+      </Card>
     </section>
   );
 }

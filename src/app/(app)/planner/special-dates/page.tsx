@@ -1,10 +1,12 @@
-import { ActionForm, Field, inputClass } from "@/components/action-form";
-import { BackLink } from "@/components/back-link";
+import { ActionForm } from "@/components/action-form";
+import { Card, Checkbox, EmptyState, FilterChip, Select, TextField } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { formatDateOnly, formatLongDate, formatTime } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { addSpecialDates, deleteSpecialDate, setMealsServed } from "../actions";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,7 @@ const TYPE_LABEL = { NO_MEETING: "No meeting", FULL_DAY: "Full day", EXCEPTION: 
 export default async function SpecialDatesPage() {
   await requirePlanner();
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const dates = await prisma.specialDate.findMany({
     where: { seasonId: season.id },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
@@ -23,29 +25,27 @@ export default async function SpecialDatesPage() {
   const max = formatDateOnly(season.endDate);
 
   return (
-    <section className="space-y-4">
-      <BackLink />
-      <div>
-        <h1 className="text-2xl font-semibold">Special dates</h1>
-        <p className="text-muted-foreground">
-          A special date always wins over the weekly pattern. <strong>No meeting</strong>: no shifts
-          that day. <strong>Full day</strong>: that day&apos;s shifts are replaced by the Saturday M, A and E shifts, with their meals unless
-          you turn meals off (spring break has none).           <strong>Exception shift</strong>: one extra one-off shift, even on a
-          No meeting day.
-        </p>
-      </div>
+    <section className="space-y-6">
+      <PageHeader title="Special dates" back={{ href: "/planner", label: "Planner" }}>
+        A special date always wins over the weekly pattern. <strong>No meeting</strong>: no shifts that day.{" "}
+        <strong>Full day</strong>: that day&apos;s shifts are replaced by the Saturday M, A and E shifts, with their meals
+        unless you turn meals off (spring break has none). <strong>Exception shift</strong>: one extra one-off shift,
+        even on a No meeting day.
+      </PageHeader>
 
       {dates.length === 0 ? (
-        <p className="text-muted-foreground">No dates marked.</p>
+        <EmptyState icon="event_busy" title="No dates marked">
+          Mark holidays, competitions and breaks below.
+        </EmptyState>
       ) : (
-        <ul className="divide-y divide-border rounded-md border border-border" data-testid="special-dates">
+        <ul className="divide-y divide-outline-variant rounded-shape-md border border-outline-variant" data-testid="special-dates">
           {dates.map((d) => {
             const signups = d.shift?._count.signups ?? 0;
             return (
-              <li key={d.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                <span>
-                  <span className="block">{formatLongDate(d.date)}</span>
-                  <span className="block text-sm text-muted-foreground">
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-body-l text-on-surface">{formatLongDate(d.date)}</span>
+                  <span className="block text-body-m text-on-surface-variant">
                     {TYPE_LABEL[d.type]}
                     {d.label ? ` · ${d.label}` : ""}
                     {d.type === "FULL_DAY" ? (d.mealsServed ? " · meals served" : " · no meals") : ""}
@@ -54,26 +54,36 @@ export default async function SpecialDatesPage() {
                       : ""}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
-                {d.type === "FULL_DAY" && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {d.type === "FULL_DAY" && (
+                    <ActionForm
+                      action={setMealsServed}
+                      submitLabel={d.mealsServed ? "Meals off" : "Meals on"}
+                      submitVariant="text"
+                      testId="meals-switch"
+                      className="space-y-1"
+                    >
+                      <input type="hidden" name="id" value={d.id} />
+                      {!d.mealsServed && <input type="hidden" name="mealsServed" value="on" />}
+                    </ActionForm>
+                  )}
                   <ActionForm
-                    action={setMealsServed}
-                    submitLabel={d.mealsServed ? "Meals off" : "Meals on"}
-                    testId="meals-switch"
+                    action={deleteSpecialDate}
+                    submitLabel="Remove"
+                    submitVariant="text"
                     className="space-y-1"
+                    confirm={
+                      signups
+                        ? {
+                            title: "Remove this exception shift?",
+                            body: `It has ${signups} signups; the shift is cancelled.`,
+                            confirmLabel: "Remove",
+                          }
+                        : undefined
+                    }
                   >
                     <input type="hidden" name="id" value={d.id} />
-                    {!d.mealsServed && <input type="hidden" name="mealsServed" value="on" />}
                   </ActionForm>
-                )}
-                <ActionForm
-                  action={deleteSpecialDate}
-                  submitLabel="Remove"
-                  className="space-y-1"
-                  confirm={signups ? `This exception shift has ${signups} signups. Remove it and cancel the shift?` : undefined}
-                >
-                  <input type="hidden" name="id" value={d.id} />
-                </ActionForm>
                 </span>
               </li>
             );
@@ -81,76 +91,61 @@ export default async function SpecialDatesPage() {
         </ul>
       )}
 
-      <div className="rounded-md border border-border p-3">
-        <h2 className="mb-3 font-medium">Mark a date or a range</h2>
-        <ActionForm action={addSpecialDates} submitLabel="Add" testId="add-special-date" resetOnSuccess>
-          <Field label="Type">
-            <select name="type" className={inputClass} defaultValue="NO_MEETING">
+      <div className="grid gap-4 expanded:grid-cols-2">
+        <Card variant="filled" className="space-y-4">
+          <h2 className="text-title-m text-on-surface">Mark a date or a range</h2>
+          <ActionForm action={addSpecialDates} submitLabel="Add" submitIcon="add" testId="add-special-date" resetOnSuccess>
+            <Select label="Type" name="type" defaultValue="NO_MEETING">
               <option value="NO_MEETING">No meeting</option>
               <option value="FULL_DAY">Full day (Saturday schedule)</option>
-            </select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Date">
-              <input name="date" type="date" required min={min} max={max} className={inputClass} />
-            </Field>
-            <Field label="Until (optional)" hint="For a range">
-              <input name="endDateRange" type="date" min={min} max={max} className={inputClass} />
-            </Field>
-          </div>
-          <Field
-            label="Label"
-            hint="E.g. Presidents' Day, Denver Regional. Needed for a full day. A No meeting day with a label reads “No shifts – label”; without one, just “No shifts”."
-          >
-            <input name="label" maxLength={100} className={inputClass} />
-          </Field>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" name="mealsServed" defaultChecked className="size-5" />
-            <span>Meals served (full days only)</span>
-          </label>
-        </ActionForm>
-      </div>
+            </Select>
+            <div className="grid grid-cols-2 gap-3">
+              <TextField label="Date" name="date" type="date" required min={min} max={max} />
+              <TextField label="Until (optional)" name="endDateRange" type="date" min={min} max={max} supportingText="For a range" />
+            </div>
+            <TextField
+              label="Label"
+              name="label"
+              maxLength={100}
+              supportingText="E.g. Presidents' Day, Denver Regional. Needed for a full day. A No meeting day with a label reads “No shifts – label”; without one, just “No shifts”."
+            />
+            <Checkbox name="mealsServed" defaultChecked>
+              Meals served (full days only)
+            </Checkbox>
+          </ActionForm>
+        </Card>
 
-      <div className="rounded-md border border-border p-3">
-        <h2 className="mb-1 font-medium">Add an exception shift</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          A one-off shift on one date, e.g. a small group meeting during a regional.
-        </p>
-        <ActionForm action={addSpecialDates} submitLabel="Add" testId="add-exception" resetOnSuccess>
-          <input type="hidden" name="type" value="EXCEPTION" />
-          <Field label="Date">
-            <input name="date" type="date" required min={min} max={max} className={inputClass} />
-          </Field>
-          <Field label="Name" hint="Shown on the calendar">
-            <input name="label" required className={inputClass} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Start">
-              <input name="startTime" type="time" required className={inputClass} />
-            </Field>
-            <Field label="End">
-              <input name="endTime" type="time" required className={inputClass} />
-            </Field>
+        <Card variant="filled" className="space-y-4">
+          <div>
+            <h2 className="text-title-m text-on-surface">Add an exception shift</h2>
+            <p className="text-body-m text-on-surface-variant">A one-off shift on one date, e.g. a small group meeting during a regional.</p>
           </div>
-          <Field label="Code">
-            <select name="code" defaultValue="E" className={inputClass}>
+          <ActionForm action={addSpecialDates} submitLabel="Add" submitIcon="add" testId="add-exception" resetOnSuccess>
+            <input type="hidden" name="type" value="EXCEPTION" />
+            <TextField label="Date" name="date" type="date" required min={min} max={max} />
+            <TextField label="Name" name="label" required supportingText="Shown on the calendar" />
+            <div className="grid grid-cols-2 gap-3">
+              <TextField label="Start" name="startTime" type="time" required />
+              <TextField label="End" name="endTime" type="time" required />
+            </div>
+            <Select label="Code" name="code" defaultValue="E">
               <option value="M">M (morning)</option>
               <option value="A">A (afternoon)</option>
               <option value="E">E (evening)</option>
-            </select>
-          </Field>
-          <fieldset>
-            <legend className="mb-1 text-sm font-medium">Meals served</legend>
-            <div className="flex gap-2">
-              <label className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
-                <input type="checkbox" name="meals" value="LUNCH" /> Lunch
-              </label>
-              <label className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
-                <input type="checkbox" name="meals" value="DINNER" /> Dinner
-              </label>
-            </div>
-          </fieldset>
-        </ActionForm>
+            </Select>
+            <fieldset>
+              <legend className="mb-2 text-title-s text-on-surface">Meals served</legend>
+              <div className="flex gap-2">
+                <FilterChip name="meals" value="LUNCH">
+                  Lunch
+                </FilterChip>
+                <FilterChip name="meals" value="DINNER">
+                  Dinner
+                </FilterChip>
+              </div>
+            </fieldset>
+          </ActionForm>
+        </Card>
       </div>
     </section>
   );

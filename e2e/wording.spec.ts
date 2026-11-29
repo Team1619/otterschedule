@@ -96,5 +96,5 @@ test("People search: a type word lists that type, and \"students\" means members
   expect((await kinds("mentors")).kinds).toEqual(["Mentor"]);
   // Volunteers never sign up: the word is an ordinary search and lists nobody.
   expect((await kinds("volunteers")).count).toBe(0);
-  await expect(page.getByText("Nobody matches.")).toBeVisible();
+  await expect(page.getByText("Nobody matches", { exact: true })).toBeVisible();
 });

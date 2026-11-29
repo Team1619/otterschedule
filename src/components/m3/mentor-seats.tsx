@@ -36,11 +36,13 @@ export function MentorSeats({
   mentors,
   min,
   variant = "full",
+  testId = "mentor-seats",
   className,
 }: {
   mentors: number;
   min: number;
   variant?: "full" | "compact";
+  testId?: string;
   className?: string;
 }) {
   const s = seatsOf(mentors, min);
@@ -49,7 +51,7 @@ export function MentorSeats({
   const iconSize = variant === "compact" ? 18 : 20;
   return (
     <span
-      data-testid="mentor-seats"
+      data-testid={testId}
       data-short={s.short ? "" : undefined}
       title={variant === "compact" ? text : undefined}
       className={cn(

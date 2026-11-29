@@ -104,14 +104,11 @@ test("after the signup deadline: Repeat weekly is gone for members (planners kee
     await fri.getByTestId("drop").locator("summary").click();
     await expect(fri.getByTestId("mentor-drop-warning")).toHaveText("Only 1 mentor is signed up. Dropping leaves this shift with fewer than 2 mentors.");
     await fri.getByTestId("drop").getByLabel("Sick").check();
-    let asked = "";
-    page.once("dialog", (d) => {
-      asked = d.message();
-      void d.accept();
-    });
     await fri.getByTestId("drop").getByRole("button", { name: "Drop this shift" }).click();
+    const ask = page.getByRole("dialog");
+    await expect(ask).toContainText("Drop anyway?");
+    await ask.getByRole("button", { name: "Drop" }).click();
     await expect(fri).toHaveAttribute("data-state", "open");
-    expect(asked).toContain("Drop anyway?");
   } finally {
     await withDb((db) => db.query(`update "Season" set "signupDeadline" = $1 where "isActive"`, [deadline]));
     await clearSignups([a.id, mentor]);

@@ -73,7 +73,7 @@ test("the season map shows the whole season and only the viewer's own shifts", a
     for (const name of ["Lake Superior Regional", "Denver Regional", "World Championship"]) {
       await expect(bands.filter({ hasText: name }).first()).toBeVisible();
     }
-    await expect(map.getByTestId("map-note")).toHaveText(["▲ Kickoff", "▲ Last meeting"]);
+    await expect(map.getByTestId("map-note")).toHaveText(["Kickoff", "Last meeting"]);
     await expect(map.getByTestId("map-legend")).toContainText("Signed up");
 
     // No coverage on the map.
@@ -86,11 +86,11 @@ test("the season map shows the whole season and only the viewer's own shifts", a
     await expect(map.locator('[data-week="2027-02-01"]')).toHaveAttribute("aria-current", "true");
     await expect(page.getByTestId("calendar-title")).toBeInViewport();
     await expect(map.getByRole("link", { name: "Week of Feb 1: 1 shift", exact: true })).toBeVisible();
-    await expect(map.getByRole("link", { name: "Week of Mar 1: 0 shifts, Lake Superior Regional", exact: true })).toBeVisible();
-    await expect(map.getByRole("link", { name: "Week of Jan 4: 1 shift, Kickoff", exact: true })).toBeVisible();
+    await expect(map.getByRole("link", { name: "Week of Mar 1, Lake Superior Regional: 0 shifts", exact: true })).toBeVisible();
+    await expect(map.getByRole("link", { name: "Week of Jan 4, Kickoff: 1 shift", exact: true })).toBeVisible();
 
     // The team calendar's own links stay on the team calendar, below the map.
-    await page.getByRole("link", { name: "Next →" }).click();
+    await page.getByRole("link", { name: "Next week" }).click();
     await expect(page.getByTestId("calendar-title")).toHaveText("Week of Feb 8");
     await expect(page.getByTestId("calendar-title")).toBeInViewport();
 

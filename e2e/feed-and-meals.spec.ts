@@ -80,9 +80,9 @@ test("the parent calendar feed shows only the member's own shifts, follows drops
     expect((await fetchFeed(url)).body).not.toContain("VEVENT");
 
     // A new link replaces the old one.
-    page.once("dialog", (d) => d.accept());
     await page.goto("/my-shifts/calendar-link");
-    await page.getByTestId("reset-link").getByRole("button").click();
+    await page.getByTestId("reset-link").getByRole("button", { name: "Make a new link" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Make a new link" }).click();
     await expect(page.getByTestId("calendar-url")).not.toHaveValue(url);
     const fresh = await page.getByTestId("calendar-url").inputValue();
     expect((await fetchFeed(url)).status).toBe(404);
@@ -91,8 +91,8 @@ test("the parent calendar feed shows only the member's own shifts, follows drops
     // A planner can turn it off.
     await signInAs(page, "planner");
     await page.goto(`/planner/people/${a.id}`);
-    page.once("dialog", (d) => d.accept());
-    await page.getByTestId("planner-reset-link").getByRole("button").click();
+    await page.getByTestId("planner-reset-link").getByRole("button", { name: "Turn off their calendar link" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByTestId("planner-reset-link")).toHaveCount(0);
     expect((await fetchFeed(fresh)).status).toBe(404);
 

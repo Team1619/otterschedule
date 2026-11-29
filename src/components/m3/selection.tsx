@@ -13,7 +13,7 @@ const row = "group/sel inline-flex min-h-12 cursor-pointer items-center gap-3 te
 /** The 40px round state layer behind a checkbox or radio. */
 const halo = cn(
   "relative grid size-10 shrink-0 place-items-center rounded-shape-full",
-  "before:absolute before:inset-0 before:rounded-shape-full before:bg-on-surface before:opacity-0 before:transition-opacity before:duration-150",
+  "before:pointer-events-none before:absolute before:inset-0 before:rounded-shape-full before:bg-on-surface before:opacity-0 before:transition-opacity before:duration-150",
   "group-hover/sel:before:opacity-8 has-checked:before:bg-primary has-focus-visible:before:opacity-10",
   "has-focus-visible:outline-3 has-focus-visible:outline-secondary has-focus-visible:outline-offset-0",
   "group-has-disabled/sel:before:opacity-0",

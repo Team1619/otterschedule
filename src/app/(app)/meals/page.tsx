@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { EmptyState, Icon, IconLink } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { addDays, formatLongDate, parseDateOnly, zonedDate } from "@/lib/dates";
@@ -6,6 +7,7 @@ import { canViewMeals } from "@/lib/permissions";
 import { mealCounts, type Meal } from "@/lib/rules/meals";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ const LABEL: Record<Meal, string> = { LUNCH: "Lunch (12:00)", DINNER: "Dinner (5
 export default async function MealsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   await requireAllowed(canViewMeals);
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const today = zonedDate(new Date(), season.timeZone);
   const first = mondayOf(pickDate((await searchParams).week, today, season));
   // Four weeks at a time, so the coordinator can plan ahead.
@@ -29,56 +31,58 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Meal headcounts</h1>
-        <p className="text-sm text-muted-foreground">
-          People signed up for the shifts that serve each meal, each counted once. Counts change as people sign up and
-          drop. Diets and allergies stay on the meal sheet.
-        </p>
-      </div>
-      <nav className="flex items-center justify-between text-sm" aria-label="Weeks">
-        <Link href={`/meals?week=${iso(addDays(first, -28))}`} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          ← Earlier
-        </Link>
-        <span className="font-medium">From {formatLongDate(first)}</span>
-        <Link href={`/meals?week=${iso(addDays(first, 28))}`} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          Later →
-        </Link>
+      <PageHeader title="Meal headcounts">
+        People signed up for the shifts that serve each meal, each counted once. Counts change as people sign up and
+        drop. Diets and allergies stay on the meal sheet.
+      </PageHeader>
+      <nav className="flex items-center justify-between gap-1" aria-label="Weeks">
+        <IconLink href={`/meals?week=${iso(addDays(first, -28))}`} icon="chevron_left" label="Earlier weeks" />
+        <span className="text-title-m text-on-surface">From {formatLongDate(first)}</span>
+        <IconLink href={`/meals?week=${iso(addDays(first, 28))}`} icon="chevron_right" label="Later weeks" />
       </nav>
       {dates.length === 0 ? (
-        <p className="text-muted-foreground">No meals in these weeks.</p>
+        <EmptyState icon="restaurant" title="No meals in these weeks">
+          Meals are served on full days and weekend shifts. Use the arrows to look further ahead.
+        </EmptyState>
       ) : (
-        <table className="w-full text-sm" data-testid="meals">
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-2 font-medium">Date</th>
-              <th className="py-2 font-medium">Meal</th>
-              <th className="py-2 text-right font-medium">People</th>
-              <th className="py-2 text-right font-medium">Members / mentors</th>
-            </tr>
-          </thead>
-          <tbody>
-            {dates.flatMap((d) =>
-              (["LUNCH", "DINNER"] as Meal[])
-                .filter((m) => counts.get(d)![m])
-                .map((m) => {
-                  const c = counts.get(d)![m]!;
-                  return (
-                    <tr key={`${d}-${m}`} className="border-b border-border" data-testid="meal-row" data-date={d} data-meal={m}>
-                      <td className="py-2">{formatLongDate(parseDateOnly(d))}</td>
-                      <td className="py-2">{LABEL[m]}</td>
-                      <td className="py-2 text-right text-base font-semibold" data-testid="meal-total">
-                        {c.total}
-                      </td>
-                      <td className="py-2 text-right text-muted-foreground">
-                        {c.members} / {c.mentors}
-                      </td>
-                    </tr>
-                  );
-                }),
-            )}
-          </tbody>
-        </table>
+        <div className="overflow-hidden rounded-shape-md border border-outline-variant">
+          <table className="w-full text-body-m" data-testid="meals">
+            <thead className="bg-surface-container text-left text-on-surface-variant">
+              <tr>
+                <th scope="col" className="px-4 py-3 text-title-s">Date</th>
+                <th scope="col" className="px-2 py-3 text-title-s">Meal</th>
+                <th scope="col" className="px-2 py-3 text-right text-title-s">People</th>
+                <th scope="col" className="px-4 py-3 text-right text-title-s">Members / mentors</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant">
+              {dates.flatMap((d) =>
+                (["LUNCH", "DINNER"] as Meal[])
+                  .filter((m) => counts.get(d)![m])
+                  .map((m) => {
+                    const c = counts.get(d)![m]!;
+                    return (
+                      <tr key={`${d}-${m}`} data-testid="meal-row" data-date={d} data-meal={m}>
+                        <td className="px-4 py-3 text-on-surface">{formatLongDate(parseDateOnly(d))}</td>
+                        <td className="px-2 py-3 text-on-surface">
+                          <span className="inline-flex items-center gap-1">
+                            <Icon name="restaurant" size={18} className="text-on-surface-variant" />
+                            {LABEL[m]}
+                          </span>
+                        </td>
+                        <td className="px-2 py-3 text-right text-title-m text-on-surface" data-testid="meal-total">
+                          {c.total}
+                        </td>
+                        <td className="px-4 py-3 text-right text-on-surface-variant">
+                          {c.members} / {c.mentors}
+                        </td>
+                      </tr>
+                    );
+                  }),
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

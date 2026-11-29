@@ -1,18 +1,18 @@
-import Link from "next/link";
-import { BackLink } from "@/components/back-link";
-import { inputClass } from "@/components/action-form";
+import { Button, Card, EmptyState, ListItemLink, TextField } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { kindLabel } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { parseKind } from "@/lib/roster/csv";
 import { requirePlanner } from "@/lib/session";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requirePlanner();
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const q = ((await searchParams).q ?? "").trim().slice(0, 50);
   // Typing a person type ("members", "mentors", or "students", which means members) lists
   // that type; anything else searches names and subteams. Volunteers never sign up, so
@@ -35,27 +35,40 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   });
 
   return (
-    <section className="space-y-4">
-      <BackLink />
-      <h1 className="text-2xl font-semibold">People and signups</h1>
-      <form className="flex gap-2" role="search">
-        <input name="q" defaultValue={q} placeholder="Name or subteam" aria-label="Search people" className={inputClass} />
-        <button className="min-h-11 rounded-md border border-border px-4">Search</button>
+    <section className="space-y-6">
+      <PageHeader title="People and signups" back={{ href: "/planner", label: "Planner" }} />
+      <form className="flex items-start gap-2" role="search">
+        <TextField
+          label="Search people"
+          name="q"
+          defaultValue={q}
+          leadingIcon="search"
+          className="flex-1"
+          supportingText="A name or a subteam; or members, mentors"
+        />
+        <Button type="submit" variant="tonal" className="mt-2">
+          Search
+        </Button>
       </form>
-      <ul className="divide-y divide-border rounded-md border border-border" data-testid="people">
-        {people.map((p) => (
-          <li key={p.id}>
-            <Link href={`/planner/people/${p.id}`} className="block px-3 py-2 hover:bg-muted">
-              <span className="block">{p.displayName}</span>
-              <span className="block text-sm text-muted-foreground">
-                {kindLabel(p.kind)}
-                {p.memberships[0] ? ` · ${p.memberships[0].subteam.name}` : ""}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {people.length === 0 && <p className="text-muted-foreground">Nobody matches.</p>}
+      {people.length === 0 ? (
+        <EmptyState icon="search" title="Nobody matches">
+          Try part of a name, a subteam, or “members” or “mentors”.
+        </EmptyState>
+      ) : (
+        <Card variant="outlined" className="p-0">
+          <ul className="divide-y divide-outline-variant" data-testid="people">
+            {people.map((p) => (
+              <ListItemLink
+                key={p.id}
+                href={`/planner/people/${p.id}`}
+                leadingIcon={p.kind === "MENTOR" ? "supervisor_account" : "person"}
+                headline={p.displayName}
+                supporting={`${kindLabel(p.kind)}${p.memberships[0] ? ` · ${p.memberships[0].subteam.name}` : ""}`}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
     </section>
   );
 }

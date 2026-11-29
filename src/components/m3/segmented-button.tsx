@@ -50,7 +50,7 @@ export function SegmentedButton({
             defaultChecked={selected.has(o.value)}
             disabled={o.disabled}
             onChange={onChange}
-            className="peer sr-only"
+            className="peer absolute inset-0 z-10 cursor-pointer appearance-none rounded-[inherit] opacity-0"
           />
           <Icon name="check" size={18} className="hidden peer-checked:block" />
           {o.icon && <Icon name={o.icon} size={18} className="peer-checked:hidden" />}

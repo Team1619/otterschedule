@@ -74,6 +74,7 @@ export function Banner({
   action,
   className,
   role,
+  testId,
 }: {
   tone?: keyof typeof tones;
   title?: React.ReactNode;
@@ -81,10 +82,15 @@ export function Banner({
   action?: React.ReactNode;
   className?: string;
   role?: "status" | "alert";
+  testId?: string;
 }) {
   const t = tones[tone];
   return (
-    <div role={role ?? (tone === "error" ? "alert" : "status")} className={cn("flex gap-3 rounded-shape-md p-4", t.box, className)}>
+    <div
+      role={role ?? (tone === "error" ? "alert" : "status")}
+      data-testid={testId}
+      className={cn("flex gap-3 rounded-shape-md p-4", t.box, className)}
+    >
       <Icon name={t.icon} className="mt-0.5" />
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="text-title-s">{title}</p>}
@@ -122,5 +128,32 @@ export function Tooltip({
         {text}
       </span>
     </span>
+  );
+}
+
+/**
+ * An empty state that teaches: what would be here, and what to do about it. For "no active
+ * season yet", "nobody has signed up", and the like.
+ */
+export function EmptyState({
+  icon = "info",
+  title,
+  children,
+  action,
+  className,
+}: {
+  icon?: IconName;
+  title: string;
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col items-center gap-3 rounded-shape-lg bg-surface-container-low px-6 py-10 text-center", className)}>
+      <Icon name={icon} size={40} className="text-on-surface-variant" />
+      <p className="text-title-m text-on-surface">{title}</p>
+      {children && <div className="max-w-prose text-body-m text-on-surface-variant">{children}</div>}
+      {action}
+    </div>
   );
 }

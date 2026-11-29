@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/m3";
 import { dayMarkers } from "@/lib/calendar/no-shifts";
 import { seasonMap, type MapDay, type MapDayKind, type Zone } from "@/lib/calendar/season-map";
 import { iso } from "@/lib/calendar/weeks";
@@ -9,17 +10,17 @@ import { cn } from "@/lib/utils";
 const ZONES: Zone[] = ["M", "A", "E"];
 const ZONE_NAME = { M: "morning", A: "afternoon", E: "evening" } as const;
 
-const NAVY = "bg-blue-950 dark:bg-blue-300";
+const SIGNED_UP = "bg-primary";
 const STRIPES = {
-  backgroundImage: "repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 5px)",
+  backgroundImage: "repeating-linear-gradient(135deg, var(--md-sys-color-outline-variant) 0 2px, transparent 2px 5px)",
 } as const;
 
 const DAY_CLASS: Record<MapDayKind, string> = {
-  OUTSIDE: "border-dashed border-border/70",
-  MEETING: "border-border bg-background",
-  FULL_DAY: "border-blue-300 bg-blue-200 dark:border-blue-800 dark:bg-blue-900/60",
-  NO_MEETING: "border-border bg-muted/40",
-  COMPETITION: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/60",
+  OUTSIDE: "border-dashed border-outline-variant",
+  MEETING: "border-outline-variant bg-surface-container-lowest",
+  FULL_DAY: "border-secondary bg-secondary-container",
+  NO_MEETING: "border-outline-variant bg-surface-container-high",
+  COMPETITION: "border-tertiary bg-tertiary-container",
 };
 
 const KIND_NAME: Record<MapDayKind, string> = {
@@ -43,9 +44,9 @@ function Day({ day, column }: { day: MapDay; column: number }) {
       title={`${short(day.date)}: ${KIND_NAME[day.kind]}${held.length ? `, signed up ${held.map((z) => ZONE_NAME[z]).join(", ")}` : ""}`}
       style={{ gridRow: 1, gridColumn: column, ...(day.kind === "NO_MEETING" ? STRIPES : {}) }}
       className={cn(
-        "flex h-8 flex-col gap-px overflow-hidden rounded-sm border p-px",
+        "flex h-8 flex-col gap-px overflow-hidden rounded-[4px] border p-px",
         DAY_CLASS[day.kind],
-        day.today && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+        day.today && "ring-2 ring-on-surface ring-offset-1 ring-offset-surface",
       )}
     >
       {ZONES.map((z) => (
@@ -54,7 +55,7 @@ function Day({ day, column }: { day: MapDay; column: number }) {
           data-testid="map-zone"
           data-zone={z}
           data-filled={day.zones[z] ? "true" : undefined}
-          className={cn("flex-1 rounded-[1px]", day.zones[z] && NAVY)}
+          className={cn("flex-1 rounded-[1px]", day.zones[z] && SIGNED_UP)}
         />
       ))}
     </span>
@@ -108,14 +109,14 @@ export async function SeasonMap({
   return (
     <div className="space-y-2" data-testid="season-map">
       <div>
-        <h2 className="font-semibold">My season</h2>
-        <p className="text-sm text-muted-foreground" data-testid="map-subtitle">
+        <h2 className="text-title-l text-on-surface">My season</h2>
+        <p className="text-body-m text-on-surface-variant" data-testid="map-subtitle">
           {short(iso(season.startDate))} – {short(iso(season.endDate))}, {year} · Signup deadline {deadline}
         </p>
       </div>
 
       <div className="space-y-1">
-        <div className={cn(cols, "text-center text-[10px] text-muted-foreground")} aria-hidden>
+        <div className={cn(cols, "text-center text-label-s text-on-surface-variant")} aria-hidden>
           <span />
           {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
             <span key={i}>{d}</span>
@@ -124,7 +125,8 @@ export async function SeasonMap({
         <ol className="space-y-1">
           {weeks.map((w) => {
             const count = w.days.reduce((n, d) => n + ZONES.filter((z) => d.zones[z]).length, 0);
-            // The link's name carries what the colors show: my shifts, competitions and labels.
+            // The link's name carries what the colors show: my shifts, competitions and labels, with
+            // the visible words (date, then labels) in their visible order (WCAG 2.5.3).
             const extras = [...new Set([...w.bands.map((b) => b.label), ...w.notes.map((n) => n.label)])];
             return (
               <li key={w.monday}>
@@ -133,12 +135,14 @@ export async function SeasonMap({
                   data-testid="map-week"
                   data-week={w.monday}
                   aria-current={selectedMonday === w.monday ? "true" : undefined}
-                  aria-label={`Week of ${short(w.monday)}: ${count} ${count === 1 ? "shift" : "shifts"}${extras.map((x) => `, ${x}`).join("")}`}
-                  className={cn(cols, "gap-y-0.5 rounded-sm py-0.5 hover:bg-muted", selectedMonday === w.monday && "bg-muted")}
+                  aria-label={`Week of ${short(w.monday)}${extras.map((x) => `, ${x}`).join("")}: ${count} ${count === 1 ? "shift" : "shifts"}`}
+                  className={cn(cols, "state-layer focus-ring gap-y-0.5 rounded-shape-xs py-0.5", selectedMonday === w.monday && "bg-secondary-container")}
                 >
-                  <span style={{ gridRow: 1, gridColumn: 1 }} className="self-center text-[10px] leading-none text-muted-foreground">
+                  <span style={{ gridRow: 1, gridColumn: 1 }} className="self-center text-label-s leading-none text-on-surface-variant" data-numeric>
                     {short(w.monday)}
-                  </span>
+                  </span>{" "}
+                  {/* The spaces between items keep the words apart in the link's text, as the
+                      accessible name has them (a grid ignores whitespace-only text in layout). */}
                   {w.days.map((d, i) => (
                     <Day key={d.date} day={d} column={i + 2} />
                   ))}
@@ -147,19 +151,20 @@ export async function SeasonMap({
                       key={`${b.label}-${b.from}`}
                       data-testid="map-band"
                       style={{ gridRow: 1, gridColumn: `${b.from + 1} / ${b.to + 2}` }}
-                      className="pointer-events-none z-10 h-3 self-center truncate rounded-sm bg-orange-500 px-1 text-center text-[9px] font-medium leading-3 text-white dark:bg-orange-600"
+                      className="pointer-events-none z-10 h-3.5 self-center truncate rounded-[4px] bg-tertiary px-1 text-center text-label-s leading-3.5 text-on-tertiary"
                     >
                       {b.showLabel ? b.label : null}
                     </span>
-                  ))}
+                  )).flatMap((el) => [el, " "])}
                   {w.notes.map((n) => (
                     <span
                       key={n.label}
                       data-testid="map-note"
                       style={{ gridRow: 2, gridColumn: `${n.column + 1} / -1` }}
-                      className="text-[10px] font-medium leading-3"
+                      className="flex items-center gap-0.5 text-label-s leading-3 text-on-surface"
                     >
-                      ▲ {n.label}
+                      <Icon name="arrow_drop_down" size={18} className="-my-1 -ml-1 rotate-180" />
+                      {n.label}
                     </span>
                   ))}
                 </Link>
@@ -169,30 +174,30 @@ export async function SeasonMap({
         </ol>
       </div>
 
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="map-legend">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-s text-on-surface-variant" data-testid="map-legend">
         <li className="flex items-center gap-1">
-          <span className={cn("size-3 rounded-sm", NAVY)} /> Signed up
+          <span className={cn("size-3 rounded-[3px]", SIGNED_UP)} /> Signed up
         </li>
         <li className="flex items-center gap-1">
-          <span className={cn("size-3 rounded-sm border", DAY_CLASS.MEETING)} /> Meeting day
+          <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.MEETING)} /> Meeting day
         </li>
         <li className="flex items-center gap-1">
-          <span className={cn("size-3 rounded-sm border", DAY_CLASS.FULL_DAY)} /> Full day
+          <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.FULL_DAY)} /> Full day
         </li>
         <li className="flex items-center gap-1">
-          <span className={cn("size-3 rounded-sm border", DAY_CLASS.NO_MEETING)} style={STRIPES} /> No meeting
+          <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.NO_MEETING)} style={STRIPES} /> No meeting
         </li>
         <li className="flex items-center gap-1">
-          <span className="size-3 rounded-sm bg-orange-500 dark:bg-orange-600" /> Competition
+          <span className="size-3 rounded-[3px] bg-tertiary" /> Competition
         </li>
         <li className="flex items-center gap-1">
-          <span className={cn("size-3 rounded-sm border", DAY_CLASS.OUTSIDE)} /> Outside the season
+          <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.OUTSIDE)} /> Outside the season
         </li>
         <li className="flex items-center gap-1">
-          <span className="size-3 rounded-sm ring-2 ring-foreground" /> Today
+          <span className="size-3 rounded-[3px] ring-2 ring-on-surface" /> Today
         </li>
       </ul>
-      <p className="text-xs text-muted-foreground">Each day: morning, afternoon and evening, top to bottom. Tap a week to see it below.</p>
+      <p className="text-body-s text-on-surface-variant">Each day: morning, afternoon and evening, top to bottom. Tap a week to see it below.</p>
     </div>
   );
 }

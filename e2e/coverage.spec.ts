@@ -79,14 +79,12 @@ test("coverage lives on the Coverage tab only; the flag and Mentor gaps are hidd
     const tue = page.locator(`[data-date="${TUE}"]`).getByTestId("shift").first();
     // The warning comes only when dropping: no standing flag on the shift.
     await expect(tue.getByTestId("mentor-drop-warning")).toHaveCount(0);
-    let asked = "";
-    page.once("dialog", (d) => {
-      asked = d.message();
-      void d.accept();
-    });
     await tue.getByTestId("drop").getByRole("button", { name: "Drop" }).click();
+    const ask = page.getByRole("dialog");
+    await expect(ask).toContainText("Drop anyway?");
+    await expect(ask).toContainText("Only 2 mentors are signed up. Dropping leaves this shift with fewer than 2 mentors.");
+    await ask.getByRole("button", { name: "Drop" }).click();
     await expect(tue).toHaveAttribute("data-state", "open");
-    expect(asked).toBe("Only 2 mentors are signed up. Dropping leaves this shift with fewer than 2 mentors. Drop anyway?");
     await expect(page.getByTestId("mentor-flag")).toHaveCount(0);
 
     // Calendar: no flag and no month marker.
@@ -99,11 +97,11 @@ test("coverage lives on the Coverage tab only; the flag and Mentor gaps are hidd
     for (const who of [c.mentors[0].id, c.lead.id]) {
       await signInAsId(page, who);
       await page.goto(`/coverage?week=${TUE}`);
-      await expect(counts(page, c.tue).getByTestId("mentor-flag")).toContainText("1 mentor (needs 2)");
+      await expect(counts(page, c.tue).getByTestId("mentor-flag")).toContainText("1 of 2 mentors");
       await page.getByTestId("mentor-gaps").locator("summary").click();
       await expect(page.getByTestId("mentor-gaps")).toContainText("Tue, Feb 16, 2027, 6:00 pm");
       await page.goto(`/coverage/shift/${c.tue}`);
-      await expect(page.getByTestId("mentor-flag")).toContainText("1 mentor (needs 2)");
+      await expect(page.getByTestId("mentor-flag")).toContainText("1 of 2 mentors");
     }
 
     // The planner's Short shifts page moved to Coverage; the planner's shift page has no flag.

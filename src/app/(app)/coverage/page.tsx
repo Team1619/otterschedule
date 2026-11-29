@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cache } from "react";
-import { inputClass } from "@/components/action-form";
+import { Disclosure, EmptyState, Icon, IconLink, LinkChip } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { MentorFlag } from "@/components/mentor-flag";
 import { TargetCount } from "@/components/target-count";
 import { targetsOf, type MemberTargets } from "@/lib/rules/targets";
@@ -13,6 +14,7 @@ import { daysWithoutLead } from "@/lib/rules/subteam-checks";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const viewer = await requireAllowed(canViewCoverage);
   const showFlag = canSeeMentorFlag(viewer);
   const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  if (!season) return <NoSeason />;
   const sp = await searchParams;
   const days = weekDays(mondayOf(pickDate(sp.week, zonedDate(new Date(), season.timeZone), season)));
   const subteams = (
@@ -50,47 +52,46 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Coverage</h1>
-        <p className="text-sm text-muted-foreground">Who is coming to each shift. Tap a shift to see the names.</p>
+      <PageHeader title="Coverage">Who is coming to each shift. Tap a shift to see the names.</PageHeader>
+      <div className="space-y-2">
+        {showFlag && <MentorGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} />}
+        <MemberGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} core={core} />
+        <DaysWithoutLead viewer={viewer} season={season} />
       </div>
-      {showFlag && <MentorGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} />}
-      <MemberGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} core={core} />
-      <DaysWithoutLead viewer={viewer} season={season} />
-      <form method="get" className="flex gap-2" aria-label="Filter by subteam">
-        <input type="hidden" name="week" value={iso(days[0])} />
-        <select name="subteam" defaultValue={subteam?.id ?? ""} aria-label="Subteam" className={inputClass}>
-          <option value="">All subteams</option>
-          {subteams.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
+      <nav aria-label="Filter by subteam" className="-mx-4 overflow-x-auto px-4 pb-1">
+        <ul className="flex w-max gap-2">
+          <li>
+            <LinkChip href={`/coverage?week=${iso(days[0])}`} selected={!subteam}>
+              All subteams
+            </LinkChip>
+          </li>
+          {subteams.map((t) => (
+            <li key={t.id}>
+              <LinkChip href={`/coverage?week=${iso(days[0])}&subteam=${t.id}`} selected={subteam?.id === t.id}>
+                {t.name}
+              </LinkChip>
+            </li>
           ))}
-        </select>
-        <button className="min-h-11 rounded-md border border-border px-4">Show</button>
-      </form>
-      <nav className="flex items-center justify-between text-sm" aria-label="Week">
-        <Link href={href(addDays(days[0], -7))} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          ← Previous
-        </Link>
-        <span className="font-medium" data-testid="week-label">
+        </ul>
+      </nav>
+      <nav className="flex items-center justify-between gap-1" aria-label="Week">
+        <IconLink href={href(addDays(days[0], -7))} icon="chevron_left" label="Previous week" />
+        <span className="text-title-m text-on-surface" data-testid="week-label">
           {days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} –{" "}
           {days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}
         </span>
-        <Link href={href(addDays(days[0], 7))} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
-          Next →
-        </Link>
+        <IconLink href={href(addDays(days[0], 7))} icon="chevron_right" label="Next week" />
       </nav>
-      <ol className="space-y-3">
+      <ol className="space-y-5">
         {days.map((d) => {
           const list = work.filter((s) => iso(s.localDate) === iso(d));
           if (list.length === 0) return null;
           return (
-            <li key={iso(d)} data-date={iso(d)}>
-              <h2 className="mb-1 text-sm font-medium text-muted-foreground">
+            <li key={iso(d)} data-date={iso(d)} className="space-y-2">
+              <h2 className="text-title-s text-on-surface-variant">
                 {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
               </h2>
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {list.map((s) => {
                   const c = coverage.get(s.id)!;
                   const part = subteam ? c.bySubteam[subteam.id] ?? { mentors: 0, members: 0 } : null;
@@ -101,36 +102,41 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                         href={`/coverage/shift/${s.id}`}
                         data-testid="coverage-shift"
                         className={cn(
-                          "flex items-center justify-between gap-2 rounded-md border px-3 py-2 hover:bg-muted",
-                          showFlag && c.shortOfMentors ? "border-danger" : "border-border",
-                          cancelled && "opacity-60",
+                          "state-layer focus-ring block space-y-2 rounded-shape-md border p-4",
+                          showFlag && !cancelled && c.shortOfMentors ? "border-error" : "border-outline-variant",
+                          cancelled && "text-on-surface-variant",
                         )}
                       >
-                        <span className={cn(cancelled && "line-through")}>
-                          <span className="block font-medium">
-                            {formatTime(s.startLocal)}–{formatTime(s.endLocal)} · {s.name}
-                          </span>
-                          <span className="block text-sm" data-testid="counts">
-                            {part
-                              ? `${subteam!.name}: ${part.mentors} mentors, ${part.members} members · `
-                              : ""}
-                            {c.mentors} mentors · {c.members} members · {c.total} at HQ
-                          </span>
-                          {!cancelled && (
-                            <span className="mt-1 flex flex-wrap gap-1">
-                              {(subteam ? core.filter((t) => t.id === subteam.id) : core).map((t) => (
-                                <TargetCount key={t.id} name={t.name} members={c.bySubteam[t.id]?.members ?? 0} targets={t.targets} />
-                              ))}
+                        <span className="flex items-start justify-between gap-3">
+                          <span className={cn("min-w-0 space-y-0.5", cancelled && "line-through")}>
+                            <span className="block text-title-s text-on-surface">
+                              <time data-numeric>
+                                {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
+                              </time>{" "}
+                              · {s.name}
                             </span>
-                          )}
+                            <span className="block text-body-m text-on-surface-variant" data-testid="counts" data-numeric>
+                              {part ? `${subteam!.name}: ${part.mentors} mentors, ${part.members} members · ` : ""}
+                              {c.mentors} mentors · {c.members} members · {c.total} at HQ
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            {cancelled && (
+                              <span className="rounded-shape-sm bg-error-container px-2 py-0.5 text-label-l text-on-error-container">
+                                Cancelled
+                              </span>
+                            )}
+                            <Icon name="chevron_right" className="text-on-surface-variant" />
+                          </span>
                         </span>
-                        <span className="shrink-0">
-                          {cancelled ? (
-                            <span className="text-sm font-medium text-danger">Cancelled</span>
-                          ) : showFlag ? (
-                            <MentorFlag mentors={c.mentors} min={season.minMentorsPerShift} />
-                          ) : null}
-                        </span>
+                        {!cancelled && (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            {showFlag && <MentorFlag mentors={c.mentors} min={season.minMentorsPerShift} />}
+                            {(subteam ? core.filter((t) => t.id === subteam.id) : core).map((t) => (
+                              <TargetCount key={t.id} name={t.name} members={c.bySubteam[t.id]?.members ?? 0} targets={t.targets} />
+                            ))}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );
@@ -140,7 +146,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           );
         })}
       </ol>
-      {work.length === 0 && <p className="text-muted-foreground">No shifts this week.</p>}
+      {work.length === 0 && (
+        <EmptyState icon="event_busy" title="No shifts this week">
+          Use the arrows to look at another week.
+        </EmptyState>
+      )}
     </section>
   );
 }
@@ -150,27 +160,38 @@ async function MentorGaps({ seasonId, min, startDate, endDate }: { seasonId: str
   const { shifts, coverage } = await loadSeasonCoverage(seasonId, iso(startDate), iso(endDate), min);
   const short = shifts.filter((s) => !hasStarted(s.startsAt) && coverage.get(s.id)?.shortOfMentors);
   return (
-    <details className="rounded-md border border-border px-3 py-2" data-testid="mentor-gaps" id="mentor-gaps">
-      <summary className="cursor-pointer font-medium">
-        Mentor gaps: <span data-testid="mentor-gap-count">{short.length}</span> upcoming {short.length === 1 ? "shift" : "shifts"} with
-        fewer than {min} mentors
-      </summary>
-      <ul className="mt-2 divide-y divide-border text-sm">
-        {short.map((s) => {
-          const c = coverage.get(s.id)!;
-          return (
-            <li key={s.id}>
-              <Link href={`/coverage/shift/${s.id}`} className="flex items-center justify-between gap-2 py-2 hover:bg-muted">
-                <span>
-                  {formatLongDate(s.localDate)}, {formatTime(s.startLocal)} · {s.name}
-                </span>
-                <MentorFlag mentors={c.mentors} min={min} />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
+    <Disclosure
+      data-testid="mentor-gaps"
+      id="mentor-gaps"
+      icon="supervisor_account"
+      className={short.length ? "border-error" : undefined}
+      summary={
+        <>
+          Mentor gaps: <span data-testid="mentor-gap-count">{short.length}</span> upcoming {short.length === 1 ? "shift" : "shifts"}{" "}
+          with fewer than {min} mentors
+        </>
+      }
+    >
+      {short.length === 0 ? (
+        <p className="text-body-m text-on-surface-variant">Every upcoming shift has at least {min} mentors.</p>
+      ) : (
+        <ul className="-mx-4 -my-2 divide-y divide-outline-variant">
+          {short.map((s) => {
+            const c = coverage.get(s.id)!;
+            return (
+              <li key={s.id}>
+                <Link href={`/coverage/shift/${s.id}`} className="state-layer focus-ring flex items-center justify-between gap-3 px-4 py-2">
+                  <span className="text-body-m text-on-surface">
+                    {formatLongDate(s.localDate)}, {formatTime(s.startLocal)} · {s.name}
+                  </span>
+                  <MentorFlag mentors={c.mentors} min={min} compact />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Disclosure>
   );
 }
 
@@ -204,22 +225,25 @@ async function DaysWithoutLead({
     return { ...s, hasLead, days: hasLead ? daysWithoutLead(members, ruleShifts, ruleSignups, today) : [] };
   });
   return (
-    <details className="rounded-md border border-border px-3 py-2" data-testid="no-lead-days">
-      <summary className="cursor-pointer font-medium">Days without the lead or assistant lead</summary>
-      <p className="mt-1 text-sm text-muted-foreground">Upcoming meeting days where neither is signed up for any shift.</p>
-      <ul className="mt-2 space-y-2 text-sm">
+    <Disclosure
+      data-testid="no-lead-days"
+      icon="badge"
+      summary="Days without the lead or assistant lead"
+      supporting="Upcoming meeting days where neither is signed up for any shift."
+    >
+      <ul className="space-y-3 text-body-m">
         {rows.map((r) => (
           <li key={r.id} data-testid="no-lead-subteam" data-subteam={r.id}>
-            <span className="font-medium">
+            <span className="text-title-s text-on-surface">
               {r.name}: {r.hasLead ? `${r.days.length} ${r.days.length === 1 ? "day" : "days"}` : "no lead assigned"}
             </span>
             {r.days.length > 0 && (
-              <span className="block text-muted-foreground">{r.days.map((d) => formatLongDate(parseDateOnly(d))).join(" · ")}</span>
+              <span className="block text-on-surface-variant">{r.days.map((d) => formatLongDate(parseDateOnly(d))).join(" · ")}</span>
             )}
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -251,32 +275,38 @@ async function MemberGaps({
   }));
   const total = bySubteam.reduce((n, t) => n + t.gaps.length, 0);
   return (
-    <details className="rounded-md border border-border px-3 py-2" data-testid="member-gaps">
-      <summary className="cursor-pointer font-medium">
-        Member gaps: <span data-testid="member-gap-count">{total}</span> below a subteam&apos;s minimum
-      </summary>
-      <ul className="mt-2 space-y-2 text-sm">
+    <Disclosure
+      data-testid="member-gaps"
+      icon="groups"
+      summary={
+        <>
+          Member gaps: <span data-testid="member-gap-count">{total}</span> below a subteam&apos;s minimum
+        </>
+      }
+    >
+      <ul className="-mx-4 -my-2">
         {bySubteam.map((t) => (
           <li key={t.id} data-testid="member-gap-subteam" data-subteam={t.name}>
-            <details>
-              <summary className="cursor-pointer">
-                <span className="font-medium">{t.name}</span>: {t.gaps.length} {t.gaps.length === 1 ? "shift" : "shifts"} under{" "}
-                {t.targets.min} members
-              </summary>
-              <ul className="mt-1 space-y-1 pl-4">
+            <Disclosure
+              variant="plain"
+              summary={`${t.name}: ${t.gaps.length} ${t.gaps.length === 1 ? "shift" : "shifts"} under ${t.targets.min} members`}
+            >
+              <ul className="space-y-1 text-body-m">
                 {t.gaps.map(({ s, members }) => (
-                  <li key={s.id}>
-                    <Link href={`/coverage/shift/${s.id}`} className="underline-offset-2 hover:underline">
+                  <li key={s.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/coverage/shift/${s.id}`} className="text-primary underline-offset-2 hover:underline">
                       {formatLongDate(s.localDate)}, {formatTime(s.startLocal)} · {s.name}
-                    </Link>{" "}
-                    <span className="rounded bg-amber-500/25 px-1">{members}</span>
+                    </Link>
+                    <span className="rounded-shape-sm bg-warning-container px-2 text-label-m text-on-warning-container" data-numeric>
+                      {members}
+                    </span>
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   );
 }

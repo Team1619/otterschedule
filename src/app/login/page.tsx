@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Banner, Button, Card, Disclosure } from "@/components/m3";
 import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { kindLabel, roleLabel } from "@/lib/permissions";
@@ -26,31 +26,31 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const error = ERRORS[code ?? ""] ?? (code ? ERRORS["not-on-roster"] : null);
 
   return (
-    <main className="mx-auto max-w-md space-y-6 px-4 py-10">
-      <div>
-        <h1 className="text-2xl font-semibold">OtterSchedule</h1>
-        <p className="text-muted-foreground" data-testid="login-team">
-          {teamLabel(team)}
-          {team.teamNumber ? ` · ${team.teamName}` : ""}
-        </p>
-        <p className="text-muted-foreground">Sign in with your {domain} Google account.</p>
-      </div>
-      {error && (
-        <p role="alert" className="rounded-md border border-danger/60 px-3 py-2 text-sm" data-testid="login-error">
-          {error}
-        </p>
-      )}
-      {googleEnabled() ? (
-        <form action={signInWithGoogle}>
-          <Button type="submit" className="w-full" data-testid="google-sign-in">
-            Sign in with Google
-          </Button>
-        </form>
-      ) : (
-        <p className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
-          Google sign-in is turned on once the team&apos;s Google client is set up.
-        </p>
-      )}
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-10">
+      <Card variant="filled" className="space-y-6 p-6">
+        <div className="space-y-1">
+          <h1 className="text-headline-m text-on-surface">OtterSchedule</h1>
+          <p className="text-title-m text-on-surface-variant" data-testid="login-team">
+            {teamLabel(team)}
+            {team.teamNumber ? ` · ${team.teamName}` : ""}
+          </p>
+        </div>
+        <p className="text-body-l text-on-surface">Sign in with your {domain} Google account.</p>
+        {error && (
+          <Banner tone="error" role="alert" className="py-3">
+            <span data-testid="login-error">{error}</span>
+          </Banner>
+        )}
+        {googleEnabled() ? (
+          <form action={signInWithGoogle}>
+            <Button type="submit" size="lg" className="w-full" data-testid="google-sign-in">
+              Sign in with Google
+            </Button>
+          </form>
+        ) : (
+          <Banner tone="info">Google sign-in is turned on once the team&apos;s Google client is set up.</Banner>
+        )}
+      </Card>
       {isDevLoginEnabled() && <DevLogin />}
     </main>
   );
@@ -101,15 +101,15 @@ async function DevLogin() {
   ];
 
   return (
-    <section className="space-y-4 rounded-md border-2 border-dashed border-danger/60 p-4" aria-labelledby="dev-login">
+    <section className="space-y-4 rounded-shape-md border-2 border-dashed border-outline p-4" aria-labelledby="dev-login">
       <div>
-        <h2 id="dev-login" className="font-semibold">
+        <h2 id="dev-login" className="text-title-m text-on-surface">
           Dev login (fake users)
         </h2>
-        <p className="text-sm text-muted-foreground">Development only. Disabled in production.</p>
+        <p className="text-body-m text-on-surface-variant">Development only. Disabled in production.</p>
       </div>
       {people.length === 0 ? (
-        <p className="text-sm">No people in the database. Run the seed: npm run db:seed</p>
+        <p className="text-body-m">No people in the database. Run the seed: npm run db:seed</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -117,7 +117,7 @@ async function DevLogin() {
               person ? (
                 <form key={label} action={devSignIn}>
                   <input type="hidden" name="personId" value={person.id} />
-                  <Button type="submit" className="w-full" data-testid={`quick-${label.toLowerCase().replace(/ /g, "-")}`}>
+                  <Button type="submit" variant="tonal" className="w-full" data-testid={`quick-${label.toLowerCase().replace(/ /g, "-")}`}>
                     {label}
                   </Button>
                 </form>
@@ -125,24 +125,21 @@ async function DevLogin() {
             )}
           </div>
           {groups.map((g) => (
-            <details key={g.title} className="rounded-md border border-border">
-              <summary className="cursor-pointer px-3 py-2 font-medium">
-                {g.title} ({g.list.length})
-              </summary>
-              <ul className="divide-y divide-border">
+            <Disclosure key={g.title} summary={`${g.title} (${g.list.length})`}>
+              <ul className="-mx-4 -my-4 divide-y divide-outline-variant">
                 {g.list.map((p) => (
                   <li key={p.id}>
                     <form action={devSignIn}>
                       <input type="hidden" name="personId" value={p.id} />
-                      <button type="submit" className="w-full px-3 py-2 text-left hover:bg-muted">
-                        <span className="block">{p.displayName}</span>
-                        <span className="block text-xs text-muted-foreground">{describe(p)}</span>
+                      <button type="submit" className="state-layer focus-ring w-full px-4 py-2 text-left">
+                        <span className="block text-body-l text-on-surface">{p.displayName}</span>
+                        <span className="block text-body-m text-on-surface-variant">{describe(p)}</span>
                       </button>
                     </form>
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           ))}
         </>
       )}

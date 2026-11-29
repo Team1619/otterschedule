@@ -1,46 +1,44 @@
-import { ActionForm, Field, inputClass } from "@/components/action-form";
-import { BackLink } from "@/components/back-link";
+import { ActionForm } from "@/components/action-form";
+import { FilterChip, TextField } from "@/components/m3";
+import { PageHeader } from "@/components/page-header";
 import { formatDateOnly, WEEKDAYS, zonedDate } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { updateSeason } from "../actions";
+import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
 export default async function SeasonSettingsPage() {
   await requirePlanner();
   const s = await getActiveSeason();
-  if (!s) return <p>No active season yet.</p>;
+  if (!s) return <NoSeason />;
   const num = (name: string, label: string, value: number, hint?: string) => (
-    <Field label={label} hint={hint}>
-      <input name={name} type="number" inputMode="numeric" defaultValue={value} required className={inputClass} />
-    </Field>
+    <TextField label={label} name={name} type="number" inputMode="numeric" defaultValue={value} required supportingText={hint} />
   );
   const date = (name: string, label: string, value: string, hint?: string) => (
-    <Field label={label} hint={hint}>
-      <input name={name} type="date" defaultValue={value} required className={inputClass} />
-    </Field>
+    <TextField label={label} name={name} type="date" defaultValue={value} required supportingText={hint} />
   );
+  const group = "grid gap-4 rounded-shape-md border border-outline-variant p-4 pt-2 medium:grid-cols-2";
+  const legend = "px-1 text-title-s text-on-surface";
   return (
-    <section className="space-y-4">
-      <BackLink />
-      <h1 className="text-2xl font-semibold">Season settings</h1>
-      <ActionForm action={updateSeason} testId="season-form">
-        <Field label="Name">
-          <input name="name" defaultValue={s.name} required className={inputClass} />
-        </Field>
-        <p className="text-sm text-muted-foreground">Time zone: {s.timeZone}</p>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 font-medium">Dates</legend>
+    <section className="space-y-6">
+      <PageHeader title="Season settings" back={{ href: "/planner", label: "Planner" }}>
+        Time zone: {s.timeZone}
+      </PageHeader>
+      <ActionForm action={updateSeason} testId="season-form" className="max-w-3xl space-y-6">
+        <TextField label="Name" name="name" defaultValue={s.name} required />
+        <fieldset className={group}>
+          <legend className={legend}>Dates</legend>
           {date("kickoff", "Kickoff", formatDateOnly(s.kickoff))}
           {date("startDate", "Season start", formatDateOnly(s.startDate))}
           {date("endDate", "Season end", formatDateOnly(s.endDate))}
           {date("signupOpens", "Signup opens", zonedDate(s.signupOpens, s.timeZone), "From the start of this day")}
           {date("signupDeadline", "Signup deadline", zonedDate(s.signupDeadline, s.timeZone), "Until the end of this day")}
         </fieldset>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 font-medium">Rules</legend>
-          {num("minMentorsPerShift", "Minimum mentors per shift", s.minMentorsPerShift)}
+        <fieldset className={group}>
+          <legend className={legend}>Rules</legend>
+          {num("minMentorsPerShift", "Minimum mentors per shift", s.minMentorsPerShift, "The safety rule: fewer flags the shift and alerts planners.")}
           {num("minShiftsPerWeek", "Member minimum shifts per week", s.minShiftsPerWeek)}
           {num("leadMinShiftsPerWeek", "Lead and assistant-lead minimum per week", s.leadMinShiftsPerWeek)}
           {num("maxShiftsPerWeek", "Member maximum per week (warning)", s.maxShiftsPerWeek)}
@@ -50,24 +48,21 @@ export default async function SeasonSettingsPage() {
             s.minCalendarShiftsForWeeklyCheck,
           )}
           {num("lateDropWindowHours", "Late-drop window (hours before a shift)", s.lateDropWindowHours)}
-          <fieldset className="sm:col-span-2" data-testid="required-weekdays">
-            <legend className="mb-1">Members need a shift on one of these days each week</legend>
+          <fieldset className="medium:col-span-2" data-testid="required-weekdays">
+            <legend className="mb-2 text-body-m text-on-surface">Members need a shift on one of these days each week</legend>
             <div className="flex flex-wrap gap-2">
               {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <label key={d} className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
-                  <input type="checkbox" name="requiredWeekdays" value={d} defaultChecked={s.requiredWeekdays.includes(d)} />
+                <FilterChip key={d} name="requiredWeekdays" value={d} defaultChecked={s.requiredWeekdays.includes(d)}>
                   {WEEKDAYS[d]}
-                </label>
+                </FilterChip>
               ))}
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">Leave all unticked to turn this rule off.</p>
+            <p className="mt-2 text-body-s text-on-surface-variant">Leave all unticked to turn this rule off.</p>
           </fieldset>
         </fieldset>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 font-medium">Slack reminders</legend>
-          <Field label="Send at" hint="Team time">
-            <input name="reminderTime" type="time" defaultValue={s.reminderTime} required className={inputClass} />
-          </Field>
+        <fieldset className={group}>
+          <legend className={legend}>Slack reminders</legend>
+          <TextField label="Send at" name="reminderTime" type="time" defaultValue={s.reminderTime} required supportingText="Team time" />
           {num("deadlineReminderDays", "Signup reminder, days before the deadline", s.deadlineReminderDays)}
         </fieldset>
       </ActionForm>
