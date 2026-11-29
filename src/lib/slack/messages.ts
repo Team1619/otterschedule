@@ -45,6 +45,6 @@ export function dropAlert(a: {
 }
 
 /** To planners, after a roster import: shifts left short by people removed from the roster. */
-export function rosterShortAlert(a: { count: number; appUrl: string }) {
-  return `:rotating_light: The roster import left ${a.count} upcoming shift${a.count === 1 ? "" : "s"} with fewer than two mentors. <${a.appUrl}/coverage#mentor-gaps|Mentor gaps>`;
+export function rosterShortAlert(a: { count: number; min: number; appUrl: string }) {
+  return `:rotating_light: The roster import left ${a.count} upcoming shift${a.count === 1 ? "" : "s"} with fewer than ${a.min} mentors. <${a.appUrl}/coverage#mentor-gaps|Mentor gaps>`;
 }

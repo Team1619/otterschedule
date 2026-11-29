@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // Behind a reverse proxy or tunnel the app must see the public hostname (Host or
 // X-Forwarded-Host). Next.js refuses form posts whose Origin does not match it
-// ("Invalid Server Actions request"). See DEPLOY.md.
+// ("Invalid Server Actions request"). See docs/deployment.md.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The dev-tools badge covers buttons at the bottom of the screen at phone width.

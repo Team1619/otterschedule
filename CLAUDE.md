@@ -29,6 +29,14 @@ CI (`.github/workflows/ci.yml`) runs all of these on every pull request; `releas
 images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs. See
 `docs/releasing.md`.
 
+## Docs
+
+`docs/` is the source of truth for how the app behaves: `features.md` (screens),
+`business-rules.md` (rules, roles and permissions, privacy), `configuration.md` (env, team,
+season file, roster CSV, Slack), `deployment.md`, `architecture.md`, `releasing.md`. Change the
+doc in the same commit as the behavior. README screenshots come from `npm run screenshots`
+(dev stack running).
+
 ## Where things live
 
 - `src/lib/rules/`: business rules as pure functions, each with unit tests
@@ -36,7 +44,7 @@ images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs.
 - `src/lib/signups/`, `src/lib/calendar/`, `src/lib/roster/`: signup service, season
   generator and calendar feeds, roster CSV import
 - `src/lib/team.ts`, `src/lib/team-config.ts`: team identity (Planner → Team, env fallback)
-- `src/lib/season-config.ts`: the season config file format; `config/README.md` documents it
+- `src/lib/season-config.ts`: the season config file format; `docs/configuration.md` documents it
 - `config/examples/team-1619/`: the example team's season and team settings
 - `prisma/seed-data.ts`: the fake example roster; it loads the example season
 - `prisma/migrations/`: one squashed `init`, plus new migrations from here on. Hand-written
@@ -64,7 +72,8 @@ images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs.
   or rosters.
 - **No secrets in git.** Commit `.env.example` files, never `.env`.
 - **Privacy:** drop reasons, notes and emails are visible only to the roles the permissions
-  module allows; calendar feeds and the meals page never carry names or reasons. Keep the
+  module allows. Slack messages and calendar feeds never carry reasons or notes; the meals
+  page and the parent feed never carry other people's names. Keep the
   existing tests that assert this, and add one when you add a view.
 - **Safety rule:** the minimum-mentors-per-shift check is the one rule that matters most;
   other rules warn, they never block.
@@ -78,8 +87,8 @@ The repo is being renamed and cleaned up for an open-source release. The phased 
 `internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
 maintainer's machine, along with the archived original requirements and design notes.
 Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), Phase 3
-(Compose files), Phase 4 (CI and GHCR publishing), Phase 5 (Material 3 foundation). Coming up:
-Phase 6 (migrate every screen to the M3 components), then docs.
+(Compose files), Phase 4 (CI and GHCR publishing), Phase 5 (Material 3 foundation), Phase 6
+(every screen on M3), Phase 7 (docs). Coming up: Phase 8, the v0.1.0 release.
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.

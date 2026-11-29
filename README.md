@@ -1,59 +1,136 @@
 # OtterSchedule
 
-Build-season shift scheduling for FRC teams. Members and mentors sign up for shifts by
-subteam, leads see who is coming, planners see coverage at a glance, and the app flags any
-shift with fewer than the minimum number of mentors.
+[![CI](https://github.com/Team1619/otterschedule/actions/workflows/ci.yml/badge.svg)](https://github.com/Team1619/otterschedule/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Team1619/otterschedule?sort=semver)](https://github.com/Team1619/otterschedule/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> OtterSchedule is being prepared for its first public release. A full README (screenshots,
-> configuration, deployment) is on the way. Until then, the essentials are below.
+Build-season shift scheduling for FIRST Robotics Competition teams. Members and mentors sign
+up for the shifts they will come to, leads see who is coming and who still needs to sign up,
+planners run the season, and the app flags every shift that has too few mentors in the
+building.
+
+OtterSchedule was started by [Team 1619 Up-A-Creek Robotics](https://www.team1619.org) to
+replace a signup spreadsheet that broke every season. Any team can run its own.
+
+<p>
+  <img src="docs/images/signup-phone-light.png" alt="Sign up on a phone: a week of shifts, two of them signed up under the member's subteam, with Drop and More buttons" width="260">
+  <img src="docs/images/signup-phone-dark.png" alt="The same Sign up week in dark mode" width="260">
+  <img src="docs/images/season-map-phone-light.png" alt="The season map: one row per week from kickoff, the member's shifts filled in, competitions as labeled bands" width="260">
+</p>
+
+<img src="docs/images/coverage-desktop-light.png" alt="Coverage on a laptop: each shift with its mentor seats, member counts per subteam, and lists of mentor and member gaps" width="800">
+
+## Features
+
+- **Sign up by the week** on a phone, under your own subteam. **Repeat weekly** fills the
+  whole season in a few minutes; adjust single dates after.
+- **Mentor minimum**: every shift shows its mentor seats, and any shift short of mentors is
+  flagged on Coverage and listed under Mentor gaps. After the signup deadline, a drop that
+  leaves a shift short alerts the planners in Slack.
+- **Weekly checks** for members: minimum and maximum shifts a week, and a required weekday
+  such as Tuesday or Thursday. They warn; they never block.
+- **Subteam targets**: a minimum, goal, optimal number and cap of members per shift.
+- **Drops** need no reason before the signup deadline. After it, a reason is required and the
+  subteam's leads hear about it.
+- **For leads**: who has not signed up yet, who is under the weekly minimum, days without the
+  lead, skill gaps, a CSV export and a subteam calendar feed.
+- **For planners**: a season calendar generated from shift templates and special dates
+  (holidays, competitions, full days), previewed before it changes; edit anyone's signups,
+  with a warning for every rule an edit breaks; roster import from a CSV.
+- **Meals**: headcounts per meal for the meal coordinator, with no names.
+- **Calendar feeds**: a private link a member gives their parents, and a feed per subteam.
+- **Private by default**: drop reasons and emails are shown only to the roles that need them,
+  and nothing extra is stored about anyone.
+- **Your team's colors**: the whole Material 3 color scheme is generated from your brand
+  color, in light and dark, and checked against WCAG 2.2 AA.
+
+More in [docs/features.md](docs/features.md).
 
 ## Run it
 
-On a server, with the published image (`ghcr.io/team1619/otterschedule`) and PostgreSQL:
+You need a Linux server with Docker and the Compose plugin, a Google Workspace domain for
+sign-in, and a reverse proxy or tunnel for HTTPS.
 
 ```bash
-cp .env.production.example .env    # fill it in: see DEPLOY.md
+git clone https://github.com/Team1619/otterschedule.git /opt/otterschedule && cd /opt/otterschedule
+cp .env.production.example .env    # fill it in
 docker compose up -d
 ```
 
-## Develop locally
+Then load your season and import your roster:
 
 ```bash
-cp .env.example .env               # once; it points docker compose at compose.dev.yaml
+docker compose exec -T app npx tsx scripts/setup-season.ts - < season.json
+docker compose exec -T app npx tsx scripts/import-roster.ts - --apply < roster.csv
+```
+
+The full guide covers the Google OAuth client, the proxy, backups and updates:
+[docs/deployment.md](docs/deployment.md).
+
+## Configuration
+
+| Setting | Where |
+| --- | --- |
+| Secrets, sign-in domain, Google OAuth client, planners' Slack webhook | `.env` |
+| Team number, name and brand color | Planner → Team (starting values from `.env`) |
+| Season dates, rules, subteams, shift templates, special dates | a season config file, then the Planner screens |
+| People, subteams and roles | the roster CSV |
+
+The main variables:
+
+| Variable | Notes |
+| --- | --- |
+| `OTTERSCHEDULE_VERSION` | Release to run, e.g. `0.1.0` |
+| `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | Your public address |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
+| `ROSTER_EMAIL_DOMAIN` | Your Google Workspace domain |
+| `SLACK_WEBHOOK_PLANNERS` | Optional planners' channel |
+| `TEAM_NUMBER`, `TEAM_NAME`, `TEAM_COLOR` | Optional starting team settings |
+
+Every setting, the season file format and the roster CSV:
+[docs/configuration.md](docs/configuration.md).
+
+## Develop
+
+You need Docker with Compose and Node.js 22 or later.
+
+```bash
+cp .env.example .env      # once; it points docker compose at compose.dev.yaml
+npm ci
 docker compose up --build
 ```
 
-Then open http://localhost:3000. The app container applies migrations, seeds a fake example
-roster (only when the database is empty), and starts the Next.js dev server. Use the **Dev
-login** buttons to sign in as a member, member lead, mentor, planner or meal coordinator.
-
-Start over with an empty database: `docker compose down -v && docker compose up --build`.
-Without a `.env`, add `-f compose.dev.yaml` to each `docker compose` command.
-
-## Checks
+Open http://localhost:3000 and use the **Dev login** buttons to sign in as a fake member,
+member lead, mentor, planner or meal coordinator. The database is seeded with a fake roster
+and an example season. `docker compose down -v` starts over.
 
 ```bash
-npm ci
-npm run check             # typecheck + lint + unit tests
-npm run test:db           # DB tests against the compose database (needs `docker compose up db`)
-npm run test:e2e          # Playwright, against the running compose stack
+npm run check       # typecheck, lint, unit tests
+npm run test:db     # database tests
+npm run test:e2e    # Playwright and accessibility checks, against the running stack
 ```
 
-## Deploying
+The dev login exists only when `DEV_LOGIN=true` outside production; the server refuses to
+start with it in production.
 
-See [DEPLOY.md](DEPLOY.md): `compose.yaml`, environment variables, first install, updates,
-roster import, backups and restore.
+## Docs
 
-## CI and releases
+- [Features](docs/features.md): what each screen does
+- [Business rules](docs/business-rules.md): the rules, who sees what, and privacy
+- [Configuration](docs/configuration.md): environment, team, season file, roster CSV, Slack
+- [Deployment](docs/deployment.md): install, proxy, backups, restore, updates
+- [Architecture](docs/architecture.md): stack, data model, season generator
+- [Releasing](docs/releasing.md): CI, images and versions
+- [DESIGN.md](DESIGN.md) and [PRODUCT.md](PRODUCT.md): the design system and who it is for
 
-Every pull request runs the full test suite. Pushes to `main` and version tags publish images to
-GHCR. See [docs/releasing.md](docs/releasing.md).
+## Contributing
 
-## Dev login safety
-
-The "pick a fake user" login only exists when `DEV_LOGIN=true` and `NODE_ENV` is not
-`production`. If `DEV_LOGIN=true` is set in production, the server exits at startup.
+Bug reports, fixes and ideas from other teams are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first, and report security problems privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Team 1619 Up-A-Creek Robotics
+[MIT](LICENSE) © 2026 Team 1619 Up-A-Creek Robotics. Third-party notices are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea that would help your team schedule its season
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard today, and for whom (members, mentors, leads, planners)?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rules and privacy
+      description: Does this change a business rule or who can see what? See docs/business-rules.md.

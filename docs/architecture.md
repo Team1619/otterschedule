@@ -1,0 +1,155 @@
+# Architecture
+
+## Stack
+
+| Part | What |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, TypeScript. Pages are server components; changes go through server actions |
+| Database | PostgreSQL 18 through Prisma 7 (`prisma/schema.prisma`; the client is generated into `src/generated/`) |
+| Sign-in | Better Auth with Google, limited to `ROSTER_EMAIL_DOMAIN` and the active roster. A dev-only fake-user login for development |
+| UI | Tailwind CSS v4 with Material 3 tokens and the app's own components in `src/components/m3/`. See [DESIGN.md](../DESIGN.md) |
+| Tests | Vitest for unit and database tests, Playwright with axe for end-to-end and accessibility |
+| Running | One container image (`Dockerfile`) plus PostgreSQL, through Docker Compose |
+
+## Repository layout
+
+```
+src/app/              routes: (app)/ is the signed-in app, login/, cal/ (calendar feeds),
+                      healthz/, api/auth/, dev/components/ (component gallery, dev only)
+src/components/       app components; m3/ is the Material 3 component set
+src/lib/rules/        business rules, pure functions with unit tests
+src/lib/permissions.ts  who may see and do what
+src/lib/signups/      signup policy, the signup service, repeat weekly
+src/lib/calendar/     season generator, calendar views, iCal feeds
+src/lib/roster/       roster CSV parsing and import
+src/lib/reminders/    Slack reminder planning and the reminder loop
+src/lib/slack/        message texts and the webhook sender
+src/lib/theme/        color scheme generation from the team's brand color
+src/lib/season-config.ts, team-config.ts   season file format, team identity
+prisma/               schema, migrations, fake seed data
+scripts/              setup-season, import-roster, backup, restore, build-icons
+config/examples/      an example team's season and team settings
+e2e/                  Playwright tests
+docker/               container entrypoints
+```
+
+## How a request works
+
+1. `getViewer()` (`src/lib/session.ts`) turns the Better Auth session into a **Viewer**: the
+   person, their kind, flags and subteam memberships. A signed-in account whose person is
+   missing or inactive gets nothing. This runs on every request.
+2. The page asks `src/lib/permissions.ts` whether the viewer may open it, and loads only the
+   fields that viewer may see. Navigation uses the same functions, so hiding a link and
+   refusing the page never disagree.
+3. A form posts to a server action. The action checks permission again, takes the acting
+   person from the session (never from the form), and calls a service.
+4. The service (for example `src/lib/signups/service.ts`) runs one database transaction:
+   it reads current state, applies the policy (`policy.ts`), computes rule warnings, writes,
+   and records an audit row.
+5. Slack messages are sent only after the transaction commits. A Slack failure is logged and
+   never undoes the change.
+
+Rules and policy are pure functions on plain data: no database, no clock (the time is passed
+in). That is why they can be unit-tested against a real season calendar.
+
+## Data model
+
+| Model | Holds |
+| --- | --- |
+| `Person` | A roster entry: name, email, kind (member, mentor, volunteer), planner and meal coordinator flags, active, the private calendar token. Linked to a Better Auth `User` on first sign-in |
+| `SubteamMembership` | A person on a subteam: primary or not, and their role there (none, lead, assistant lead, lead mentor) |
+| `TeamSettings` | The one row for team number, name and brand color |
+| `Season` | Name, dates, signup deadline, time zone and rule thresholds. One season is active |
+| `Subteam` | Per season: name, Slack webhook, member targets, required skills, subteam feed token |
+| `ShiftTemplate` | A weekly shift: weekdays, times, code (M, A, E), meals |
+| `SpecialDate` | No meeting, full day (with meals on or off) or exception (a one-off shift with its own times) |
+| `Shift` | A generated shift: date, UTC start and end, code, meals, open or cancelled, and whether a planner overrode it |
+| `Signup` | One person on one shift under one subteam: planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it |
+| `QualificationGrant` | A skill sign-off from the latest skills CSV import |
+| `SentReminder` | Which Slack reminders went out, so a restart never repeats one |
+| `AuditLog` | Who did what to which record, and when |
+
+Signups are never deleted: a drop sets the status, so the history stays. Shifts with signups
+are never deleted either (the foreign key is `ON DELETE RESTRICT`); they are cancelled.
+Hand-written CHECK constraints at the end of the `init` migration cover what Prisma cannot
+express, such as "only mentors can be planners" and "an exception always has its times".
+
+## Season generator
+
+`src/lib/calendar/generate.ts` holds two pure functions:
+
+- **`planSeason`** works out which shifts should exist. For each date in the season, in the
+  season's time zone: a no-meeting date gets none; a full day gets the Saturday templates
+  instead of its own weekday's; any other date gets every template for its weekday. Each
+  exception adds its own shift on top. Each planned shift has a stable key
+  (`template:<id>:<date>` or `exception:<id>`) and UTC times computed per date, so daylight
+  saving changes are handled.
+- **`reconcile`** compares that plan with the shifts in the database and returns what to
+  create, update, reopen, cancel and delete. Only shifts that have not started take part.
+  A planned shift that differs is updated in place, keeping its signups. A shift no longer
+  planned is deleted if it has no signup rows at all, otherwise cancelled. A shift a planner
+  edited by hand is left alone while it is still planned.
+
+`applyGeneration` (`src/lib/calendar/apply.ts`) runs both inside one transaction under a
+Postgres advisory lock, so two planners cannot apply at once, and recomputes the plan there
+instead of trusting the preview the planner saw. Editing templates or special dates never
+touches shifts by itself: Planner → Calendar changes shows the diff and applies it. Running
+it twice changes nothing.
+
+## Repeat weekly
+
+`planRepeat` (`src/lib/signups/repeat.ts`) is pure. The person picks **slots**: a template on
+one of its weekdays, such as "Tuesday, Weekday evening". A future open shift matches a slot
+when it comes from that template on that weekday. Full days take their shifts from the
+Saturday templates, so they never match a weekday slot and are listed as skipped; exceptions
+have no template and never match.
+
+It only adds. A shift the person already has a signup row for, planned or dropped, is left
+as it is, so a shift they dropped stays dropped. The preview lists what will be added, what
+is skipped and why, dates past a subteam's cap, and the weeks that will still break a weekly
+rule. Applying recomputes the plan on the server, checks each signup against the policy, and
+writes them in one transaction with an audit row each. No pattern is stored.
+
+## Calendar feeds
+
+`/cal/<token>.ics` serves iCal. A token is 32 random bytes (43 URL-safe characters) on a
+person (the parent link) or a subteam (the subteam feed). Resetting replaces the token, so
+the old address stops working. Unknown tokens and inactive people get a 404. Cancelled and
+dropped shifts leave the feed.
+
+## Reminders
+
+`src/instrumentation.ts` starts a loop in the Node.js server that wakes every 10 minutes.
+`src/lib/reminders/plan.ts` (pure) decides which reminders are due for each subteam with a
+webhook, and `SentReminder` records each one sent. A reminder is only due between its time
+and midnight that day, so a late restart never sends yesterday's. `REMINDERS=off` disables
+the loop.
+
+## Theme
+
+`src/lib/theme/scheme.ts` generates the Material 3 color scheme from the team's brand color
+with `@material/material-color-utilities` (the Fidelity variant): light, dark and a
+higher-contrast variant, with text on containers lifted toward 7:1. The root layout renders
+the scheme into a `<style>` tag on the server, and a cookie picks light, dark or the device
+setting, so the first paint already has the right colors.
+
+## Startup and safety
+
+- The container entrypoint runs `prisma migrate deploy`, then starts the server. Production
+  never seeds data; the dev entrypoint seeds the fake roster into an empty database.
+- `src/instrumentation.ts` calls `assertDevLoginSafe()` first: if `DEV_LOGIN=true` while
+  `NODE_ENV=production`, the server exits instead of starting.
+- Next.js refuses a server action whose `Origin` does not match the host, so a form posted
+  from another site fails. `next.config.ts` adds security headers (frame denial, HSTS in
+  production) and keeps `/cal/` requests out of the request log.
+- `/healthz` reports whether the app can reach the database.
+
+## Tests
+
+| Command | What runs |
+| --- | --- |
+| `npm run check` | TypeScript, ESLint and the unit tests (`*.test.ts`): rules, permissions, generator, repeat weekly, CSV parsing, feeds, theme |
+| `npm run test:db` | Database tests (`*.dbtest.ts`) against the Compose database: the signup service, roster import, sign-in, reminders |
+| `npm run test:e2e` | Playwright against the running dev stack: signup, drop and planner flows, privacy (who sees reasons and emails), wording, and axe WCAG 2.2 AA checks on every screen in light and dark |
+
+CI runs all three on every pull request ([releasing.md](releasing.md)).

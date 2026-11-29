@@ -4,7 +4,7 @@
 #   docker compose up -d
 #
 # The app listens on 127.0.0.1:3000 only: put a reverse proxy or tunnel in front of it (see
-# DEPLOY.md). The database is never published. Development uses compose.dev.yaml instead.
+# docs/deployment.md). The database is never published. Development uses compose.dev.yaml instead.
 name: otterschedule
 
 services:

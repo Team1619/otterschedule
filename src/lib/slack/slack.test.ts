@@ -2,12 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { dropAlert, twoMentorAlert } from "./messages";
+import { dropAlert, rosterShortAlert, twoMentorAlert } from "./messages";
 import { isAllowedWebhook } from "./send";
 
 const shift = { name: "Weekday evening", localDate: new Date("2027-02-16T00:00:00Z"), startLocal: "18:00" };
 
 describe("Slack messages", () => {
+  it("roster alert uses the season's mentor minimum", () => {
+    const t = rosterShortAlert({ count: 3, min: 3, appUrl: "https://schedule.example.org" });
+    expect(t).toContain("3 upcoming shifts with fewer than 3 mentors");
+    expect(t).not.toContain("two");
+    expect(rosterShortAlert({ count: 1, min: 2, appUrl: "https://schedule.example.org" })).toContain("1 upcoming shift with fewer than 2 mentors");
+  });
+
   it("two-mentor alert names the shift, the count and who dropped, and links to it", () => {
     const t = twoMentorAlert({ shift, mentors: 1, min: 2, droppedBy: "Cyan Dummett", appUrl: "https://schedule.team1619.org", shiftId: "s1" });
     expect(t).toContain("*Weekday evening, Tue, Feb 16, 2027, 6:00 pm* now has 1 mentor (needs 2) after Cyan Dummett dropped.");

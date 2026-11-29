@@ -85,7 +85,7 @@ export async function applyRosterAction(_prev: RosterState | null, form: FormDat
       allowLargeDeactivation: form.get("confirmLarge") === "yes",
     });
     if (s.shiftsLeftShort > 0) {
-      await sendSlack([{ webhook: plannersWebhook(), text: rosterShortAlert({ count: s.shiftsLeftShort, appUrl: appUrl() }) }]);
+      await sendSlack([{ webhook: plannersWebhook(), text: rosterShortAlert({ count: s.shiftsLeftShort, min: p.season.minMentorsPerShift, appUrl: appUrl() }) }]);
     }
     revalidatePath("/", "layout");
     return {
