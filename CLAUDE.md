@@ -92,9 +92,11 @@ Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), P
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.
-- The GitHub owner will be `Team1619`; images go to `ghcr.io/team1619/otterschedule`. No
-  remote is set up yet, so keep work local. The `archive` remote is the original private
-  repo: never push to it.
+- The repo is `github.com/Team1619/otterschedule` (remote `origin`, default branch `main`);
+  images go to `ghcr.io/team1619/otterschedule`. Locally the work is on the `otterschedule`
+  branch, which tracks `origin/main`. The local `main` branch and the `archive` remote are
+  the original private history: never push either of them to `origin`, and never push to
+  `archive`.
 - Design ideas only: https://github.com/emilyastranova/rallly (a Rallly fork with a sheet-like
   signup grid). It is AGPL-3.0, so don't copy code from it, add it as a dependency, or clone
   it inside this repo.
