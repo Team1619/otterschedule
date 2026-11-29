@@ -61,7 +61,10 @@ npm run test:e2e    # Playwright, against the running dev stack
 - **Flows:** signup, drop and planner edits keep end-to-end tests in `e2e/`.
 - **Docs:** a change people will notice updates `docs/` (rules, architecture) in the same pull
   request, and the matching [wiki](https://github.com/Team1619/otterschedule/wiki) page when
-  it ships. If it changes a screen shown in the README, run `npm run screenshots` with the dev stack up.
+  it ships. If it changes a screen shown in the README, run `npm run screenshots` with the dev
+  stack up. The README shows Team 1619's logo: maintainers pass the logo files with
+  `SCREENSHOT_LOGO=… SCREENSHOT_LOGO_DARK=… npm run screenshots`. The script puts them in the
+  dev database only for the capture; logo files are never committed.
 
 ## Pull requests
 

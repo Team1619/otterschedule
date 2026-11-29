@@ -245,3 +245,25 @@
     }
   }
 }
+
+/*
+ * Team logo: with a dark-mode logo uploaded, the theme shows one or the other, by the same
+ * rules as the color scheme (data-theme, else the system's preference).
+ */
+.brand-dark {
+  display: none;
+}
+:root[data-theme="dark"] .brand-dark {
+  display: revert;
+}
+:root[data-theme="dark"] .brand-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-dark {
+    display: revert;
+  }
+  :root:not([data-theme="light"]) .brand-light {
+    display: none;
+  }
+}

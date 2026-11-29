@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 206 64" role="img" aria-label="Example Robotics">
+  <!-- A made-up logo for tests and screenshots: never a real team's. -->
+  <circle cx="32" cy="32" r="26" fill="#8fb4e8"/>
+  <path d="M18 40 L32 16 L46 40 Z" fill="#f2b705"/>
+  <text x="70" y="41" font-family="sans-serif" font-size="26" font-weight="700" fill="#e8eef8">EXAMPLE</text>
+</svg>

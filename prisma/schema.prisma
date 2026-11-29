@@ -143,6 +143,24 @@ model QualificationGrant {
 
 /// The team running this instance. One row (id 1), edited by planners on Planner -> Team.
 /// Until it is saved the app uses TEAM_NUMBER, TEAM_NAME and TEAM_COLOR from the environment.
+enum TeamAssetKind {
+  LOGO
+  LOGO_DARK
+  ICON
+}
+
+/// The team's uploaded logo (and an optional dark-mode logo and square icon). Public images:
+/// the login page shows them before anyone signs in. PNG, WebP or a checked SVG, 1 MB at most.
+model TeamAsset {
+  kind        TeamAssetKind @id
+  contentType String
+  data        Bytes
+  /// Short content hash, used in the image URL so browsers can cache it for good.
+  hash        String
+
+  updatedAt DateTime @updatedAt
+}
+
 /// App settings managed by admins. One row, id 1; until it exists the environment's values apply.
 model AppSettings {
   id               Int     @id @default(1)

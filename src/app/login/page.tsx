@@ -6,6 +6,8 @@ import { kindLabel, roleLabel } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 import { googleEnabled } from "@/lib/google";
 import { rosterEmailDomain } from "@/lib/roster/config";
+import { TeamLogo } from "@/components/team-logo";
+import { getBrand } from "@/lib/brand/assets";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { devSignIn } from "./actions";
@@ -20,7 +22,7 @@ const errors = (domain: string): Record<string, string> => ({
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getViewer()) redirect("/");
-  const [team, code] = await Promise.all([getTeam(), searchParams.then((p) => p.error)]);
+  const [team, brand, code] = await Promise.all([getTeam(), getBrand(), searchParams.then((p) => p.error)]);
   const domain = rosterEmailDomain();
   const ERRORS = errors(domain);
   const error = ERRORS[code ?? ""] ?? (code ? ERRORS["not-on-roster"] : null);
@@ -28,6 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-10">
       <Card variant="filled" className="space-y-6 p-6">
+        <TeamLogo brand={brand} className="h-28 max-w-full" />
         <div className="space-y-1">
           <h1 className="text-headline-m text-on-surface">OtterSchedule</h1>
           <p className="text-title-m text-on-surface-variant" data-testid="login-team">

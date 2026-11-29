@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import "./globals.css";
+import { getBrand } from "@/lib/brand/assets";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { parseThemeMode, THEME_COOKIE, themeAttribute } from "@/lib/theme/mode";
@@ -10,8 +11,13 @@ import { schemeColors, schemeCss } from "@/lib/theme/scheme";
 export async function generateMetadata(): Promise<Metadata> {
   // The team name lives in the database, which a build has no access to: read it per request.
   await connection();
-  const team = teamLabel(await getTeam());
-  return { title: `${team} · OtterSchedule`, description: `Build-season shift signup for ${team}` };
+  const [team, brand] = await Promise.all([getTeam().then(teamLabel), getBrand()]);
+  return {
+    title: `${team} · OtterSchedule`,
+    description: `Build-season shift signup for ${team}`,
+    // The team's square icon, when one is uploaded, for the browser tab and home screen.
+    ...(brand.icon ? { icons: { icon: brand.icon, apple: brand.icon } } : {}),
+  };
 }
 
 export async function generateViewport(): Promise<Viewport> {
