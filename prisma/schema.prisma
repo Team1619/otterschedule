@@ -94,6 +94,13 @@ model Person {
   subteamsChosen    Boolean    @default(false)
   /// The person removed their picture: never import one from their sign-in provider again.
   photoOptOut       Boolean    @default(false)
+  /// Signed in with a team email but not on the roster yet: waits for a planner or admin to
+  /// approve them, and until then can do nothing but finish onboarding.
+  pending           Boolean    @default(false)
+  /// Went through the first-sign-in setup (name, pronouns, picture, role, subteams).
+  onboarded         Boolean    @default(false)
+  /// A change of kind the person asked for (member, mentor, volunteer), waiting for a planner.
+  requestedKind     PersonKind?
   email             String     @unique
   kind              PersonKind
   /// Mentors only: enforced by the CHECK constraint Person_planner_must_be_mentor
@@ -420,6 +427,9 @@ model SubteamMembership {
   subteam   Subteam        @relation(fields: [subteamId], references: [id], onDelete: Cascade)
   isPrimary Boolean        @default(false)
   role      MembershipRole @default(NONE)
+  /// A lead role the person asked for on this subteam, waiting for a planner. `role` holds
+  /// what they actually have.
+  requestedRole MembershipRole?
 
   @@unique([personId, subteamId])
   @@index([subteamId])

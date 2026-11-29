@@ -82,7 +82,7 @@ export async function applyRosterAction(_prev: RosterState | null, form: FormDat
     const s = await applyRoster(prisma, {
       seasonId: p.season.id,
       rows: p.rows,
-      actor: { id: viewer.id },
+      actor: { id: viewer.id, isAdmin: viewer.isAdmin },
       allowLargeDeactivation: form.get("confirmLarge") === "yes",
     });
     if (s.shiftsLeftShort > 0) {

@@ -44,6 +44,11 @@ export function dropAlert(a: {
   return `:warning: *Late drop:* ${dropped}, ${hours} before it starts.${leads}${link}`;
 }
 
+/** To planners: someone with a team email signed in for the first time and waits for approval. Name only. */
+export function newPersonAlert(a: { name: string; appUrl: string }) {
+  return `:wave: ${a.name} signed in for the first time and is waiting for approval. <${a.appUrl}/planner/requests|Requests>`;
+}
+
 /** To planners, after a roster import: shifts left short by people removed from the roster. */
 export function rosterShortAlert(a: { count: number; min: number; appUrl: string }) {
   return `:rotating_light: The roster import left ${a.count} upcoming shift${a.count === 1 ? "" : "s"} with fewer than ${a.min} mentors. <${a.appUrl}/coverage#mentor-gaps|Mentor gaps>`;

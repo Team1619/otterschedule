@@ -24,6 +24,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       isPlanner: true,
       isMealCoordinator: true,
       isAdmin: true,
+      pending: true,
+      onboarded: true,
       active: true,
       memberships: {
         where: { subteam: { season: { isActive: true } } },

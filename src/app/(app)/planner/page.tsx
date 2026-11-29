@@ -16,12 +16,28 @@ export default async function PlannerPage() {
   const viewer = await requirePlanner();
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
-  const [work, special, changes] = await Promise.all([
+  const [work, special, changes, requests] = await Promise.all([
     prisma.shiftTemplate.count({ where: { seasonId: season.id } }),
     prisma.specialDate.count({ where: { seasonId: season.id } }),
     computeChanges(prisma, season.id).then(changeCount),
+    prisma.person.count({
+      where: {
+        active: true,
+        OR: [
+          { pending: true },
+          { requestedKind: { not: null } },
+          { memberships: { some: { requestedRole: { not: null }, subteam: { seasonId: season.id } } } },
+        ],
+      },
+    }),
   ]);
   const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
+    {
+      href: "/planner/requests",
+      title: "Requests",
+      detail: requests ? `${requests} waiting: new people and role changes` : "New people and role changes",
+      icon: "person_add",
+    },
     { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups", icon: "person" },
     { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV", icon: "upload" },
     { href: "/planner/subteams", title: "Subteams", detail: "Slack channels, member targets", icon: "groups" },

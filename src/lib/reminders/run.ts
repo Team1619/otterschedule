@@ -20,7 +20,7 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
       id: true,
       name: true,
       slackWebhookUrl: true,
-      memberships: { where: { isPrimary: true, person: { active: true, kind: { in: ["MEMBER", "MENTOR"] } } }, select: { personId: true } },
+      memberships: { where: { isPrimary: true, person: { active: true, pending: false, kind: { in: ["MEMBER", "MENTOR"] } } }, select: { personId: true } },
     },
   });
   if (subteams.length === 0) return 0;

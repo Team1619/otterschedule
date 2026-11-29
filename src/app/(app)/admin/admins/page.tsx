@@ -24,7 +24,7 @@ export default async function AdminsPage({ searchParams }: { searchParams: Promi
   });
   const found = q
     ? await prisma.person.findMany({
-        where: { active: true, isAdmin: false, displayName: { contains: q, mode: "insensitive" } },
+        where: { active: true, pending: false, isAdmin: false, displayName: { contains: q, mode: "insensitive" } },
         select: { id: true, displayName: true, kind: true },
         orderBy: { displayName: "asc" },
         take: 20,

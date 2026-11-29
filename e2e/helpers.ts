@@ -46,13 +46,15 @@ export async function applyChanges(page: Page) {
 }
 
 /** Signs in as a specific roster person (dev login), by id. */
-export async function signInAsId(page: Page, personId: string) {
+export async function signInAsId(page: Page, personId: string, { onboarded = true } = {}) {
   await page.context().clearCookies();
   await page.goto("/login");
   const res = await page.request.post("/api/auth/dev-login", { data: { personId } });
   expect(res.ok()).toBe(true);
   await page.goto("/");
-  await expect(page.getByTestId("viewer-name")).toBeVisible();
+  // Someone who has not onboarded yet lands on /welcome, which has no top bar.
+  if (onboarded) await expect(page.getByTestId("viewer-name")).toBeVisible();
+  else await expect(page).toHaveURL(/\/welcome$/);
 }
 
 /** Removes every signup of these fake people. Test cleanup only. */

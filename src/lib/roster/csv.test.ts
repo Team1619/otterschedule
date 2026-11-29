@@ -81,7 +81,7 @@ describe("reading the roster", () => {
 
 describe("preview diff", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -112,7 +112,7 @@ describe("preview diff", () => {
 
 describe("what a person chose in Settings", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "Ace", rosterName: "A B", nameChosen: true, subteamsChosen: false, kind: "MEMBER", active: true,
+    id: "p", email: "a@team1619.test", displayName: "Ace", rosterName: "A B", nameChosen: true, subteamsChosen: false, kind: "MEMBER", active: true, pending: false,
     isPlanner: false, isMealCoordinator: false, isAdmin: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -128,9 +128,22 @@ describe("what a person chose in Settings", () => {
   });
 });
 
+describe("people waiting for approval", () => {
+  const pending = (over: Partial<CurrentPerson>): CurrentPerson => ({
+    id: "w", email: "w@team1619.test", displayName: "W X", rosterName: "W X", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: true,
+    isPlanner: false, isMealCoordinator: false, isAdmin: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+  });
+  it("are never deactivated for being missing from the file", () => {
+    expect(diffRoster([pending({})], []).deactivate).toEqual([]);
+  });
+  it("are approved when the file lists them", () => {
+    expect(diffRoster([pending({})], read("W X,w@team1619.test,member,Fabrication,,,,").rows).update[0].changes).toEqual(["approved through the roster"]);
+  });
+});
+
 describe("the admin column", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     memberships: [], ...over,
   });
 

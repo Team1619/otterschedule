@@ -45,7 +45,8 @@ replace a signup spreadsheet that broke every season. Any team can run its own.
   color, in light and dark, and checked against WCAG 2.2 AA; your logo goes on the sign-in
   page and at the top of every page.
 - **Sign in your way**: Google or any OpenID Connect provider, with the buttons set up by an
-  admin. No passwords, and only people on the roster get in.
+  admin. No passwords. Anyone with a team email can sign in; newcomers set themselves up
+  (name, pronouns, picture, role, subteams) and a planner lets them in.
 
 More on the [Features](https://github.com/Team1619/otterschedule/wiki/Features) wiki page.
 

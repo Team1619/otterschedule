@@ -213,14 +213,14 @@ async function DaysWithoutLead({
   if (subteams.length === 0) return null;
   const memberships = await prisma.subteamMembership.findMany({
     where: { subteamId: { in: subteams.map((s) => s.id) } },
-    select: { subteamId: true, personId: true, isPrimary: true, role: true, person: { select: { kind: true, active: true } } },
+    select: { subteamId: true, personId: true, isPrimary: true, role: true, person: { select: { kind: true, active: true, pending: true } } },
   });
   const { ruleShifts, ruleSignups } = await loadSeasonCoverage(season.id, iso(season.startDate), iso(season.endDate), season.minMentorsPerShift);
   const today = zonedDate(new Date(), season.timeZone);
   const rows = subteams.map((s) => {
     const members = memberships
       .filter((m) => m.subteamId === s.id)
-      .map((m) => ({ personId: m.personId, kind: m.person.kind, active: m.person.active, isPrimary: m.isPrimary, role: m.role }));
+      .map((m) => ({ personId: m.personId, kind: m.person.kind, active: m.person.active && !m.person.pending, isPrimary: m.isPrimary, role: m.role }));
     const hasLead = members.some((m) => m.active && (m.role === "LEAD" || m.role === "ASSISTANT_LEAD"));
     return { ...s, hasLead, days: hasLead ? daysWithoutLead(members, ruleShifts, ruleSignups, today) : [] };
   });

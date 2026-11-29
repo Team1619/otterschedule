@@ -105,16 +105,67 @@ test("a roster member signs in through the provider when it says the address is 
   }
 });
 
-test("an unverified address, or one not on the roster, is turned away", async ({ page }) => {
+test("an unverified address, or one outside the team's domain, is turned away", async ({ page }) => {
   const person = (await withDb((db) => db.query(`select email from "Person" where kind = 'MEMBER' and active order by "displayName" limit 1 offset 3`))).rows[0];
   profile = { sub: "idp-2", email: person.email, name: "Unverified", email_verified: false };
   await signInWithTestIdp(page);
   await expect(page).toHaveURL(/\/login\?error=/);
 
-  profile = { sub: "idp-3", email: "stranger@team1619.test", name: "Not on roster", email_verified: true };
+  profile = { sub: "idp-3", email: "stranger@elsewhere.test", name: "Outsider", email_verified: true };
   await signInWithTestIdp(page);
   await expect(page).toHaveURL(/\/login\?error=/);
-  await expect(page.getByTestId("login-error")).toContainText("not on the team roster");
+  expect((await withDb((db) => db.query(`select count(*)::int as n from "Person" where email = 'stranger@elsewhere.test'`))).rows[0].n).toBe(0);
+});
+
+test("someone new on the team's domain onboards, waits, and is let in by a planner", async ({ page }) => {
+  const email = "new.joiner@team1619.test";
+  const cleanup = () =>
+    withDb(async (db) => {
+      await db.query(`delete from "AuditLog" where "entityId" in (select id from "Person" where email = $1)`, [email]);
+      await db.query(`delete from "Person" where email = $1`, [email]);
+      await db.query(`delete from "user" where email = $1`, [email]);
+    });
+  await cleanup();
+  try {
+    profile = { sub: "idp-new", email, name: "Nova Joiner", email_verified: true };
+    await signInWithTestIdp(page);
+    await expect(page).toHaveURL(/\/welcome$/);
+    // Nothing else opens until they are let in.
+    await page.goto("/coverage");
+    await expect(page).toHaveURL(/\/welcome$/);
+
+    const form = page.getByTestId("onboarding");
+    await form.getByLabel("Pronouns (optional)").fill("she/her");
+    await form.getByText("Mentor (an approved adult mentor", { exact: false }).click();
+    const fab = await form.getByLabel("Primary subteam (members and mentors)").locator("option", { hasText: "Fabrication" }).getAttribute("value");
+    await form.getByLabel("Primary subteam (members and mentors)").selectOption(fab!);
+    await form.getByLabel("Lead role on your primary subteam").selectOption("LEAD_MENTOR");
+    await form.getByRole("button", { name: "Send to a planner" }).click();
+    await expect(page.getByTestId("waiting")).toContainText("Mentor");
+    await expect(page.getByTestId("waiting")).toContainText("Fabrication");
+
+    const asked = (await withDb((db) => db.query(`select pending, onboarded, kind, "requestedKind" from "Person" where email = $1`, [email]))).rows[0];
+    expect(asked).toEqual({ pending: true, onboarded: true, kind: "MEMBER", requestedKind: "MENTOR" });
+
+    await signInAs(page, "planner");
+    await page.goto("/planner/requests");
+    const card = page.getByTestId(`waiting-${email}`);
+    await expect(card).toContainText("Nova Joiner (she/her)");
+    await expect(card).toContainText("Lead mentor, Fabrication");
+    await card.getByRole("button", { name: "Let them in" }).click();
+    await expect(page.getByTestId(`waiting-${email}`)).toHaveCount(0);
+    const approved = (await withDb((db) => db.query(`select pending, kind, "requestedKind", "approvedBy" from "Person" where email = $1`, [email]))).rows[0];
+    expect(approved).toMatchObject({ pending: false, kind: "MENTOR", requestedKind: null });
+    expect(approved.approvedBy).toBeTruthy();
+    const role = (await withDb((db) => db.query(`select m.role, m."requestedRole" from "SubteamMembership" m join "Person" p on p.id = m."personId" where p.email = $1`, [email]))).rows;
+    expect(role).toEqual([{ role: "LEAD_MENTOR", requestedRole: null }]);
+
+    await signInWithTestIdp(page);
+    await expect(page).toHaveURL("http://localhost:3000/");
+    await expect(page.getByTestId("viewer-name")).toContainText("Nova Joiner");
+  } finally {
+    await cleanup();
+  }
 });
 
 test("trusting the provider's addresses lets a provider without email_verified sign people in", async ({ page }) => {

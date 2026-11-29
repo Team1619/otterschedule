@@ -5,7 +5,7 @@ import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { addMonths, iso, mondayOf, monthGrid, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { SeasonMap } from "@/components/season-map";
 import { prisma } from "@/lib/db";
-import { canSignUp, isPlanner } from "@/lib/permissions";
+import { canViewCalendar, isPlanner } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ const MEAL = { LUNCH: "Lunch", DINNER: "Dinner" } as const;
 type Search = Promise<{ view?: string; date?: string }>;
 
 export default async function CalendarPage({ searchParams }: { searchParams: Search }) {
-  const viewer = await requireAllowed(canSignUp);
+  const viewer = await requireAllowed(canViewCalendar);
   const planner = isPlanner(viewer);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;

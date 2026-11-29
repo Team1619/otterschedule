@@ -10,7 +10,8 @@ import { canHaveParentLink, canSignUp, kindLabel, roleLabel } from "@/lib/permis
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
-import { allowProviderPhoto, removePhoto, updateProfile, updateSubteams, uploadPhoto } from "./actions";
+import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
+import { allowProviderPhoto, removePhoto, requestRole, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
         pronouns: true,
         photoOptOut: true,
         subteamsChosen: true,
+        requestedKind: true,
         photo: { select: { hash: true, source: true } },
         user: { select: { accounts: { select: { providerId: true } } } },
       },
@@ -37,9 +39,11 @@ export default async function SettingsPage() {
   ]);
   const subteams = season ? await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const memberships = season
-    ? await prisma.subteamMembership.findMany({ where: { personId: viewer.id, subteam: { seasonId: season.id } }, select: { subteamId: true, isPrimary: true, role: true } })
+    ? await prisma.subteamMembership.findMany({ where: { personId: viewer.id, subteam: { seasonId: season.id } }, select: { subteamId: true, isPrimary: true, role: true, requestedRole: true } })
     : [];
   const primary = memberships.find((m) => m.isPrimary)?.subteamId ?? "";
+  const primaryRole = memberships.find((m) => m.isPrimary)?.role ?? "NONE";
+  const askedRole = memberships.find((m) => m.requestedRole)?.requestedRole ?? null;
   const led = new Set(memberships.filter((m) => m.role !== "NONE").map((m) => m.subteamId));
   const fromProvider = (me.user?.accounts ?? []).some((a) => a.providerId !== "credential");
   const photo = photoUrl(viewer.id, me.photo?.hash);
@@ -126,6 +130,46 @@ export default async function SettingsPage() {
           </ActionForm>
         </Card>
       )}
+
+      <Card variant="outlined" className="space-y-4 p-4" data-testid="settings-role">
+        <div>
+          <h2 className="text-title-l text-on-surface">Your role</h2>
+          <p className="text-body-m text-on-surface-variant">
+            {KIND_WORD[viewer.kind]}
+            {primaryRole !== "NONE" ? ` · ${LEAD_WORD[primaryRole]} of ${subteams.find((s) => s.id === primary)?.name ?? ""}` : ""}. A
+            change goes to the planners to approve.
+          </p>
+        </div>
+        {(me.requestedKind || askedRole) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-shape-sm bg-surface-container px-3 py-2" data-testid="role-asked">
+            <span className="min-w-0 flex-1 text-body-m text-on-surface">
+              Waiting for a planner:{" "}
+              {[me.requestedKind ? `be a ${KIND_WORD[me.requestedKind].toLowerCase()}` : null, askedRole ? (askedRole === "NONE" ? "step down as a lead" : `be ${LEAD_WORD[askedRole].toLowerCase()}`) : null]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+            <ActionForm action={withdrawRoleRequest} submitLabel="Withdraw" submitVariant="text" className="space-y-0" />
+          </div>
+        )}
+        <ActionForm action={requestRole} submitLabel="Ask for this role" submitVariant="tonal" testId="role-form">
+          <Select label="I am a" name="kind" defaultValue={me.requestedKind ?? viewer.kind} className="max-w-60">
+            {(["MEMBER", "MENTOR", "VOLUNTEER"] as const).map((k) => (
+              <option key={k} value={k}>
+                {KIND_WORD[k]}
+              </option>
+            ))}
+          </Select>
+          {primary && (
+            <Select label="Lead role on your primary subteam" name="leadRole" defaultValue={askedRole ?? primaryRole} className="max-w-60">
+              {(["NONE", "LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] as const).map((r) => (
+                <option key={r} value={r}>
+                  {LEAD_WORD[r]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </ActionForm>
+      </Card>
 
       <Card variant="outlined" className="space-y-3 p-4">
         <h2 className="text-title-l text-on-surface">Appearance</h2>
