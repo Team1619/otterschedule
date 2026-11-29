@@ -13,6 +13,7 @@ test("members, member leads and ordinary mentors cannot open any planner page", 
       await expect(page.getByRole("heading", { name: /Planner|Season settings|Shift templates|Special dates|^Team$/ })).toHaveCount(0);
     }
     await page.goto("/");
+    await page.getByRole("button", { name: /^Account: / }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
   }
 });
