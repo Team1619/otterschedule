@@ -11,8 +11,9 @@ vulnerability**. Please do not open a public issue, pull request or discussion.
 Include what you found, how to reproduce it, and what someone could do with it. Use fake
 data only; never send real member information.
 
-We aim to reply within a week and to keep you updated until it is fixed. Once a fix is
-released we credit you in the release notes, unless you would rather we did not.
+OtterSchedule is maintained by volunteers on an FRC team, so we cannot promise a response
+time. We read every report, reply as soon as we can, and work on fixes in the open once they
+are safe to share. If you would like credit in the release notes, say so in your report.
 
 ## Supported versions
 
