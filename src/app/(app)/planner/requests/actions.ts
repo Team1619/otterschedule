@@ -5,7 +5,8 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { planRoleRequest, type Kind } from "@/lib/people/profile";
+import { setKind } from "@/lib/people/kind";
+import { planRoleRequest } from "@/lib/people/profile";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 
@@ -15,32 +16,6 @@ const done = (message: string): ActionState => {
   revalidatePath("/", "layout");
   return { ok: true, message };
 };
-
-/**
- * Makes someone a member, mentor or volunteer. A new mentor is recorded as approved by this
- * planner; someone who stops being a mentor loses the planner role (mentors only); a volunteer
- * leaves their subteams and their upcoming signups are dropped, as with the roster import.
- */
-async function setKind(tx: Tx, personId: string, kind: Kind, approver: string, seasonId: string | null) {
-  const before = await tx.person.findUniqueOrThrow({ where: { id: personId }, select: { kind: true, approvedAt: true } });
-  await tx.person.update({
-    where: { id: personId },
-    data: {
-      kind,
-      requestedKind: null,
-      ...(kind === "MENTOR" && !before.approvedAt ? { approvedBy: approver, approvedAt: new Date() } : {}),
-      ...(kind !== "MENTOR" ? { isPlanner: false } : {}),
-    },
-  });
-  if (kind === "VOLUNTEER") {
-    const now = new Date();
-    await tx.signup.updateMany({
-      where: { personId, status: "PLANNED", shift: { startsAt: { gt: now } } },
-      data: { status: "DROPPED", reason: null, reasonNote: "Became a volunteer", droppedAt: now },
-    });
-    if (seasonId) await tx.subteamMembership.deleteMany({ where: { personId, subteam: { seasonId } } });
-  }
-}
 
 /** Gives the lead role the person asked for, if it fits their kind. Returns a refusal, or null. */
 async function grantLeadRole(tx: Tx, personId: string, seasonId: string | null): Promise<string | null> {

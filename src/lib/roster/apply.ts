@@ -79,7 +79,7 @@ export async function applyRoster(
       }
 
       const subteams = new Map(
-        (await tx.subteam.findMany({ where: { seasonId: input.seasonId }, select: { id: true, name: true } })).map((s) => [s.name, s.id]),
+        (await tx.subteam.findMany({ where: { seasonId: input.seasonId, archivedAt: null }, select: { id: true, name: true } })).map((s) => [s.name, s.id]),
       );
       // Subteams a person chose in Settings stay theirs (until they become a volunteer).
       const keepsOwnSubteams = (personId: string, row: RosterRow) =>

@@ -15,7 +15,7 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
   const season = await prisma.season.findFirst({ where: { isActive: true } });
   if (!season) return 0;
   const subteams = await prisma.subteam.findMany({
-    where: { seasonId: season.id, slackWebhookUrl: { not: null } },
+    where: { seasonId: season.id, archivedAt: null, slackWebhookUrl: { not: null } },
     select: {
       id: true,
       name: true,

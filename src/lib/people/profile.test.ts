@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPreferredName, cleanPronouns, initialsOf, planRoleRequest, planSubteams, roleChanges, validatePhoto, withPronouns } from "./profile";
+import { cleanPreferredName, cleanPronouns, initialsOf, planAdminSubteams, planRoleRequest, planSubteams, roleChanges, validatePhoto, withPronouns } from "./profile";
 
 describe("name and pronouns", () => {
   it("cleans a preferred name; blank goes back to the roster's", () => {
@@ -76,5 +76,40 @@ describe("asking for a role", () => {
     expect(roleChanges({ kind: "MEMBER", leadRole: "NONE" }, { kind: "MEMBER", leadRole: "NONE" })).toEqual({ requestedKind: null, requestedRole: null });
     expect(roleChanges({ kind: "MEMBER", leadRole: "NONE" }, { kind: "MENTOR", leadRole: "LEAD_MENTOR" })).toEqual({ requestedKind: "MENTOR", requestedRole: "LEAD_MENTOR" });
     expect(roleChanges({ kind: "MEMBER", leadRole: "LEAD" }, { kind: "MEMBER", leadRole: "NONE" })).toEqual({ requestedKind: null, requestedRole: "NONE" });
+  });
+});
+
+describe("an admin editing someone's subteams", () => {
+  const season = ["fab", "drive", "soft"];
+  it("keeps, removes and adds subteams with one primary and fitting lead roles", () => {
+    const r = planAdminSubteams({
+      kind: "MEMBER",
+      seasonSubteamIds: season,
+      rows: [
+        { subteamId: "fab", remove: false, role: "LEAD" },
+        { subteamId: "drive", remove: true, role: "NONE" },
+      ],
+      primary: "fab",
+      add: "soft",
+    });
+    expect(r).toEqual({
+      ok: true,
+      memberships: [
+        { subteamId: "fab", isPrimary: true, role: "LEAD" },
+        { subteamId: "soft", isPrimary: false, role: "NONE" },
+      ],
+    });
+  });
+
+  it("makes the first kept subteam primary when the primary was removed", () => {
+    const r = planAdminSubteams({ kind: "MENTOR", seasonSubteamIds: season, rows: [{ subteamId: "fab", remove: true, role: "NONE" }], primary: "fab", add: "drive" });
+    expect(r).toEqual({ ok: true, memberships: [{ subteamId: "drive", isPrimary: true, role: "NONE" }] });
+  });
+
+  it("refuses lead roles that do not fit, subteams outside the season, and subteams for volunteers", () => {
+    expect(planAdminSubteams({ kind: "MENTOR", seasonSubteamIds: season, rows: [{ subteamId: "fab", remove: false, role: "LEAD" }], primary: "fab", add: "" }).ok).toBe(false);
+    expect(planAdminSubteams({ kind: "MEMBER", seasonSubteamIds: season, rows: [], primary: "", add: "old" }).ok).toBe(false);
+    expect(planAdminSubteams({ kind: "VOLUNTEER", seasonSubteamIds: season, rows: [{ subteamId: "fab", remove: false, role: "NONE" }], primary: "fab", add: "" }).ok).toBe(false);
+    expect(planAdminSubteams({ kind: "VOLUNTEER", seasonSubteamIds: season, rows: [{ subteamId: "fab", remove: true, role: "NONE" }], primary: "", add: "" })).toEqual({ ok: true, memberships: [] });
   });
 });

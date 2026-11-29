@@ -394,6 +394,9 @@ model Subteam {
   season                Season              @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   name                  String
   slackChannel          String?
+  /// Archived by a planner: gone from every picker, list, count and reminder, and from the
+  /// roster CSV's names; its memberships were removed and its past signups stay as history.
+  archivedAt            DateTime?
   /// Fab only: machine skills to cover each shift.
   requiredSkills        String[]
   /// Handbook: Hardware Design, Robot Software, Fabrication, Assembly and Integration.

@@ -31,6 +31,7 @@ const ROUTES = [
   "/admin/notifications",
   "/admin/admins",
   "/admin/sign-in",
+  "/admin/people",
   "/admin/admins?q=a",
 ];
 

@@ -43,7 +43,7 @@ async function parse(form: FormData) {
   if (!season) return { error: "No active season." } as const;
   const csv = await csvFrom(form);
   if (typeof csv !== "string") return { error: csv.error } as const;
-  const subteams = await prisma.subteam.findMany({ where: { seasonId: season.id }, select: { name: true } });
+  const subteams = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { name: true } });
   const { rows, errors } = readRoster(csv, { subteamNames: subteams.map((s) => s.name), emailDomain: rosterEmailDomain() });
   return { season, csv, rows, errors } as const;
 }

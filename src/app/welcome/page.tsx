@@ -43,7 +43,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
     },
   });
   if (me.onboarded && !me.pending) redirect("/");
-  const subteams = season ? await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
+  const subteams = season ? await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const primary = me.memberships.find((m) => m.isPrimary);
   const kind: Kind = me.requestedKind ?? me.kind;
   const leadRole: LeadRole = primary?.requestedRole ?? primary?.role ?? "NONE";

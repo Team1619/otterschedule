@@ -22,7 +22,7 @@ const ROUTES: Record<string, string[]> = {
     "/planner/calendar-changes",
     "/meals",
   ],
-  admin: ["/", "/settings", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a", "/admin/sign-in"],
+  admin: ["/", "/settings", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a", "/admin/sign-in", "/admin/people"],
 };
 
 async function shiftAndPerson() {
