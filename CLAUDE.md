@@ -25,6 +25,10 @@ npm run test:db             # DB tests (needs `docker compose up db`)
 npm run test:e2e            # Playwright against the running dev stack
 ```
 
+CI (`.github/workflows/ci.yml`) runs all of these on every pull request; `release.yml` publishes
+images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs. See
+`docs/releasing.md`.
+
 ## Where things live
 
 - `src/lib/rules/`: business rules as pure functions, each with unit tests
@@ -62,7 +66,7 @@ The repo is being renamed and cleaned up for an open-source release. The phased 
 `internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
 maintainer's machine, along with the archived original requirements and design notes.
 Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), Phase 3
-(Compose files). Coming up: GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
+(Compose files), Phase 4 (CI and GHCR publishing). Coming up: the Material 3 UI, and docs.
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.

@@ -1,0 +1,55 @@
+# Weekly dependency updates, grouped so they arrive as a few pull requests rather than many.
+# Each pull request runs the full CI suite.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates together; each major update gets its own pull request.
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  # Base images in Dockerfile and Dockerfile.dev (node).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    ignore:
+      # Stay on Node's even-numbered (LTS) releases; move between them by hand.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: docker
+
+  # PostgreSQL in compose.yaml and compose.dev.yaml. Majors need a dump and restore, so only
+  # minor updates come automatically.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+      # The app's own image is updated by releases, not by Dependabot.
+      - dependency-name: ghcr.io/team1619/otterschedule
+    commit-message:
+      prefix: docker

@@ -44,6 +44,11 @@ npm run test:e2e          # Playwright, against the running compose stack
 See [DEPLOY.md](DEPLOY.md): `compose.yaml`, environment variables, first install, updates,
 roster import, backups and restore.
 
+## CI and releases
+
+Every pull request runs the full test suite. Pushes to `main` and version tags publish images to
+GHCR. See [docs/releasing.md](docs/releasing.md).
+
 ## Dev login safety
 
 The "pick a fake user" login only exists when `DEV_LOGIN=true` and `NODE_ENV` is not
