@@ -5,10 +5,11 @@ import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/ap
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { iso, weekDays } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";
-import { addDays, formatTime, hasStarted } from "@/lib/dates";
+import { addDays, formatTime, hasStarted, weekdayOf } from "@/lib/dates";
 import { mentorCount } from "@/lib/rules/two-mentors";
 import { atCap, targetsOf } from "@/lib/rules/targets";
 import { checkWeek } from "@/lib/rules/weekly";
+import { defaultSubteam, usualSubteams } from "@/lib/signups/default-subteam";
 import { REASON_LABEL } from "@/lib/signups/policy";
 import { afterDeadline } from "@/lib/signups/service";
 import { cn } from "@/lib/utils";
@@ -138,6 +139,24 @@ export async function PersonWeek({
   const subteams = person.memberships.map((m) => m.subteam);
   const primary = person.memberships.find((m) => m.isPrimary)?.subteam.id ?? subteams[0]?.id;
   const subteamName = new Map(subteams.map((s) => [s.id, s.name]));
+  // Someone on two or more subteams: the picker starts on the subteam they already use for
+  // the same weekly shift in other weeks, else their primary one.
+  const usual =
+    subteams.length > 1
+      ? usualSubteams(
+          (
+            await prisma.signup.findMany({
+              where: { personId: person.id, status: { in: ["PLANNED", "ATTENDED"] }, shift: { seasonId: season.id } },
+              select: { subteamId: true, shift: { select: { templateId: true, localDate: true } } },
+              orderBy: { shift: { startsAt: "asc" } },
+            })
+          ).map((x) => ({ templateId: x.shift.templateId, weekday: weekdayOf(x.shift.localDate), subteamId: x.subteamId })),
+          subteamIds,
+        )
+      : new Map<string, string>();
+  const startOn = (s: { templateId: string | null; localDate: Date }) =>
+    defaultSubteam({ templateId: s.templateId, weekday: weekdayOf(s.localDate) }, usual, primary);
+  const unit = person.kind === "MENTOR" ? "mentor" : "member";
   const planner = mode === "planner";
   const act = planner
     ? { add: plannerAdd, drop: plannerDrop, late: plannerLate, sub: plannerSwitchSubteam }
@@ -232,6 +251,7 @@ export async function PersonWeek({
                       <li
                         key={s.id}
                         data-testid="shift"
+                        data-shift-id={s.id}
                         data-state={cancelled ? "cancelled" : active ? "signed-up" : "open"}
                         className={cn(
                           "space-y-3 rounded-shape-md p-4 [--field-bg:var(--md-sys-color-surface)]",
@@ -280,12 +300,14 @@ export async function PersonWeek({
                         {!cancelled && (
                           <p className={cn("text-body-m", active ? "" : "text-on-surface-variant")} data-testid="shift-count">
                             {(() => {
+                              const all = person.kind === "MENTOR" ? ` · ${mentors} ${mentors === 1 ? "mentor" : "mentors"} in all` : "";
+                              // On two or more subteams: every one of them, so the picker's choice is informed.
+                              if (subteams.length > 1) {
+                                return `${unit === "mentor" ? "Mentors" : "Members"}: ${subteams.map((t) => `${t.name} ${countFor(s.id, t.id)}`).join(" · ")}${all}`;
+                              }
                               const sub = active ? my.subteamId : primary;
-                              const name = subteamName.get(sub) ?? "";
                               const here = countFor(s.id, sub);
-                              return person.kind === "MENTOR"
-                                ? `${here} ${name} ${here === 1 ? "mentor" : "mentors"} · ${mentors} ${mentors === 1 ? "mentor" : "mentors"} in all`
-                                : `${here} ${name} ${here === 1 ? "member" : "members"}`;
+                              return `${here} ${subteamName.get(sub) ?? ""} ${here === 1 ? unit : `${unit}s`}${all}`;
                             })()}
                           </p>
                         )}
@@ -311,10 +333,11 @@ export async function PersonWeek({
                             {planner && <input type="hidden" name="personId" value={person.id} />}
                             <input type="hidden" name="shiftId" value={s.id} />
                             {subteams.length > 1 ? (
-                              <Select label="Subteam" name="subteamId" defaultValue={primary} className="min-w-48 flex-1">
+                              <Select label="Subteam" name="subteamId" defaultValue={startOn(s)} className="min-w-48 flex-1">
                                 {subteams.map((t) => (
                                   <option key={t.id} value={t.id}>
                                     {t.name}
+                                    {atCapFor(s.id).some((c) => c.id === t.id) ? " (at cap)" : ""}
                                   </option>
                                 ))}
                               </Select>
@@ -422,7 +445,7 @@ export async function PersonWeek({
                                       <Select label="Subteam" name="subteamId" defaultValue={my.subteamId} className="min-w-48 flex-1">
                                         {subteams.map((t) => (
                                           <option key={t.id} value={t.id}>
-                                            {subteamName.get(t.id)}
+                                            {t.name}
                                           </option>
                                         ))}
                                       </Select>
