@@ -1,44 +1,260 @@
 @import "tailwindcss";
+@import "@fontsource-variable/roboto-flex";
 
+/*
+ * Material 3 tokens. Color roles (--md-sys-color-*) come from the team's brand color: the root
+ * layout writes them in a <style> from src/lib/theme/scheme.ts (light, dark, high contrast).
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.15 0 0);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --border: oklch(0.9 0 0);
-  --primary: oklch(0.45 0.15 255);
-  --primary-foreground: oklch(0.99 0 0);
-  --ring: oklch(0.55 0.15 255);
-  --danger: oklch(0.55 0.2 27);
-}
+  /* The color behind a text field's floating label; containers with their own color reset it. */
+  --field-bg: var(--md-sys-color-surface);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.16 0 0);
-    --foreground: oklch(0.96 0 0);
-    --muted: oklch(0.24 0 0);
-    --muted-foreground: oklch(0.7 0 0);
-    --border: oklch(0.3 0 0);
-    --primary: oklch(0.7 0.13 255);
-    --primary-foreground: oklch(0.15 0 0);
-    --ring: oklch(0.7 0.13 255);
-    --danger: oklch(0.7 0.18 27);
-  }
+  /* Elevation: M3 levels 1-5 (key shadow plus ambient shadow). */
+  --md-sys-elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --md-sys-elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --md-sys-elevation-3: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+  --md-sys-elevation-4: 0 2px 3px 0 rgb(0 0 0 / 0.3), 0 6px 10px 4px rgb(0 0 0 / 0.15);
+  --md-sys-elevation-5: 0 4px 4px 0 rgb(0 0 0 / 0.3), 0 8px 12px 6px rgb(0 0 0 / 0.15);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-ring: var(--ring);
-  --color-danger: var(--danger);
+  /* M3 color roles as Tailwind colors: bg-primary, text-on-surface-variant, border-outline... */
+  --color-primary: var(--md-sys-color-primary);
+  --color-on-primary: var(--md-sys-color-on-primary);
+  --color-primary-container: var(--md-sys-color-primary-container);
+  --color-on-primary-container: var(--md-sys-color-on-primary-container);
+  --color-inverse-primary: var(--md-sys-color-inverse-primary);
+  --color-secondary: var(--md-sys-color-secondary);
+  --color-on-secondary: var(--md-sys-color-on-secondary);
+  --color-secondary-container: var(--md-sys-color-secondary-container);
+  --color-on-secondary-container: var(--md-sys-color-on-secondary-container);
+  --color-tertiary: var(--md-sys-color-tertiary);
+  --color-on-tertiary: var(--md-sys-color-on-tertiary);
+  --color-tertiary-container: var(--md-sys-color-tertiary-container);
+  --color-on-tertiary-container: var(--md-sys-color-on-tertiary-container);
+  --color-error: var(--md-sys-color-error);
+  --color-on-error: var(--md-sys-color-on-error);
+  --color-error-container: var(--md-sys-color-error-container);
+  --color-on-error-container: var(--md-sys-color-on-error-container);
+  --color-success: var(--md-sys-color-success);
+  --color-on-success: var(--md-sys-color-on-success);
+  --color-success-container: var(--md-sys-color-success-container);
+  --color-on-success-container: var(--md-sys-color-on-success-container);
+  --color-warning: var(--md-sys-color-warning);
+  --color-on-warning: var(--md-sys-color-on-warning);
+  --color-warning-container: var(--md-sys-color-warning-container);
+  --color-on-warning-container: var(--md-sys-color-on-warning-container);
+  --color-surface: var(--md-sys-color-surface);
+  --color-on-surface: var(--md-sys-color-on-surface);
+  --color-surface-variant: var(--md-sys-color-surface-variant);
+  --color-on-surface-variant: var(--md-sys-color-on-surface-variant);
+  --color-surface-dim: var(--md-sys-color-surface-dim);
+  --color-surface-bright: var(--md-sys-color-surface-bright);
+  --color-surface-container-lowest: var(--md-sys-color-surface-container-lowest);
+  --color-surface-container-low: var(--md-sys-color-surface-container-low);
+  --color-surface-container: var(--md-sys-color-surface-container);
+  --color-surface-container-high: var(--md-sys-color-surface-container-high);
+  --color-surface-container-highest: var(--md-sys-color-surface-container-highest);
+  --color-inverse-surface: var(--md-sys-color-inverse-surface);
+  --color-inverse-on-surface: var(--md-sys-color-inverse-on-surface);
+  --color-outline: var(--md-sys-color-outline);
+  --color-outline-variant: var(--md-sys-color-outline-variant);
+  --color-scrim: var(--md-sys-color-scrim);
+
+  /*
+   * The names the screens used before Material 3, mapped onto M3 roles so every screen takes
+   * the team's scheme now. Phase 6 moves screens to the roles above; then these go.
+   */
+  --color-background: var(--md-sys-color-surface);
+  --color-foreground: var(--md-sys-color-on-surface);
+  --color-muted: var(--md-sys-color-surface-container-high);
+  --color-muted-foreground: var(--md-sys-color-on-surface-variant);
+  --color-border: var(--md-sys-color-outline-variant);
+  --color-primary-foreground: var(--md-sys-color-on-primary);
+  --color-ring: var(--md-sys-color-secondary);
+  --color-danger: var(--md-sys-color-error);
+
+  /* Type: Roboto Flex for everything; product UI needs one well-tuned family. */
+  --font-sans: "Roboto Flex Variable", "Roboto", ui-sans-serif, system-ui, sans-serif;
+
+  /* M3 type scale: text-display-l ... text-label-s (size, line height, weight, tracking). */
+  --text-display-l: 3.5625rem;
+  --text-display-l--line-height: 4rem;
+  --text-display-l--letter-spacing: -0.015625rem;
+  --text-display-l--font-weight: 400;
+  --text-display-m: 2.8125rem;
+  --text-display-m--line-height: 3.25rem;
+  --text-display-m--font-weight: 400;
+  --text-display-s: 2.25rem;
+  --text-display-s--line-height: 2.75rem;
+  --text-display-s--font-weight: 400;
+  --text-headline-l: 2rem;
+  --text-headline-l--line-height: 2.5rem;
+  --text-headline-l--font-weight: 400;
+  --text-headline-m: 1.75rem;
+  --text-headline-m--line-height: 2.25rem;
+  --text-headline-m--font-weight: 400;
+  --text-headline-s: 1.5rem;
+  --text-headline-s--line-height: 2rem;
+  --text-headline-s--font-weight: 400;
+  --text-title-l: 1.375rem;
+  --text-title-l--line-height: 1.75rem;
+  --text-title-l--font-weight: 400;
+  --text-title-m: 1rem;
+  --text-title-m--line-height: 1.5rem;
+  --text-title-m--letter-spacing: 0.009375rem;
+  --text-title-m--font-weight: 500;
+  --text-title-s: 0.875rem;
+  --text-title-s--line-height: 1.25rem;
+  --text-title-s--letter-spacing: 0.00625rem;
+  --text-title-s--font-weight: 500;
+  --text-body-l: 1rem;
+  --text-body-l--line-height: 1.5rem;
+  --text-body-l--letter-spacing: 0.03125rem;
+  --text-body-l--font-weight: 400;
+  --text-body-m: 0.875rem;
+  --text-body-m--line-height: 1.25rem;
+  --text-body-m--letter-spacing: 0.015625rem;
+  --text-body-m--font-weight: 400;
+  --text-body-s: 0.75rem;
+  --text-body-s--line-height: 1rem;
+  --text-body-s--letter-spacing: 0.025rem;
+  --text-body-s--font-weight: 400;
+  --text-label-l: 0.875rem;
+  --text-label-l--line-height: 1.25rem;
+  --text-label-l--letter-spacing: 0.00625rem;
+  --text-label-l--font-weight: 500;
+  --text-label-m: 0.75rem;
+  --text-label-m--line-height: 1rem;
+  --text-label-m--letter-spacing: 0.03125rem;
+  --text-label-m--font-weight: 500;
+  --text-label-s: 0.6875rem;
+  --text-label-s--line-height: 1rem;
+  --text-label-s--letter-spacing: 0.03125rem;
+  --text-label-s--font-weight: 500;
+
+  /* M3 shape scale: rounded-shape-xs ... rounded-shape-full. */
+  --radius-shape-xs: 0.25rem;
+  --radius-shape-sm: 0.5rem;
+  --radius-shape-md: 0.75rem;
+  --radius-shape-lg: 1rem;
+  --radius-shape-xl: 1.75rem;
+  --radius-shape-full: 9999px;
+
+  /* Elevation: shadow-elevation-1 ... shadow-elevation-5. */
+  --shadow-elevation-1: var(--md-sys-elevation-1);
+  --shadow-elevation-2: var(--md-sys-elevation-2);
+  --shadow-elevation-3: var(--md-sys-elevation-3);
+  --shadow-elevation-4: var(--md-sys-elevation-4);
+  --shadow-elevation-5: var(--md-sys-elevation-5);
+
+  /* M3 window size classes: compact below 600px (phones), medium:, expanded: from 840px. */
+  --breakpoint-medium: 37.5rem;
+  --breakpoint-expanded: 52.5rem;
+
+  /* Motion: M3 easing and durations. Motion shows state; nothing loads with choreography. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+/*
+ * State layer: a wash of the content color over an interactive element, at M3's opacities
+ * (hover 8%, focus and press 10%). Uses ::before; ::after is the touch target.
+ */
+@utility state-layer {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms var(--ease-standard);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled="true"])::before {
+      opacity: 0.08;
+    }
+  }
+  &:focus-visible::before,
+  &:active:not(:disabled, [aria-disabled="true"])::before {
+    opacity: 0.1;
+  }
+}
+
+/* A 48px touch target around a smaller control (M3's minimum), without changing its layout. */
+@utility touch-target {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 48px);
+    height: max(100%, 48px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* The M3 focus indicator: a 3px ring, 2px out, in the secondary color. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 3px solid var(--md-sys-color-secondary);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes m3-indeterminate {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    accent-color: var(--md-sys-color-primary);
+    scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  }
+  body {
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    caret-color: var(--md-sys-color-primary);
+    font-optical-sizing: auto;
+  }
+  ::selection {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+  :focus-visible {
+    outline: 3px solid var(--md-sys-color-secondary);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  /* Times, dates and counts line up in tables and lists. */
+  table,
+  time,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
 }

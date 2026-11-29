@@ -5,5 +5,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "prisma/**/*.test.ts"],
     environment: "node",
+    // Ships ES modules with extensionless imports, which Node alone cannot resolve.
+    server: { deps: { inline: ["@material/material-color-utilities"] } },
   },
 });

@@ -21,9 +21,12 @@
     "db:seed": "prisma db seed",
     "roster:import": "tsx scripts/import-roster.ts",
     "postinstall": "prisma generate",
-    "setup:season": "tsx scripts/setup-season.ts"
+    "setup:season": "tsx scripts/setup-season.ts",
+    "icons": "tsx scripts/build-icons.ts"
   },
   "dependencies": {
+    "@fontsource-variable/roboto-flex": "^5.3.0",
+    "@material/material-color-utilities": "^0.4.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "better-auth": "1.7.27",
@@ -41,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@material-symbols/svg-400": "^0.49.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^24",

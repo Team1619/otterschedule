@@ -10,7 +10,7 @@ by Team 1619 Up-A-Creek Robotics; MIT-licensed.
 - PostgreSQL 18 through Prisma 7 (`prisma/schema.prisma`, client generated to `src/generated/`)
 - Better Auth: Google sign-in, plus a dev-only "pick a fake user" login that the server
   refuses to start with in production (`src/lib/dev-login-guard.ts`)
-- Tailwind CSS v4. The UI is moving to Material 3 (see "Work in progress")
+- Tailwind CSS v4 with Material 3 tokens; components in `src/components/m3/` (see "Design")
 - Vitest (unit and DB tests), Playwright (end-to-end)
 - Docker Compose: `compose.dev.yaml` (dev stack, builds from source), `compose.yaml`
   (production, runs the published image `ghcr.io/team1619/otterschedule`). `.env.example`
@@ -43,6 +43,18 @@ images to GHCR from `main` and `v*.*.*` tags. Actions are pinned to commit SHAs.
   CHECK constraints sit at the end of `init`; keep any new ones in migrations, as Prisma
   cannot express them.
 
+## Design
+
+- `PRODUCT.md` (users, purpose, principles) and `DESIGN.md` (the Material 3 system) are the
+  design authority. Read them before UI work.
+- Build screens from `src/components/m3/` (gallery: `/dev/components` in the dev stack). Colors
+  come only from M3 roles (`bg-primary`, `text-on-surface-variant`, ...); never hard-code a hex.
+  The scheme is generated per team from its brand color (`src/lib/theme/scheme.ts`).
+- The old token names (`muted`, `border`, `danger`, `foreground`, ...) are aliases kept until every
+  screen is migrated; do not use them in new code.
+- Icons: add the name in `scripts/build-icons.ts` and run `npm run icons`.
+- Every view of a shift shows its mentor state with `MentorSeats`.
+
 ## Rules
 
 - **Wording: member, never "student".** Use Member and Mentor in screens, messages, docs,
@@ -66,7 +78,8 @@ The repo is being renamed and cleaned up for an open-source release. The phased 
 `internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
 maintainer's machine, along with the archived original requirements and design notes.
 Done: Phase 1 (rename, license), Phase 2 (team settings, season config files), Phase 3
-(Compose files), Phase 4 (CI and GHCR publishing). Coming up: the Material 3 UI, and docs.
+(Compose files), Phase 4 (CI and GHCR publishing), Phase 5 (Material 3 foundation). Coming up:
+Phase 6 (migrate every screen to the M3 components), then docs.
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.

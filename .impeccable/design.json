@@ -1,0 +1,530 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T00:00:00Z",
+  "title": "Design System: OtterSchedule",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Deep Sky",
+        "canonical": "var(--md-sys-color-primary)",
+        "dark": "#afc6ff",
+        "tonalRamp": [
+          "#001944",
+          "#002d6d",
+          "#144391",
+          "#345caa",
+          "#6a8fe1",
+          "#afc6ff",
+          "#d9e2ff",
+          "#edf0ff"
+        ]
+      },
+      "primary-container": {
+        "role": "primary",
+        "displayName": "Colorado Sky (team seed)",
+        "canonical": "var(--md-sys-color-primary-container)",
+        "dark": "#6f94e6",
+        "tonalRamp": [
+          "#001944",
+          "#002d6d",
+          "#144391",
+          "#345caa",
+          "#6a8fe1",
+          "#afc6ff",
+          "#d9e2ff",
+          "#edf0ff"
+        ]
+      },
+      "inverse-primary": {
+        "role": "primary",
+        "displayName": "Pale Sky",
+        "canonical": "var(--md-sys-color-inverse-primary)",
+        "dark": "#345caa"
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Slate Blue",
+        "canonical": "var(--md-sys-color-secondary)",
+        "dark": "#b9c6eb",
+        "tonalRamp": [
+          "#0c1b37",
+          "#23304d",
+          "#394665",
+          "#515e7e",
+          "#8390b3",
+          "#b9c6eb",
+          "#d9e2ff",
+          "#edf0ff"
+        ]
+      },
+      "secondary-container": {
+        "role": "secondary",
+        "displayName": "Mist Blue",
+        "canonical": "var(--md-sys-color-secondary-container)",
+        "dark": "#394665",
+        "tonalRamp": [
+          "#0c1b37",
+          "#23304d",
+          "#394665",
+          "#515e7e",
+          "#8390b3",
+          "#b9c6eb",
+          "#d9e2ff",
+          "#edf0ff"
+        ]
+      },
+      "tertiary": {
+        "role": "tertiary",
+        "displayName": "Old Gold",
+        "canonical": "var(--md-sys-color-tertiary)",
+        "dark": "#efc145",
+        "tonalRamp": [
+          "#251a00",
+          "#3e2e00",
+          "#594400",
+          "#765a00",
+          "#b38b07",
+          "#efc145",
+          "#ffdf96",
+          "#ffefd1"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Alarm Red",
+        "canonical": "var(--md-sys-color-error)",
+        "dark": "#ffb4ab",
+        "tonalRamp": [
+          "#410002",
+          "#690005",
+          "#93000a",
+          "#ba1a1a",
+          "#ff5449",
+          "#ffb4ab",
+          "#ffdad6",
+          "#ffedea"
+        ]
+      },
+      "error-container": {
+        "role": "error",
+        "displayName": "Alarm Red Container",
+        "canonical": "var(--md-sys-color-error-container)",
+        "dark": "#93000a"
+      },
+      "success": {
+        "role": "success",
+        "displayName": "Pine Green",
+        "canonical": "var(--md-sys-color-success)",
+        "dark": "#6fdba8",
+        "tonalRamp": [
+          "#002113",
+          "#003824",
+          "#005236",
+          "#006c49",
+          "#32a375",
+          "#6fdba8",
+          "#8cf7c3",
+          "#beffdb"
+        ],
+        "note": "Custom role harmonized from #1e8e3e toward the seed; container chroma capped at 24."
+      },
+      "success-container": {
+        "role": "success",
+        "displayName": "Pine Green Container",
+        "canonical": "var(--md-sys-color-success-container)",
+        "dark": "#284e3c"
+      },
+      "warning": {
+        "role": "warning",
+        "displayName": "Ember",
+        "canonical": "var(--md-sys-color-warning)",
+        "dark": "#ffb693",
+        "tonalRamp": [
+          "#351000",
+          "#561f00",
+          "#7a3001",
+          "#994719",
+          "#d77746",
+          "#ffb693",
+          "#ffdbcc",
+          "#ffede6"
+        ],
+        "note": "Custom role harmonized from #b06000 toward the seed; container chroma capped at 24."
+      },
+      "warning-container": {
+        "role": "warning",
+        "displayName": "Ember Container",
+        "canonical": "var(--md-sys-color-warning-container)",
+        "dark": "#653d29"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "var(--md-sys-color-surface)",
+        "dark": "#121318",
+        "tonalRamp": [
+          "#1a1b21",
+          "#2f3036",
+          "#45464c",
+          "#5d5e64",
+          "#909097",
+          "#c6c6cd",
+          "#e2e2e9",
+          "#f1f0f7"
+        ]
+      },
+      "on-surface": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "var(--md-sys-color-on-surface)",
+        "dark": "#e2e2e9"
+      },
+      "on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "var(--md-sys-color-on-surface-variant)",
+        "dark": "#c3c6d3",
+        "tonalRamp": [
+          "#181b25",
+          "#2d303a",
+          "#434651",
+          "#5b5e69",
+          "#8d909c",
+          "#c3c6d3",
+          "#e0e2ef",
+          "#eef0fe"
+        ]
+      },
+      "surface-container-lowest": {
+        "role": "neutral",
+        "displayName": "Surface Container Lowest",
+        "canonical": "var(--md-sys-color-surface-container-lowest)",
+        "dark": "#0c0e13"
+      },
+      "surface-container-low": {
+        "role": "neutral",
+        "displayName": "Surface Container Low",
+        "canonical": "var(--md-sys-color-surface-container-low)",
+        "dark": "#1a1b21"
+      },
+      "surface-container": {
+        "role": "neutral",
+        "displayName": "Surface Container",
+        "canonical": "var(--md-sys-color-surface-container)",
+        "dark": "#1e1f25"
+      },
+      "surface-container-high": {
+        "role": "neutral",
+        "displayName": "Surface Container High",
+        "canonical": "var(--md-sys-color-surface-container-high)",
+        "dark": "#282a2f"
+      },
+      "surface-container-highest": {
+        "role": "neutral",
+        "displayName": "Surface Container Highest",
+        "canonical": "var(--md-sys-color-surface-container-highest)",
+        "dark": "#33353a"
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "canonical": "var(--md-sys-color-outline)",
+        "dark": "#8d909c"
+      },
+      "outline-variant": {
+        "role": "neutral",
+        "displayName": "Soft Outline",
+        "canonical": "var(--md-sys-color-outline-variant)",
+        "dark": "#434651"
+      },
+      "inverse-surface": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "var(--md-sys-color-inverse-surface)",
+        "dark": "#e2e2e9"
+      }
+    },
+    "typographyMeta": {
+      "display-l": {
+        "displayName": "Display Large",
+        "purpose": "Rare: large standalone numbers or empty-state statements. Unused by shipped components."
+      },
+      "headline-s": {
+        "displayName": "Headline Small",
+        "purpose": "Dialog titles and section titles on long pages."
+      },
+      "title-l": {
+        "displayName": "Title Large",
+        "purpose": "Top app bar title."
+      },
+      "title-s": {
+        "displayName": "Title Small",
+        "purpose": "Section headers, banner titles, fieldset legends, large button label."
+      },
+      "body-l": {
+        "displayName": "Body Large",
+        "purpose": "List headlines, field values, selection labels."
+      },
+      "body-m": {
+        "displayName": "Body Medium",
+        "purpose": "Supporting text, snackbars, dialog content."
+      },
+      "body-s": {
+        "displayName": "Body Small",
+        "purpose": "Field support text, floated labels, tooltips."
+      },
+      "label-l": {
+        "displayName": "Label Large",
+        "purpose": "Buttons, chips, segments."
+      },
+      "label-m": {
+        "displayName": "Label Medium",
+        "purpose": "Navigation labels, list overlines, Mentor Seats."
+      },
+      "label-s": {
+        "displayName": "Label Small",
+        "purpose": "Badges and list trailing metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elevation-1",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15)",
+        "purpose": "Elevated buttons and cards at rest; filled, tonal and danger buttons on hover."
+      },
+      {
+        "name": "elevation-2",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15)",
+        "purpose": "Elevated button hover; filled and elevated card-link hover."
+      },
+      {
+        "name": "elevation-3",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15)",
+        "purpose": "FAB, dialog, snackbar."
+      },
+      {
+        "name": "elevation-4",
+        "value": "0 2px 3px 0 rgb(0 0 0 / 0.3), 0 6px 10px 4px rgb(0 0 0 / 0.15)",
+        "purpose": "FAB hover."
+      },
+      {
+        "name": "elevation-5",
+        "value": "0 4px 4px 0 rgb(0 0 0 / 0.3), 0 8px 12px 6px rgb(0 0 0 / 0.15)",
+        "purpose": "Completes the M3 scale; unused."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 3px solid var(--md-sys-color-secondary); outline-offset: 2px",
+        "purpose": "Focus indicator on every focusable element."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Default easing for state transitions, about 150ms."
+      },
+      {
+        "name": "ease-emphasized-decelerate",
+        "value": "cubic-bezier(0.05, 0.7, 0.1, 1)",
+        "purpose": "Elements entering."
+      },
+      {
+        "name": "ease-emphasized-accelerate",
+        "value": "cubic-bezier(0.3, 0, 0.8, 0.15)",
+        "purpose": "Elements leaving."
+      },
+      {
+        "name": "state-layer",
+        "value": "currentColor at 8% hover, 10% focus and press; opacity 150ms ease-standard",
+        "purpose": "Interaction feedback on every interactive element."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition and animation durations 1ms",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "0px",
+        "purpose": "Phones: single column, bottom navigation bar."
+      },
+      {
+        "name": "medium",
+        "value": "600px",
+        "purpose": "Navigation rail; two-column form grids."
+      },
+      {
+        "name": "expanded",
+        "value": "840px"
+      }
+    ],
+    "theming": {
+      "seed": "#6f94e6",
+      "scheme": "SchemeFidelity (material-color-utilities); the seed is the primary container.",
+      "modes": "light by default; dark via data-theme=\"dark\" or the system preference; medium contrast (0.5) under prefers-contrast: more.",
+      "onContainerContrast": "7:1 where the palette allows; 10:1 in the high-contrast scheme.",
+      "source": "src/lib/theme/scheme.ts, injected by src/app/layout.tsx; theme choice in the \"theme\" cookie (system, light, dark)."
+    },
+    "transitionalAliases": {
+      "note": "Pre-Material-3 names kept until screens migrate to M3 roles; not for new code.",
+      "background": "surface",
+      "foreground": "on-surface",
+      "muted": "surface-container-high",
+      "muted-foreground": "on-surface-variant",
+      "border": "outline-variant",
+      "primary-foreground": "on-primary",
+      "ring": "secondary",
+      "danger": "error"
+    }
+  },
+  "components": [
+    {
+      "name": "Filled Button",
+      "kind": "button",
+      "refersTo": "button-filled",
+      "description": "The one main action of a view.",
+      "html": "<button class=\"ds-btn ds-btn-filled\">Sign up</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 24px; border: none; border-radius: 9999px; font: 500 0.875rem/1.25rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.00625rem; cursor: pointer; transition: background-color 150ms cubic-bezier(0.2,0,0,1), box-shadow 150ms cubic-bezier(0.2,0,0,1); } .ds-btn-filled { background: var(--md-sys-color-primary, #345caa); color: var(--md-sys-color-on-primary, #ffffff); } .ds-btn-filled:hover { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15); } .ds-btn:focus-visible { outline: 3px solid var(--md-sys-color-secondary, #515e7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Tonal Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Secondary actions that still matter.",
+      "html": "<button class=\"ds-btn-tonal\">Repeat weekly</button>",
+      "css": ".ds-btn-tonal { display: inline-flex; align-items: center; height: 40px; padding: 0 24px; border: none; border-radius: 9999px; background: var(--md-sys-color-secondary-container, #ccdaff); color: var(--md-sys-color-on-secondary-container, #0c1b37); font: 500 0.875rem/1.25rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.00625rem; cursor: pointer; transition: box-shadow 150ms cubic-bezier(0.2,0,0,1); } .ds-btn-tonal:hover { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15); } .ds-btn-tonal:focus-visible { outline: 3px solid var(--md-sys-color-secondary, #515e7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Alternatives to the main action.",
+      "html": "<button class=\"ds-btn-outlined\">Drop</button>",
+      "css": ".ds-btn-outlined { display: inline-flex; align-items: center; height: 40px; padding: 0 24px; border: 1px solid var(--md-sys-color-outline, #747782); border-radius: 9999px; background: transparent; color: var(--md-sys-color-primary, #345caa); font: 500 0.875rem/1.25rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.00625rem; cursor: pointer; transition: background-color 150ms cubic-bezier(0.2,0,0,1); } .ds-btn-outlined:hover { background: rgb(52 92 170 / 0.08); } .ds-btn-outlined:focus-visible { outline: 3px solid var(--md-sys-color-secondary, #515e7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outlined Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "M3 outlined field; the label floats onto the outline on --field-bg.",
+      "html": "<div class=\"ds-field\"><input id=\"ds-f\" class=\"ds-field-input\" placeholder=\" \" value=\"Up-A-Creek Robotics\"><label for=\"ds-f\" class=\"ds-field-label\">Team name</label></div>",
+      "css": ".ds-field { position: relative; width: 280px; } .ds-field-input { display: block; box-sizing: border-box; width: 100%; min-height: 56px; padding: 16px; border: 1px solid var(--md-sys-color-outline, #747782); border-radius: 4px; background: transparent; color: var(--md-sys-color-on-surface, #1a1b21); font: 400 1rem/1.5rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.03125rem; outline: none; transition: border-color 150ms cubic-bezier(0.2,0,0,1), box-shadow 150ms cubic-bezier(0.2,0,0,1); } .ds-field-input:hover { border-color: var(--md-sys-color-on-surface, #1a1b21); } .ds-field-input:focus { border-color: var(--md-sys-color-primary, #345caa); box-shadow: inset 0 0 0 1px var(--md-sys-color-primary, #345caa); } .ds-field-label { position: absolute; left: 12px; top: 0; transform: translateY(-50%); padding: 0 4px; background: var(--field-bg, var(--md-sys-color-surface, #faf8ff)); color: var(--md-sys-color-on-surface-variant, #434651); font: 400 0.75rem/1rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; pointer-events: none; } .ds-field-input:focus + .ds-field-label { color: var(--md-sys-color-primary, #345caa); }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "Checkbox that reads as a chip; selected chips fill and lead with a check.",
+      "html": "<span class=\"ds-chips\"><label class=\"ds-chip ds-chip-on\"><svg viewBox=\"0 -960 960 960\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z\"/></svg>Fabrication</label><label class=\"ds-chip\">Robot Software</label></span>",
+      "css": ".ds-chips { display: inline-flex; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 1px solid var(--md-sys-color-outline-variant, #c3c6d3); border-radius: 8px; color: var(--md-sys-color-on-surface-variant, #434651); font: 500 0.875rem/1.25rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.2,0,0,1); } .ds-chip:hover { background: rgb(67 70 81 / 0.08); } .ds-chip-on { padding-left: 8px; border-color: transparent; background: var(--md-sys-color-secondary-container, #ccdaff); color: var(--md-sys-color-on-secondary-container, #0c1b37); } .ds-chip:focus-visible { outline: 3px solid var(--md-sys-color-secondary, #515e7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outlined Card with List",
+      "kind": "card",
+      "refersTo": "card-outlined",
+      "description": "Default card: one thing (a shift, a person); lists carry rows of shifts and people.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-row\"><span class=\"ds-over\">Tue, Feb 2 · 6:00–9:00 pm</span><span class=\"ds-head\">Weekday evening</span><span class=\"ds-sup\">Fabrication · 9 members</span></div></div>",
+      "css": ".ds-card { width: 320px; border: 1px solid var(--md-sys-color-outline-variant, #c3c6d3); border-radius: 12px; background: var(--md-sys-color-surface, #faf8ff); padding: 8px 0; } .ds-row { display: flex; flex-direction: column; min-height: 56px; padding: 8px 16px; font-family: 'Roboto Flex Variable', Roboto, system-ui, sans-serif; } .ds-row:hover { background: rgb(26 27 33 / 0.08); } .ds-over { font: 500 0.75rem/1rem inherit; letter-spacing: 0.03125rem; color: var(--md-sys-color-on-surface-variant, #434651); } .ds-head { font: 400 1rem/1.5rem inherit; color: var(--md-sys-color-on-surface, #1a1b21); } .ds-sup { font: 400 0.875rem/1.25rem inherit; color: var(--md-sys-color-on-surface-variant, #434651); }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "navigation-bar",
+      "description": "Bottom navigation under 600px; a rail from 600px with the same items.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-on\" href=\"#\"><span class=\"ds-nav-ind\"><svg viewBox=\"0 -960 960 960\" width=\"24\" height=\"24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q310-861.6 310-848v28h340v-28q0-13.6 9-22.8 9-9.2 23.02-9.2t23.5 9.2Q715-861.6 715-848v28h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm300-260q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z\"/></svg></span>Shifts</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-ind\"><svg viewBox=\"0 -960 960 960\" width=\"24\" height=\"24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z\"/></svg></span>Me</a></nav>",
+      "css": ".ds-nav { display: flex; width: 320px; background: var(--md-sys-color-surface-container, #eeedf4); } .ds-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 12px 0; color: var(--md-sys-color-on-surface-variant, #434651); text-decoration: none; font: 500 0.75rem/1rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.03125rem; border-radius: 12px; } .ds-nav-ind { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 9999px; transition: background-color 150ms cubic-bezier(0.2,0,0,1); } .ds-nav-item:hover .ds-nav-ind { background: rgb(26 27 33 / 0.08); } .ds-nav-on { color: var(--md-sys-color-on-surface, #1a1b21); font-weight: 600; } .ds-nav-on .ds-nav-ind, .ds-nav-on:hover .ds-nav-ind { background: var(--md-sys-color-secondary-container, #ccdaff); color: var(--md-sys-color-on-secondary-container, #0c1b37); } .ds-nav-item:focus-visible { outline: 3px solid var(--md-sys-color-secondary, #515e7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Banner (warning)",
+      "kind": "custom",
+      "refersTo": "banner-warning",
+      "description": "In-flow message about a rule a change would break; info, success, warning and error tones.",
+      "html": "<div class=\"ds-banner\" role=\"status\"><svg viewBox=\"0 -960 960 960\" width=\"24\" height=\"24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z\"/></svg><div><p class=\"ds-banner-t\">Below the weekly minimum</p><p class=\"ds-banner-b\">2 of the 3 shifts a week needed.</p></div></div>",
+      "css": ".ds-banner { display: flex; gap: 12px; width: 360px; padding: 16px; border-radius: 12px; background: var(--md-sys-color-warning-container, #ffdbcc); color: var(--md-sys-color-on-warning-container, #311304); font-family: 'Roboto Flex Variable', Roboto, system-ui, sans-serif; } .ds-banner svg { flex-shrink: 0; margin-top: 2px; } .ds-banner p { margin: 0; } .ds-banner-t { font: 500 0.875rem/1.25rem inherit; } .ds-banner-b { margin-top: 4px; font: 400 0.875rem/1.25rem inherit; }"
+    },
+    {
+      "name": "Mentor Seats",
+      "kind": "custom",
+      "refersTo": "mentor-seats-short",
+      "description": "Signature: the mentor minimum as seats, filled per mentor, dashed when still needed, error-red when short.",
+      "html": "<span class=\"ds-seats\"><span class=\"ds-seats-row\"><span class=\"ds-seat ds-seat-short\"><svg viewBox=\"0 -960 960 960\" width=\"20\" height=\"20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Z\"/></svg></span><span class=\"ds-seat ds-seat-open\"></span></span><span class=\"ds-seats-l\">Needs 1 mentor</span></span> <span class=\"ds-seats ds-seats-met\"><span class=\"ds-seats-row\"><span class=\"ds-seat ds-seat-on\"><svg viewBox=\"0 -960 960 960\" width=\"20\" height=\"20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Z\"/></svg></span><span class=\"ds-seat ds-seat-on\"><svg viewBox=\"0 -960 960 960\" width=\"20\" height=\"20\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Z\"/></svg></span></span><span class=\"ds-seats-l\">2 mentors</span></span>",
+      "css": ".ds-seats { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border-radius: 8px; background: var(--md-sys-color-error-container, #ffdad6); color: var(--md-sys-color-on-error-container, #410002); vertical-align: middle; } .ds-seats-met { background: var(--md-sys-color-surface-container-high, #e8e7ef); color: var(--md-sys-color-on-surface-variant, #434651); } .ds-seats-row { display: inline-flex; gap: 2px; } .ds-seat { box-sizing: border-box; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; } .ds-seat-on { background: var(--md-sys-color-primary, #345caa); color: var(--md-sys-color-on-primary, #ffffff); } .ds-seat-short { background: var(--md-sys-color-error, #ba1a1a); color: var(--md-sys-color-on-error, #ffffff); } .ds-seat-open { border: 2px dashed var(--md-sys-color-error, #ba1a1a); } .ds-seats-l { font: 500 0.75rem/1rem 'Roboto Flex Variable', Roboto, system-ui, sans-serif; letter-spacing: 0.03125rem; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Team's Own Material",
+    "overview": "OtterSchedule is standard Material 3, recognizably each team's own, with the safety rule always visible. The whole color scheme is generated from one input, the team's brand color, using the Fidelity variant so the team's color is not just a hint: it *is* the primary container, and every other role is derived from it. Team 1619's seed is Colorado Sky, so the values in this file are Team 1619's light scheme. Another instance with another seed gets a different, equally complete scheme from the same code (`src/lib/theme/scheme.ts`), in light, dark and a medium-contrast scheme for `prefers-contrast: more`. The hex values in the frontmatter are the reference instance; the roles are the system.\n\nIt is a working tool, used on phones by members and mentors signing up at the last minute and on laptops by planners running the season. Density follows Material 3 defaults: 40px controls inside 48px touch targets, 56px fields and list rows, a single type family on the M3 type scale. Depth comes from tonal surface containers first; shadows are the M3 elevation levels and stay reserved for things that float or invite a press. Motion shows state and nothing else.\n\nThe system refuses two things: the grey admin-panel default (a neutral screen with one accent), and decoration on a working tool. Every color, shape and shadow comes from an M3 role or scale step; nothing is invented for flavor.",
+    "keyCharacteristics": [
+      "One seed color generates every role; the team's own color is the primary container (Fidelity scheme).",
+      "Text on containers is lifted to at least 7:1 where the palette allows (10:1 in the high-contrast scheme).",
+      "Tonal surfaces over shadows; M3 elevation levels 1 to 5 only where an element floats or lifts on hover.",
+      "Roboto Flex on the full M3 type scale, sentence case, tabular figures for times and counts.",
+      "M3 shapes: full-round buttons, 12px cards, 4px fields, 28px dialogs.",
+      "Material Symbols Rounded, compiled to inline SVG.",
+      "The signature: Mentor Seats, the mentor minimum drawn as seats that turn error-red when short."
+    ],
+    "rules": [
+      {
+        "name": "The One Seed Rule",
+        "body": "Every interface color is a role generated from the team's brand color by `scheme.ts`. Never hard-code a hex in a component; use the role (`bg-primary`, `text-on-surface-variant`). A screen that looks right only for Team 1619's seed is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The 7:1 On-Container Rule",
+        "body": "Text on primary, secondary, tertiary, error, success and warning containers is lifted to at least 7:1 where the palette allows, so a selected state never reads dimmer than an unselected one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Calm Success Rule",
+        "body": "Success and warning containers stay low-chroma; \"goal met\" never outshouts an error.",
+        "section": "colors"
+      },
+      {
+        "name": "The Transitional Alias Rule",
+        "body": "`background`, `foreground`, `muted`, `muted-foreground`, `border`, `primary-foreground`, `ring` and `danger` exist only so pre-Material-3 screens take the team scheme today. They map to surface, on-surface, surface-container-high, on-surface-variant, outline-variant, on-primary, secondary and error. New code uses the M3 role names; the aliases are removed once the screens migrate.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scale-Only Rule",
+        "body": "Text uses the `text-<role>` utilities (display-l through label-s), which carry size, line height, weight and tracking together. No ad hoc font sizes.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Tables, `<time>` and anything marked `data-numeric` use tabular figures, so times, dates and counts line up.",
+        "section": "typography"
+      },
+      {
+        "name": "The State Layer Rule",
+        "body": "Interaction feedback is a wash of the element's own content color over it: 8% on hover (pointer devices only), 10% on focus and press. Never a custom hover color.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Visible Focus Rule",
+        "body": "Every focusable element shows a 3px secondary-color ring, 2px outside it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build every screen from `src/components/m3` and the M3 role utilities; the gallery at /dev/components shows every control in its states.",
+      "**Do** test a screen in light, dark and at least one other team's seed before calling it done.",
+      "**Do** show Mentor Seats wherever a shift appears, so the safety rule is never hidden or ambiguous.",
+      "**Do** use one filled button for the main action of a view; tonal, outlined and text for the rest.",
+      "**Do** give every interactive element a 48px touch target and the 3px secondary focus ring.",
+      "**Do** use Material Symbols Rounded through the Icon component, adding names in `scripts/build-icons.ts`; decorative icons stay hidden from screen readers, meaningful ones get a label.",
+      "**Do** keep motion to state changes, with the standard easing (`cubic-bezier(0.2, 0, 0, 1)`) at about 150ms, and honor reduced motion."
+    ],
+    "donts": [
+      "**Don't** hard-code colors or use the legacy aliases (`background`, `foreground`, `muted`, `border`, `primary-foreground`, `ring`, `danger`) in new code.",
+      "**Don't** fall back to a neutral grey screen with one accent; surfaces carry the team's tonal tint.",
+      "**Don't** add decoration to the working tool: no gradients, illustrations, or ornaments outside the M3 roles, shapes and elevation levels.",
+      "**Don't** signal a state by color alone; Mentor Seats, banners and errors always carry words.",
+      "**Don't** invent an otter logo or brand mark; none exists yet.",
+      "**Don't** say \"student\" anywhere on screen; the product says member."
+    ]
+  }
+}
