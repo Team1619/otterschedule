@@ -6,7 +6,7 @@
 | --- | --- |
 | App | Next.js 16 (App Router), React 19, TypeScript. Pages are server components; changes go through server actions |
 | Database | PostgreSQL 18 through Prisma 7 (`prisma/schema.prisma`; the client is generated into `src/generated/`) |
-| Sign-in | Better Auth with Google, limited to `ROSTER_EMAIL_DOMAIN` and the active roster. A dev-only fake-user login for development |
+| Sign-in | Better Auth with Google and any OpenID Connect provider (set up on Admin → Sign-in), limited to verified accounts on `ROSTER_EMAIL_DOMAIN` and the active roster. A dev-only fake-user login for development |
 | UI | Tailwind CSS v4 with Material 3 tokens and the app's own components in `src/components/m3/`. See [DESIGN.md](../DESIGN.md) |
 | Tests | Vitest for unit and database tests, Playwright with axe for end-to-end and accessibility |
 | Running | One container image (`Dockerfile`) plus PostgreSQL, through Docker Compose |
@@ -109,6 +109,22 @@ as it is, so a shift they dropped stays dropped. The preview lists what will be 
 is skipped and why, dates past a subteam's cap, and the weeks that will still break a weekly
 rule. Applying recomputes the plan on the server, checks each signup against the policy, and
 writes them in one transaction with an audit row each. No pattern is stored.
+
+## Sign-in providers
+
+Admins set up providers on Admin → Sign-in; they are stored in `AuthProvider`, with the client
+secret sealed with AES-256-GCM under a key derived from `BETTER_AUTH_SECRET`
+(`src/lib/sign-in/secret-box.ts`). `buildAuth(providers)` in `src/lib/auth.ts` makes a Better
+Auth instance with Google as a social provider and every OpenID Connect provider through the
+`genericOAuth` plugin, all calling back to `/api/auth/callback/<id>`. `getAuth()`
+(`src/lib/sign-in/runtime.ts`) reads the table on each sign-in request and rebuilds the
+instance only when the providers change, so an admin's edit applies at once without a restart.
+Sessions, sign-out and the dev login use the plain instance from the environment.
+
+Whatever the provider, `mapProfile` (`src/lib/sign-in/providers.ts`) marks an account verified
+only when its email is on `ROSTER_EMAIL_DOMAIN` and the provider says it is verified (Google:
+from the team's Workspace), or the admin trusts that provider's addresses. Better Auth's hooks
+then refuse unverified accounts and anyone not active on the roster.
 
 ## Calendar feeds
 

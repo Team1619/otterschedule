@@ -162,6 +162,38 @@ model TeamAsset {
   updatedAt DateTime @updatedAt
 }
 
+enum AuthProviderKind {
+  GOOGLE
+  OIDC
+}
+
+/// A sign-in provider set up by admins (Admin -> Sign-in): Google or any OpenID Connect
+/// provider, with how its button looks on the sign-in page. The client secret is stored
+/// encrypted (src/lib/sign-in/secret-box.ts) and never shown again.
+model AuthProvider {
+  /// Better Auth's provider id; also the last part of the callback URL. "google" for Google.
+  slug               String           @id
+  kind               AuthProviderKind
+  label              String
+  icon               String
+  style              String
+  position           Int              @default(0)
+  enabled            Boolean          @default(true)
+  clientId           String
+  clientSecretSealed String
+  discoveryUrl       String?
+  authorizationUrl   String?
+  tokenUrl           String?
+  userInfoUrl        String?
+  scopes             String           @default("openid email profile")
+  /// OpenID Connect only: count the provider's addresses as verified (for providers, such as
+  /// Microsoft Entra ID, that never send email_verified). The roster domain still applies.
+  trustEmails        Boolean          @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// App settings managed by admins. One row, id 1; until it exists the environment's values apply.
 model AppSettings {
   id               Int     @id @default(1)

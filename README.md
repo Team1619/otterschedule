@@ -41,15 +41,19 @@ replace a signup spreadsheet that broke every season. Any team can run its own.
 - **Calendar feeds**: a private link a member gives their parents, and a feed per subteam.
 - **Private by default**: drop reasons and emails are shown only to the roles that need them,
   and nothing extra is stored about anyone.
-- **Your team's colors**: the whole Material 3 color scheme is generated from your brand
-  color, in light and dark, and checked against WCAG 2.2 AA.
+- **Your team's look**: the whole Material 3 color scheme is generated from your brand
+  color, in light and dark, and checked against WCAG 2.2 AA; your logo goes on the sign-in
+  page and at the top of every page.
+- **Sign in your way**: Google or any OpenID Connect provider, with the buttons set up by an
+  admin. No passwords, and only people on the roster get in.
 
 More on the [Features](https://github.com/Team1619/otterschedule/wiki/Features) wiki page.
 
 ## Run it
 
-You need a Linux server with Docker and the Compose plugin, a Google Workspace domain for
-sign-in, and a reverse proxy or tunnel for HTTPS.
+You need a Linux server with Docker and the Compose plugin, team email accounts on one
+domain (Google Workspace, or any provider that supports OpenID Connect, such as Microsoft
+Entra ID), and a reverse proxy or tunnel for HTTPS.
 
 ```bash
 git clone https://github.com/Team1619/otterschedule.git /opt/otterschedule && cd /opt/otterschedule
@@ -64,15 +68,16 @@ docker compose exec -T app npx tsx scripts/setup-season.ts - < season.json
 docker compose exec -T app npx tsx scripts/import-roster.ts - --apply < roster.csv
 ```
 
-The full guide covers the Google OAuth client, the proxy, backups and updates:
+Put your own email in `ADMIN_EMAILS` to open Admin, where you set up sign-in, the team's
+name, color and logo, and Slack. The full guide covers the proxy, backups and updates:
 the [Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment) wiki page.
 
 ## Configuration
 
 | Setting | Where |
 | --- | --- |
-| Secrets, sign-in domain, Google OAuth client, planners' Slack webhook | `.env` |
-| Team number, name and brand color | Planner → Team (starting values from `.env`) |
+| Secrets, sign-in domain, the first admins | `.env` |
+| Sign-in providers and their buttons; team name, number, color and logo; Slack; admins | Admin in the app (some starting values from `.env`) |
 | Season dates, rules, subteams, shift templates, special dates | a season config file, then the Planner screens |
 | People, subteams and roles | the roster CSV |
 
@@ -83,8 +88,9 @@ The main variables:
 | `OTTERSCHEDULE_VERSION` | Release to run, e.g. `0.1.0` |
 | `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | Your public address |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
-| `ROSTER_EMAIL_DOMAIN` | Your Google Workspace domain |
+| `ADMIN_EMAILS` | The first admins (comma-separated) |
+| `ROSTER_EMAIL_DOMAIN` | Your team's email domain |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional: Google sign-in without using Admin → Sign-in |
 | `SLACK_WEBHOOK_PLANNERS` | Optional planners' channel |
 | `TEAM_NUMBER`, `TEAM_NAME`, `TEAM_COLOR` | Optional starting team settings |
 
@@ -119,7 +125,7 @@ start with it in production.
 For teams running OtterSchedule, in the [wiki](https://github.com/Team1619/otterschedule/wiki/):
 
 - [Features](https://github.com/Team1619/otterschedule/wiki/Features): what each screen does
-- [Configuration](https://github.com/Team1619/otterschedule/wiki/Configuration): environment, Google sign-in, team, season file, roster CSV, Slack
+- [Configuration](https://github.com/Team1619/otterschedule/wiki/Configuration): environment, admins, sign-in providers, team and logo, season file, roster CSV, Slack
 - [Deployment](https://github.com/Team1619/otterschedule/wiki/Deployment): install, proxy, backups, restore, updates
 
 For developers, in this repository:

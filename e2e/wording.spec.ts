@@ -28,6 +28,7 @@ const ROUTES = [
   "/admin/team",
   "/admin/notifications",
   "/admin/admins",
+  "/admin/sign-in",
   "/admin/admins?q=a",
 ];
 

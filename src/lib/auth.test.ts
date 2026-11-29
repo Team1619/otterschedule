@@ -43,7 +43,23 @@ describe("auth configuration", () => {
     expect((await auth.handler(post("/sign-in/email", body))).status).toBe(400);
   });
 
+  it("asks Google for accounts on the team's domain, with Google from the environment", async () => {
+    const auth = await loadAuth({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ROSTER_EMAIL_DOMAIN: "team1619.test" });
+    const google = (auth.options.socialProviders as { google?: { hd?: string; clientId?: string } }).google;
+    expect(google).toMatchObject({ hd: "team1619.test", clientId: "id" });
+  });
+
+  it("has no Google sign-in without both environment values, and none of the generic providers", async () => {
+    const auth = await loadAuth({ GOOGLE_CLIENT_ID: "id", ROSTER_EMAIL_DOMAIN: "team1619.test" });
+    expect(auth.options.socialProviders).toEqual({});
+  });
+
+  it("refuses to start without a roster email domain", async () => {
+    await expect(loadAuth({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ROSTER_EMAIL_DOMAIN: "" })).rejects.toThrow(/ROSTER_EMAIL_DOMAIN/);
+  });
+
   it("compares emails case-insensitively", async () => {
+    vi.resetModules();
     const { normalizeEmail } = await import("./auth");
     expect(normalizeEmail("  Avery.Testwell@Team1619.TEST ")).toBe("avery.testwell@team1619.test");
   });

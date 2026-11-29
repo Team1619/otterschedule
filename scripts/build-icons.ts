@@ -16,6 +16,9 @@ const ICONS = [
   "refresh", "repeat", "send", "event_busy",
   // People and roles
   "person", "supervisor_account", "badge", "person_add", "person_remove",
+  // Sign-in buttons
+  "login", "key", "corporate_fare", "school",
+  "arrow_upward", "arrow_downward",
   // States
   "warning", "error", "info", "check_circle", "schedule", "do_not_disturb_on", "directions_run",
   "notifications",

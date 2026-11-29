@@ -1,0 +1,132 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, test, type Page } from "@playwright/test";
+import { signInAs, withDb } from "./helpers";
+
+// Admin -> Sign-in, and a real sign-in through an OpenID Connect provider: a fake one runs in
+// this test process. The browser visits its authorize page; the app (in the dev container)
+// calls its token and user info endpoints through host.docker.internal.
+test.describe.configure({ mode: "serial" });
+
+let idp: Server;
+let port = 0;
+/** Who the fake provider says is signing in. */
+let profile: { sub: string; email: string; name: string; email_verified?: boolean } = { sub: "", email: "", name: "" };
+
+test.beforeAll(async () => {
+  idp = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/authorize") {
+      const back = new URL(url.searchParams.get("redirect_uri")!);
+      back.searchParams.set("code", "fake-code");
+      back.searchParams.set("state", url.searchParams.get("state")!);
+      res.writeHead(302, { location: back.toString() }).end();
+    } else if (url.pathname === "/token") {
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ access_token: "fake-access", token_type: "Bearer", expires_in: 3600 }));
+    } else if (url.pathname === "/userinfo") {
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(profile));
+    } else res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => idp.listen(0, "0.0.0.0", resolve));
+  port = (idp.address() as AddressInfo).port;
+});
+
+test.afterAll(async () => {
+  idp.close();
+  await withDb((db) => db.query(`delete from "AuthProvider"`));
+});
+
+async function addProvider(page: Page, opts: { trust?: boolean } = {}) {
+  await signInAs(page, "admin");
+  await page.goto("/admin/sign-in");
+  await page.getByText("OpenID Connect", { exact: true }).click();
+  const form = page.getByTestId("add-OIDC");
+  await form.getByLabel("ID", { exact: true }).fill("test-idp");
+  await form.getByLabel("Button label").fill("Sign in with Test IdP");
+  await form.getByLabel("Button icon").selectOption("key");
+  await form.getByLabel("Button style").selectOption("tonal");
+  await form.getByLabel("Client ID").fill("fake-client");
+  await form.getByLabel("Client secret").fill("fake-secret");
+  await form.getByLabel("Authorization URL").fill(`http://localhost:${port}/authorize`);
+  await form.getByLabel("Token URL").fill(`http://host.docker.internal:${port}/token`);
+  await form.getByLabel("User info URL").fill(`http://host.docker.internal:${port}/userinfo`);
+  if (opts.trust) await form.getByText("Trust this provider's email addresses").click();
+  await form.getByRole("button", { name: "Add provider" }).click();
+  await expect(form.getByRole("status")).toHaveText("Sign in with Test IdP added.");
+}
+
+async function signInWithTestIdp(page: Page) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByTestId("sign-in-test-idp").click();
+}
+
+test("an admin adds a provider: its secret is stored encrypted and its button appears on the sign-in page", async ({ page }) => {
+  await withDb((db) => db.query(`delete from "AuthProvider"`));
+  await addProvider(page);
+  const row = (await withDb((db) => db.query(`select "clientSecretSealed", "trustEmails" from "AuthProvider" where slug = 'test-idp'`))).rows[0];
+  expect(row.clientSecretSealed).toMatch(/^v1\./);
+  expect(row.clientSecretSealed).not.toContain("fake-secret");
+  await expect(page.getByTestId("callback-test-idp")).toHaveValue("http://localhost:3000/api/auth/callback/test-idp");
+  const audit = (await withDb((db) => db.query(`select "after"::text from "AuditLog" where "entityType" = 'AuthProvider' order by "createdAt" desc limit 1`))).rows[0];
+  expect(audit.after).not.toContain("fake-secret");
+
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByTestId("sign-in-test-idp")).toHaveText("Sign in with Test IdP");
+});
+
+test("a roster member signs in through the provider when it says the address is verified", async ({ page }) => {
+  const person = (await withDb((db) => db.query(`select email, "displayName" from "Person" where kind = 'MENTOR' and active order by "displayName" limit 1`))).rows[0];
+  profile = { sub: "idp-1", email: person.email, name: person.displayName, email_verified: true };
+  await signInWithTestIdp(page);
+  await expect(page).toHaveURL("http://localhost:3000/");
+  await expect(page.getByTestId("viewer-name")).toContainText(person.displayName);
+});
+
+test("an unverified address, or one not on the roster, is turned away", async ({ page }) => {
+  const person = (await withDb((db) => db.query(`select email from "Person" where kind = 'MEMBER' and active order by "displayName" limit 1 offset 3`))).rows[0];
+  profile = { sub: "idp-2", email: person.email, name: "Unverified", email_verified: false };
+  await signInWithTestIdp(page);
+  await expect(page).toHaveURL(/\/login\?error=/);
+
+  profile = { sub: "idp-3", email: "stranger@team1619.test", name: "Not on roster", email_verified: true };
+  await signInWithTestIdp(page);
+  await expect(page).toHaveURL(/\/login\?error=/);
+  await expect(page.getByTestId("login-error")).toContainText("not on the team roster");
+});
+
+test("trusting the provider's addresses lets a provider without email_verified sign people in", async ({ page }) => {
+  await signInAs(page, "admin");
+  await page.goto("/admin/sign-in");
+  const card = page.getByTestId("provider-test-idp");
+  await card.getByText("Edit").click();
+  await card.getByText("Trust this provider's email addresses").click();
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("status").first()).toHaveText("Sign in with Test IdP saved.");
+  // The secret was left blank: the saved one is kept.
+  expect((await withDb((db) => db.query(`select "trustEmails" from "AuthProvider" where slug = 'test-idp'`))).rows[0].trustEmails).toBe(true);
+
+  const person = (await withDb((db) => db.query(`select email, "displayName" from "Person" where kind = 'MEMBER' and active order by "displayName" limit 1 offset 5`))).rows[0];
+  profile = { sub: "idp-4", email: person.email, name: person.displayName };
+  await signInWithTestIdp(page);
+  await expect(page.getByTestId("viewer-name")).toContainText(person.displayName);
+});
+
+test("a hidden provider leaves the sign-in page; only admins can open the settings", async ({ page }) => {
+  await signInAs(page, "admin");
+  await page.goto("/admin/sign-in");
+  const card = page.getByTestId("provider-test-idp");
+  await card.getByText("Edit").click();
+  await card.getByText("Show on the sign-in page").click();
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card).toContainText("hidden");
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByTestId("sign-in-test-idp")).toHaveCount(0);
+
+  for (const who of ["planner", "mentor"]) {
+    await signInAs(page, who);
+    expect((await page.goto("/admin/sign-in"))?.status(), who).toBe(404);
+  }
+});
