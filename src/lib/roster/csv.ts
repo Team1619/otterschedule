@@ -173,6 +173,11 @@ export interface CurrentPerson {
   id: string;
   email: string;
   displayName: string;
+  /** The roster's name for the person; displayName may be their own preferred name. */
+  rosterName: string;
+  /** The person chose their own name or subteams in Settings: an import leaves those alone. */
+  nameChosen: boolean;
+  subteamsChosen: boolean;
   kind: Kind;
   active: boolean;
   isPlanner: boolean;
@@ -210,14 +215,15 @@ export function diffRoster(current: CurrentPerson[], rows: RosterRow[]): RosterD
       continue;
     }
     const changes: string[] = [];
-    if (p.displayName !== row.name) changes.push(`name ${p.displayName} → ${row.name}`);
+    if (p.rosterName !== row.name) changes.push(`name ${p.rosterName} → ${row.name}`);
     if (p.kind !== row.kind) changes.push(`kind ${p.kind.toLowerCase()} → ${row.kind.toLowerCase()}`);
     if (p.isPlanner !== row.planner) changes.push(row.planner ? "becomes a planner" : "no longer a planner");
     if (p.isMealCoordinator !== row.mealCoordinator) changes.push(row.mealCoordinator ? "becomes meal coordinator" : "no longer meal coordinator");
     if (row.admin !== undefined && p.isAdmin !== row.admin) changes.push(row.admin ? "becomes an admin" : "no longer an admin");
     const a = p.memberships.map(memKey).sort().join(",");
     const b = membershipsOf(row).map(memKey).sort().join(",");
-    if (a !== b) changes.push("subteams or lead role");
+    // Subteams the person set themselves stay, unless they stop being a member or mentor.
+    if (a !== b && (!p.subteamsChosen || row.kind === "VOLUNTEER")) changes.push("subteams or lead role");
     if (!p.active) d.reactivate.push({ row, person: p });
     if (changes.length) d.update.push({ row, person: p, changes });
     else if (p.active) d.unchanged++;

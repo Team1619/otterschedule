@@ -81,7 +81,7 @@ describe("reading the roster", () => {
 
 describe("preview diff", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -95,9 +95,9 @@ describe("preview diff", () => {
     const d = diffRoster(
       [
         person({ id: "a" }),
-        person({ id: "c", email: "c@team1619.test", displayName: "C D" }),
+        person({ id: "c", email: "c@team1619.test", displayName: "C D", rosterName: "C D" }),
         person({ id: "g", email: "gone@team1619.test" }),
-        person({ id: "b", email: "b@team1619.test", displayName: "Back Again", active: false }),
+        person({ id: "b", email: "b@team1619.test", displayName: "Back Again", rosterName: "Back Again", active: false }),
       ],
       rows,
     );
@@ -110,9 +110,27 @@ describe("preview diff", () => {
   });
 });
 
+describe("what a person chose in Settings", () => {
+  const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
+    id: "p", email: "a@team1619.test", displayName: "Ace", rosterName: "A B", nameChosen: true, subteamsChosen: false, kind: "MEMBER", active: true,
+    isPlanner: false, isMealCoordinator: false, isAdmin: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+  });
+
+  it("a preferred name is not a change; a new roster name is", () => {
+    expect(diffRoster([person({})], read("A B,a@team1619.test,member,Fabrication,,,,").rows).unchanged).toBe(1);
+    expect(diffRoster([person({})], read("A C,a@team1619.test,member,Fabrication,,,,").rows).update[0].changes).toEqual(["name A B → A C"]);
+  });
+
+  it("subteams the person set themselves are kept, unless they become a volunteer", () => {
+    const own = person({ subteamsChosen: true, memberships: [{ subteam: "Drive Team", isPrimary: true, role: "NONE" }] });
+    expect(diffRoster([own], read("A B,a@team1619.test,member,Fabrication,,,,").rows).unchanged).toBe(1);
+    expect(diffRoster([own], read("A B,a@team1619.test,volunteer,,,,,").rows).update[0].changes).toContain("subteams or lead role");
+  });
+});
+
 describe("the admin column", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", kind: "VOLUNTEER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     memberships: [], ...over,
   });
 
@@ -129,7 +147,7 @@ describe("the admin column", () => {
     );
     expect(r.errors).toEqual([]);
     expect(r.rows.map((x) => x.admin)).toEqual([true, false]);
-    const d = diffRoster([person({}), person({ id: "c", email: "c@team1619.test", displayName: "C D", kind: "MEMBER", isAdmin: true, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }] })], r.rows);
+    const d = diffRoster([person({}), person({ id: "c", email: "c@team1619.test", displayName: "C D", rosterName: "C D", kind: "MEMBER", isAdmin: true, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }] })], r.rows);
     expect(d.update.map((u) => u.changes)).toEqual([["becomes an admin"], ["no longer an admin"]]);
   });
 });

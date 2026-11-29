@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { devLoginPlugin } from "@/lib/dev-login-plugin";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { importProviderPhoto } from "@/lib/people/photo-import";
 import { rosterEmailDomain } from "@/lib/roster/config";
 import { activeProviders, mapProfile, type ProviderRow } from "@/lib/sign-in/providers";
 
@@ -34,8 +35,10 @@ export function buildAuth(providers: ProviderRow[]) {
           hd: domain,
           prompt: "select_account" as const,
           // Better Auth's default scopes: exactly openid, email and profile. Never the picture.
-          mapProfileToUser: (profile: { name?: string; email?: string; email_verified?: boolean; hd?: string }) =>
+          mapProfileToUser: (profile: { name?: string; email?: string; email_verified?: boolean; hd?: string; picture?: string }) =>
             mapProfile(google, profile, domain),
+          // Refresh the picture's address on each sign-in, so an existing account can get one.
+          overrideUserInfoOnSignIn: true,
         },
       }
     : {},
@@ -53,8 +56,8 @@ export function buildAuth(providers: ProviderRow[]) {
           if (!user.emailVerified) return false;
           const person = await prisma.person.findUnique({ where: { email: normalizeEmail(user.email) } });
           if (!person || !person.active) return false;
-          // Privacy: name, team email, subteam and role only. No profile picture.
-          return { data: { ...user, image: null } };
+          // The picture's address stays only until the first session copies it in (photo-import.ts).
+          return { data: { ...user } };
         },
         // Link the new account to its roster Person. Runs after Better Auth's transaction
         // commits, and before the first session is created.
@@ -75,6 +78,10 @@ export function buildAuth(providers: ProviderRow[]) {
           if (!person || !person.active) return false;
           // Privacy: do not store IP address or browser details for members.
           return { data: { ...session, ipAddress: null, userAgent: null } };
+        },
+        // Copy in the provider's picture (when the person has none), then forget its address.
+        after: async (session) => {
+          await importProviderPhoto(session.userId);
         },
       },
     },
@@ -98,6 +105,7 @@ export function buildAuth(providers: ProviderRow[]) {
               // OpenID Connect's stable subject, the same whether endpoints come from discovery or are typed in.
               accountSubject: ({ profile }: { profile: Record<string, unknown> }) => String(profile.sub ?? ""),
               mapProfileToUser: (profile: Record<string, unknown>) => mapProfile(p, profile, domain),
+              overrideUserInfo: true,
             })),
           }),
         ]

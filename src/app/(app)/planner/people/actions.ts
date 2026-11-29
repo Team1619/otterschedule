@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/action-form";
+import { audit } from "@/lib/audit";
+import { prisma } from "@/lib/db";
 import { requirePlanner } from "@/lib/session";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
@@ -86,4 +88,29 @@ export async function plannerRepeat(_prev: ActionState, form: FormData): Promise
   if (!r.ok || !r.count) return done(toState(r));
   revalidatePath("/", "layout");
   redirect(`/planner/people/${encodeURIComponent(personId)}?week=${encodeURIComponent(from)}&added=${r.count}`);
+}
+
+/** A planner removes someone's picture (it is not imported again from their sign-in). */
+export async function plannerRemovePhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requirePlanner();
+  const personId = String(form.get("personId") ?? "");
+  await prisma.$transaction(async (tx) => {
+    await tx.personPhoto.deleteMany({ where: { personId } });
+    await tx.person.update({ where: { id: personId }, data: { photoOptOut: true } });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: personId, action: "photo-remove-planner" });
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Picture removed." };
+}
+
+/** Hands someone's subteams back to the roster: the next import sets them again. */
+export async function plannerSubteamsToRoster(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requirePlanner();
+  const personId = String(form.get("personId") ?? "");
+  await prisma.$transaction(async (tx) => {
+    await tx.person.update({ where: { id: personId }, data: { subteamsChosen: false } });
+    await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: personId, action: "subteams-to-roster" });
+  });
+  revalidatePath(`/planner/people/${personId}`);
+  return { ok: true, message: "The next roster import sets their subteams." };
 }

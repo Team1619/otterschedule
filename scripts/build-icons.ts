@@ -23,7 +23,7 @@ const ICONS = [
   "warning", "error", "info", "check_circle", "schedule", "do_not_disturb_on", "directions_run",
   "notifications",
   // Theme
-  "light_mode", "dark_mode", "brightness_auto", "palette",
+  "light_mode", "dark_mode", "brightness_auto", "palette", "settings", "photo_camera",
 ] as const;
 
 const root = join(import.meta.dirname, "..");

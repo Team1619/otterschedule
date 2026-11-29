@@ -129,12 +129,16 @@ describe("who counts as verified", () => {
     expect(isVerified({ ...p, trustEmails: true }, { email: "a@team1619.test" }, domain)).toBe(true);
   });
 
-  it("maps name and email only, never a picture", () => {
+  it("maps name, email and the picture's address (only an http(s) one)", () => {
     expect(mapProfile({ kind: "OIDC", trustEmails: true }, { email: "A@team1619.test", preferred_username: "a" }, domain)).toEqual({
       name: "a",
       email: "a@team1619.test",
       emailVerified: true,
       image: undefined,
     });
+    expect(mapProfile({ kind: "OIDC", trustEmails: true }, { email: "a@team1619.test", picture: "https://idp.example.test/a.jpg" }, domain).image).toBe(
+      "https://idp.example.test/a.jpg",
+    );
+    expect(mapProfile({ kind: "OIDC", trustEmails: true }, { email: "a@team1619.test", picture: "javascript:x" }, domain).image).toBeUndefined();
   });
 });

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { AccountMenu } from "@/components/account-menu";
+import { photoUrl } from "@/components/avatar";
 import { TeamLogo } from "@/components/team-logo";
+import { prisma } from "@/lib/db";
 import { getBrand } from "@/lib/brand/assets";
 import { AppNavigation, type Destination, type IconName } from "@/components/m3";
 import { roleLine } from "@/lib/home";
@@ -28,7 +30,12 @@ const ICONS: Record<string, IconName> = {
  * the rail and in the Planner hub.
  */
 export async function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
-  const [team, brand, jar] = await Promise.all([getTeam(), getBrand(), cookies()]);
+  const [team, brand, jar, me] = await Promise.all([
+    getTeam(),
+    getBrand(),
+    cookies(),
+    prisma.person.findUnique({ where: { id: viewer.id }, select: { pronouns: true, photo: { select: { hash: true } } } }),
+  ]);
   const items = navItemsFor(viewer);
   const crowded = items.length > 5;
   const destinations: Destination[] = items.map((i) => ({
@@ -47,7 +54,13 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
             <span className="truncate">{teamLabel(team)}</span>
           </Link>
           <span className="flex-1" />
-          <AccountMenu name={viewer.displayName} roles={roleLine(viewer)} theme={parseThemeMode(jar.get(THEME_COOKIE)?.value)} />
+          <AccountMenu
+            name={viewer.displayName}
+            pronouns={me?.pronouns ?? null}
+            roles={roleLine(viewer)}
+            photo={photoUrl(viewer.id, me?.photo?.hash)}
+            theme={parseThemeMode(jar.get(THEME_COOKIE)?.value)}
+          />
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-2 pb-28 medium:px-6 medium:pb-12">{children}</main>

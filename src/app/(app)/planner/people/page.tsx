@@ -1,4 +1,6 @@
 import { Button, Card, EmptyState, ListItemLink, TextField } from "@/components/m3";
+import { Avatar, photoUrl } from "@/components/avatar";
+import { withPronouns } from "@/lib/people/profile";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { kindLabel } from "@/lib/permissions";
@@ -23,12 +25,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     where: {
       active: true,
       kind: { in: ["MEMBER", "MENTOR"] },
-      ...(kindWord ? { kind: kindWord } : q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { memberships: { some: { subteam: { name: { contains: q, mode: "insensitive" }, seasonId: season.id } } } }] } : {}),
+      ...(kindWord ? { kind: kindWord } : q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { rosterName: { contains: q, mode: "insensitive" } }, { memberships: { some: { subteam: { name: { contains: q, mode: "insensitive" }, seasonId: season.id } } } }] } : {}),
     },
     orderBy: { displayName: "asc" },
     select: {
       id: true,
       displayName: true,
+      pronouns: true,
+      photo: { select: { hash: true } },
       kind: true,
       memberships: { where: { isPrimary: true, subteam: { seasonId: season.id } }, select: { subteam: { select: { name: true } } } },
     },
@@ -61,8 +65,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               <ListItemLink
                 key={p.id}
                 href={`/planner/people/${p.id}`}
-                leadingIcon={p.kind === "MENTOR" ? "supervisor_account" : "person"}
-                headline={p.displayName}
+                leading={<Avatar name={p.displayName} src={photoUrl(p.id, p.photo?.hash)} />}
+                headline={withPronouns(p.displayName, p.pronouns)}
                 supporting={`${kindLabel(p.kind)}${p.memberships[0] ? ` · ${p.memberships[0].subteam.name}` : ""}`}
               />
             ))}
