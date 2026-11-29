@@ -1,0 +1,414 @@
+// OtterSchedule data model.
+// Core entities: Person, QualificationGrant, Season, ShiftTemplate, SpecialDate, Shift,
+// Subteam, Signup. Supporting tables: SubteamMembership, AuditLog, and Better Auth's
+// own tables (User, Session, Account, Verification). Better Auth's User is linked to Person,
+// not merged with it: the roster (Person) decides who may sign in.
+// Not stored by design: mentor targets per subteam, YPP status.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+/// What a person is. Permissions (planner, meal coordinator) are separate flags.
+/// VOLUNTEER (e.g. a parent meal coordinator) cannot sign up for shifts and never counts
+/// toward the two-mentor rule: only screened, approved MENTORs do.
+enum PersonKind {
+  MEMBER
+  MENTOR
+  VOLUNTEER
+}
+
+/// Role a person holds on one subteam. Lead roles live here, not on Person, so a
+/// member lead never gains planner rights.
+enum MembershipRole {
+  NONE
+  LEAD
+  ASSISTANT_LEAD
+  LEAD_MENTOR
+}
+
+enum SignupStatus {
+  PLANNED
+  DROPPED
+  ATTENDED
+  NO_SHOW
+}
+
+/// Reason given when dropping or changing a shift. SICK does not count against the member.
+/// LATE on a PLANNED signup marks it as a late arrival.
+enum SignupReason {
+  SICK
+  LATE
+  CONFLICT
+}
+
+/// Leads meetings were taken out of the app; every shift is a WORK_SHIFT.
+/// The type stays so the rules' work-shift checks keep a single, explicit test.
+enum ShiftType {
+  WORK_SHIFT
+  LEADS_MEETING
+}
+
+enum ShiftStatus {
+  OPEN
+  CANCELLED
+}
+
+enum ShiftCode {
+  M
+  A
+  E
+}
+
+enum Meal {
+  LUNCH
+  DINNER
+}
+
+enum SpecialDateType {
+  NO_MEETING
+  FULL_DAY
+  EXCEPTION
+}
+
+// ---------------------------------------------------------------------------
+// Roster
+// ---------------------------------------------------------------------------
+
+/// A roster member. Imported from the team's internal roster: name, team email, subteam
+/// and role only. No birth dates, phone numbers, addresses, diets or allergies.
+model Person {
+  id                String     @id @default(cuid())
+  displayName       String
+  email             String     @unique
+  kind              PersonKind
+  /// Mentors only: enforced by the CHECK constraint Person_planner_must_be_mentor
+  /// (migration planner_must_be_mentor). Planners are never members.
+  isPlanner         Boolean    @default(false)
+  isMealCoordinator Boolean    @default(false)
+  /// Inactive people cannot sign in (checked on every request) but keep their history.
+  active            Boolean    @default(true)
+  /// Mentors only: who approved them (FIRST Lead Mentor approval).
+  approvedBy        String?
+  approvedAt        DateTime?
+
+  /// Private calendar (iCal) link token: long and random; reset makes a new one and the old
+  /// link stops working. The feed shows only this person's own shifts and subteam.
+  calendarToken   String?   @unique
+  calendarTokenAt DateTime?
+
+  /// Better Auth account, created on first sign-in.
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  memberships            SubteamMembership[]
+  signups                Signup[]             @relation("SignupPerson")
+  signupsCreated         Signup[]             @relation("SignupCreatedBy")
+  attendanceConfirmed    Signup[]             @relation("SignupAttendanceConfirmedBy")
+  qualifications         QualificationGrant[] @relation("QualificationHolder")
+  qualificationsImported QualificationGrant[] @relation("QualificationImportedBy")
+  auditEntries           AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Machine sign-offs (Fab only, from the Star Chart CSV import). Each import replaces the last
+/// and records when and by whom.
+model QualificationGrant {
+  id            String    @id @default(cuid())
+  personId      String
+  person        Person    @relation("QualificationHolder", fields: [personId], references: [id], onDelete: Cascade)
+  /// Skill key, matching Subteam.requiredSkills (e.g. "ProtoTRAK", "Lathe").
+  qualification String
+  grantedBy     String?
+  seasonId      String?
+  season        Season?   @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  expiresAt     DateTime?
+  importedAt    DateTime  @default(now())
+  importedById  String?
+  importedBy    Person?   @relation("QualificationImportedBy", fields: [importedById], references: [id], onDelete: SetNull)
+
+  @@unique([personId, qualification, seasonId])
+}
+
+// ---------------------------------------------------------------------------
+// Season and calendar
+// ---------------------------------------------------------------------------
+
+/// One active season at a time. Rule thresholds live here, never as code constants.
+model Season {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  isActive       Boolean  @default(false)
+  timeZone       String   @default("America/Denver")
+  kickoff        DateTime @db.Date
+  startDate      DateTime @db.Date
+  endDate        DateTime @db.Date
+  signupOpens    DateTime
+  signupDeadline DateTime
+
+  // Rule thresholds.
+  minMentorsPerShift              Int     @default(2)
+  minShiftsPerWeek                Int     @default(3)
+  leadMinShiftsPerWeek            Int     @default(4)
+  maxShiftsPerWeek                Int     @default(7)
+  requireTueOrThu                 Boolean @default(true)
+  /// Weekly member checks are skipped in weeks with fewer shifts than this on the calendar.
+  minCalendarShiftsForWeeklyCheck Int     @default(5)
+  lateDropWindowHours             Int     @default(24)
+
+  subteams       Subteam[]
+  templates      ShiftTemplate[]
+  specialDates   SpecialDate[]
+  shifts         Shift[]
+  qualifications QualificationGrant[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Generates shifts across the season. Times are America/Denver wall clock, "HH:MM".
+model ShiftTemplate {
+  id        String     @id @default(cuid())
+  seasonId  String
+  season    Season     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  name      String
+  type      ShiftType  @default(WORK_SHIFT)
+  /// 0 = Sunday ... 6 = Saturday.
+  weekdays  Int[]
+  startTime String
+  endTime   String
+  code      ShiftCode?
+  meals     Meal[]
+  shifts    Shift[]
+
+  @@unique([seasonId, name])
+}
+
+/// Overrides templates for one date. A special date always wins over the weekly pattern.
+/// EXCEPTION adds one one-off shift with its own times; it must have startTime, endTime and
+/// code, and other types must not (CHECK constraint SpecialDate_exception_details).
+model SpecialDate {
+  id          String          @id @default(cuid())
+  seasonId    String
+  season      Season          @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  date        DateTime        @db.Date
+  type        SpecialDateType
+  label       String
+  startTime   String?
+  endTime     String?
+  code        ShiftCode?
+  meals       Meal[]
+  /// Full days only: whether the day's shifts serve their meals (off for
+  /// spring break). Exceptions list their own meals instead.
+  mealsServed Boolean         @default(true)
+  shift       Shift?
+
+  @@index([seasonId, date])
+}
+
+/// A single shift or leads meeting. Stores the local (America/Denver) date and wall-clock
+/// times plus the computed UTC instants.
+model Shift {
+  id             String         @id @default(cuid())
+  seasonId       String
+  season         Season         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  templateId     String?
+  template       ShiftTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// Set for the one-off shift of an EXCEPTION special date.
+  specialDateId  String?        @unique
+  specialDate    SpecialDate?   @relation(fields: [specialDateId], references: [id], onDelete: SetNull)
+  type           ShiftType      @default(WORK_SHIFT)
+  name           String
+  localDate      DateTime       @db.Date
+  startLocal     String
+  endLocal       String
+  startsAt       DateTime
+  endsAt         DateTime
+  code           ShiftCode?
+  meals          Meal[]
+  status         ShiftStatus    @default(OPEN)
+  /// Set when a planner edits or cancels this one shift by hand; the generator then leaves it
+  /// alone while it is still planned.
+  manualOverride Boolean        @default(false)
+  signups        Signup[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([seasonId, templateId, localDate])
+  @@index([seasonId, startsAt])
+}
+
+/// Per season, so the list can change. Member targets on the core four.
+model Subteam {
+  id                    String              @id @default(cuid())
+  seasonId              String
+  season                Season              @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  name                  String
+  slackChannel          String?
+  /// Fab only: machine skills to cover each shift.
+  requiredSkills        String[]
+  /// Handbook: Hardware Design, Robot Software, Fabrication, Assembly and Integration.
+  assistantLeadRequired Boolean             @default(false)
+  /// Slack incoming webhook for this subteam's channel (late-drop alerts). A secret: never
+  /// shown back in the app, never logged, never in git.
+  slackWebhookUrl       String?
+  /// Private calendar (iCal) link for this subteam: who is signed up for each shift, by name
+  ///. Created and reset by the subteam's leads and planners.
+  calendarToken         String?             @unique
+  calendarTokenAt       DateTime?
+  /// Member targets per shift: members only, not mentors. Set for the four
+  /// core subteams (start 2, 4, 5, 7); null on the others, which have no targets. The cap
+  /// warns, never blocks.
+  memberMin             Int?
+  memberGoal            Int?
+  memberOptimal         Int?
+  memberCap             Int?
+  memberships           SubteamMembership[]
+  signups               Signup[]
+
+  @@unique([seasonId, name])
+}
+
+/// A person's primary and secondary subteams, with any lead role on that subteam.
+model SubteamMembership {
+  id        String         @id @default(cuid())
+  personId  String
+  person    Person         @relation(fields: [personId], references: [id], onDelete: Cascade)
+  subteamId String
+  subteam   Subteam        @relation(fields: [subteamId], references: [id], onDelete: Cascade)
+  isPrimary Boolean        @default(false)
+  role      MembershipRole @default(NONE)
+
+  @@unique([personId, subteamId])
+  @@index([subteamId])
+}
+
+/// One row per person per shift. Never deleted: status moves PLANNED -> DROPPED / ATTENDED /
+/// NO_SHOW, and every change writes an AuditLog row.
+model Signup {
+  id         String        @id @default(cuid())
+  personId   String
+  person     Person        @relation("SignupPerson", fields: [personId], references: [id], onDelete: Restrict)
+  shiftId    String
+  shift      Shift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  subteamId  String
+  subteam    Subteam       @relation(fields: [subteamId], references: [id], onDelete: Restrict)
+  status     SignupStatus  @default(PLANNED)
+  reason     SignupReason?
+  reasonNote String?
+
+  createdById String
+  createdBy   Person @relation("SignupCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  attendanceConfirmedById String?
+  attendanceConfirmedBy   Person?   @relation("SignupAttendanceConfirmedBy", fields: [attendanceConfirmedById], references: [id], onDelete: SetNull)
+  attendanceConfirmedAt   DateTime?
+  droppedAt               DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([personId, shiftId])
+  @@index([shiftId])
+}
+
+/// Slack reminders already sent, so a restart or a second server never sends one
+/// twice. Key: "<kind>:<subteamId>:<date>".
+model SentReminder {
+  key    String   @id
+  sentAt DateTime @default(now())
+}
+
+/// Who changed what, when, with before/after snapshots.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      Person?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  entityType String
+  entityId   String
+  action     String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth tables (https://www.better-auth.com/docs/concepts/database)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  person        Person?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}

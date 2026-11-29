@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { diffRoster, parseCsv, readRoster, type CurrentPerson } from "./csv";
+
+const SUBTEAMS = ["Fabrication", "Drive Team", "Robot Software"];
+const opts = { subteamNames: SUBTEAMS, emailDomain: "team1619.test" };
+const HEADER = "name,email,kind,primary_subteam,secondary_subteams,lead_role,planner,meal_coordinator";
+const read = (...lines: string[]) => readRoster([HEADER, ...lines].join("\n"), opts);
+
+describe("CSV parsing", () => {
+  it("handles quotes, commas and newlines in quotes, doubled quotes, CRLF and a BOM", () => {
+    expect(parseCsv('﻿a,"b, c","say ""hi"""\r\n"multi\nline",x,\r\n\r\n')).toEqual([
+      ["a", "b, c", 'say "hi"'],
+      ["multi\nline", "x", ""],
+    ]);
+  });
+});
+
+describe("reading the roster", () => {
+  it("reads members, mentors, volunteers, lead roles and flags", () => {
+    const r = read(
+      "Avery Testwell,Avery.Testwell@Team1619.test,Member,Fabrication,Drive Team; Robot Software,Lead,,",
+      "Cyan Dummett,cyan.dummett@team1619.test,mentor,Robot Software,,lead mentor,yes,",
+      "Pat Parent,pat.parent@team1619.test,volunteer,,,,,yes",
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.rows[0]).toMatchObject({
+      email: "avery.testwell@team1619.test",
+      kind: "MEMBER",
+      primarySubteam: "Fabrication",
+      secondarySubteams: ["Drive Team", "Robot Software"],
+      leadRole: "LEAD",
+      planner: false,
+    });
+    expect(r.rows[1]).toMatchObject({ kind: "MENTOR", leadRole: "LEAD_MENTOR", planner: true });
+    expect(r.rows[2]).toMatchObject({ kind: "VOLUNTEER", primarySubteam: null, mealCoordinator: true });
+  });
+
+  it("accepts columns in any order and leaves optional ones out", () => {
+    const r = readRoster("email,name,kind,primary_subteam\na@team1619.test,A B,member,fabrication", opts);
+    expect(r.errors).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ name: "A B", primarySubteam: "Fabrication", leadRole: "NONE" });
+  });
+
+  it("refuses a member or volunteer as planner (planners are never members)", () => {
+    const r = read("A B,a@team1619.test,member,Fabrication,,,yes,", "C D,c@team1619.test,volunteer,,,,yes,");
+    expect(r.rows).toEqual([]);
+    expect(r.errors.map((e) => e.message)).toEqual(["Only mentors can be planners.", "Only mentors can be planners."]);
+  });
+
+  it("reports every problem with its line number", () => {
+    const r = read(
+      ",a@team1619.test,member,Fabrication,,,,",
+      "B,b@gmail.com,member,Fabrication,,,,",
+      "C,c@team1619.test,teacher,Fabrication,,,,",
+      "D,d@team1619.test,member,Underwater Basket Weaving,,,,",
+      "E,e@team1619.test,member,,,,,",
+      "F,f@team1619.test,member,Fabrication,,lead mentor,,",
+      "G,g@team1619.test,volunteer,Fabrication,,,,",
+      "H,a@team1619.test,member,Fabrication,,,,",
+      "I,i@team1619.test,member,Fabrication,Fabrication,,,",
+    );
+    expect(r.rows).toEqual([]);
+    expect(r.errors).toEqual([
+      { line: 2, message: "Name is missing." },
+      { line: 3, message: "b@gmail.com is not a @team1619.test address." },
+      { line: 4, message: 'Kind must be member, mentor or volunteer (got "teacher").' },
+      { line: 5, message: 'Unknown subteam "Underwater Basket Weaving".' },
+      { line: 6, message: "A primary subteam is required for members and mentors." },
+      { line: 7, message: "Only a mentor can be a lead mentor." },
+      { line: 8, message: "Volunteers are not on a subteam." },
+      { line: 9, message: "a@team1619.test is also on line 2." },
+      { line: 10, message: "A secondary subteam repeats the primary one." },
+    ]);
+  });
+
+  it("refuses a file without the required columns, or with unknown ones (no extra personal data)", () => {
+    expect(readRoster("name,email\nA,a@team1619.test", opts).errors[0].message).toBe('Missing column "kind".');
+    expect(readRoster("name,email,kind,phone\nA,a@team1619.test,member,555", opts).errors[0].message).toMatch(/Unknown columns: phone/);
+  });
+});
+
+describe("preview diff", () => {
+  const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
+    id: "p", email: "a@team1619.test", displayName: "A B", kind: "MEMBER", active: true, isPlanner: false, isMealCoordinator: false,
+    memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+  });
+
+  it("adds new people, updates changed ones, deactivates missing ones and reactivates returning ones", () => {
+    const { rows } = read(
+      "A B,a@team1619.test,member,Fabrication,,,,",
+      "C Changed,c@team1619.test,member,Fabrication,,lead,,",
+      "New Person,n@team1619.test,member,Drive Team,,,,",
+      "Back Again,b@team1619.test,member,Fabrication,,,,",
+    );
+    const d = diffRoster(
+      [
+        person({ id: "a" }),
+        person({ id: "c", email: "c@team1619.test", displayName: "C D" }),
+        person({ id: "g", email: "gone@team1619.test" }),
+        person({ id: "b", email: "b@team1619.test", displayName: "Back Again", active: false }),
+      ],
+      rows,
+    );
+    expect(d.add.map((r) => r.email)).toEqual(["n@team1619.test"]);
+    expect(d.update).toHaveLength(1);
+    expect(d.update[0].changes).toEqual(["name C D → C Changed", "subteams or lead role"]);
+    expect(d.deactivate.map((p) => p.id)).toEqual(["g"]);
+    expect(d.reactivate.map((x) => x.person.id)).toEqual(["b"]);
+    expect(d.unchanged).toBe(1);
+  });
+});
+
+describe("large deactivations", () => {
+  it("asks for confirmation above 5 people or 20% of the roster, whichever is larger", async () => {
+    const { isLargeDeactivation } = await import("./csv");
+    expect(isLargeDeactivation(5, 55)).toBe(false);
+    expect(isLargeDeactivation(11, 55)).toBe(false);
+    expect(isLargeDeactivation(12, 55)).toBe(true);
+    expect(isLargeDeactivation(6, 10)).toBe(true);
+    expect(isLargeDeactivation(3, 4)).toBe(false); // tiny rosters: up to 5 without asking
+  });
+});
+
+describe("\"student\" as input", () => {
+  it("the kind column accepts student or member, in any letter case, and both mean member", async () => {
+    const { parseKind, readRoster } = await import("./csv");
+    for (const k of ["member", "Member", "MEMBER", "student", "Student", "STUDENT", " student "]) expect(parseKind(k), k).toBe("MEMBER");
+    expect(parseKind("mentor")).toBe("MENTOR");
+    expect(parseKind("teacher")).toBeUndefined();
+    const r = readRoster(
+      "name,email,kind,primary_subteam\nA B,a@team1619.test,Student,Fabrication\nC D,c@team1619.test,member,Fabrication",
+      { subteamNames: ["Fabrication"], emailDomain: "team1619.test" },
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map((x) => x.kind)).toEqual(["MEMBER", "MEMBER"]);
+  });
+
+  it("never says \"student\" in its messages", async () => {
+    const { readRoster } = await import("./csv");
+    const r = readRoster("name,email,kind\nA,a@team1619.test,teacher", { subteamNames: [], emailDomain: "team1619.test" });
+    expect(r.errors[0].message).toBe('Kind must be member, mentor or volunteer (got "teacher").');
+  });
+});

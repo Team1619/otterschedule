@@ -1,0 +1,282 @@
+import Link from "next/link";
+import { cache } from "react";
+import { inputClass } from "@/components/action-form";
+import { MentorFlag } from "@/components/mentor-flag";
+import { TargetCount } from "@/components/target-count";
+import { targetsOf, type MemberTargets } from "@/lib/rules/targets";
+import { loadCoverage } from "@/lib/coverage/load";
+import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
+import { prisma } from "@/lib/db";
+import { addDays, formatLongDate, formatTime, hasStarted, parseDateOnly, zonedDate } from "@/lib/dates";
+import { canSeeMentorFlag, canViewCoverage, canViewSubteam, type Viewer } from "@/lib/permissions";
+import { daysWithoutLead } from "@/lib/rules/subteam-checks";
+import { getActiveSeason } from "@/lib/season";
+import { requireAllowed } from "@/lib/session";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+/** The whole season's coverage, loaded once per page view for both lists below. */
+const loadSeasonCoverage = cache((seasonId: string, start: string, end: string, min: number) =>
+  loadCoverage(seasonId, parseDateOnly(start), parseDateOnly(end), min),
+);
+
+/**
+ * Coverage per shift: replaces the 2026 sheet's Summary and Selector tabs. Coverage
+ * lives only here. The two-mentor flag and Mentor gaps are for everyone but
+ * members without a lead role; Days without the lead show for the subteams the viewer may see
+ * on My subteam.
+ */
+export default async function CoveragePage({ searchParams }: { searchParams: Promise<{ week?: string; subteam?: string }> }) {
+  const viewer = await requireAllowed(canViewCoverage);
+  const showFlag = canSeeMentorFlag(viewer);
+  const season = await getActiveSeason();
+  if (!season) return <p>No active season yet.</p>;
+  const sp = await searchParams;
+  const days = weekDays(mondayOf(pickDate(sp.week, zonedDate(new Date(), season.timeZone), season)));
+  const subteams = (
+    await prisma.subteam.findMany({
+      where: { seasonId: season.id },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, memberMin: true, memberGoal: true, memberOptimal: true, memberCap: true },
+    })
+  ).map((s) => ({ id: s.id, name: s.name, targets: targetsOf(s) }));
+  // The core subteams: those with member targets.
+  const core = subteams.filter((s): s is { id: string; name: string; targets: MemberTargets } => s.targets !== null);
+  const subteam = subteams.find((s) => s.id === sp.subteam) ?? null;
+  const { shifts, coverage } = await loadCoverage(season.id, days[0], days[6], season.minMentorsPerShift);
+  const work = shifts.filter((s) => s.type === "WORK_SHIFT");
+  const href = (week: Date) => `/coverage?week=${iso(week)}${subteam ? `&subteam=${subteam.id}` : ""}`;
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Coverage</h1>
+        <p className="text-sm text-muted-foreground">Who is coming to each shift. Tap a shift to see the names.</p>
+      </div>
+      {showFlag && <MentorGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} />}
+      <MemberGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} core={core} />
+      <DaysWithoutLead viewer={viewer} season={season} />
+      <form method="get" className="flex gap-2" aria-label="Filter by subteam">
+        <input type="hidden" name="week" value={iso(days[0])} />
+        <select name="subteam" defaultValue={subteam?.id ?? ""} aria-label="Subteam" className={inputClass}>
+          <option value="">All subteams</option>
+          {subteams.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <button className="min-h-11 rounded-md border border-border px-4">Show</button>
+      </form>
+      <nav className="flex items-center justify-between text-sm" aria-label="Week">
+        <Link href={href(addDays(days[0], -7))} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
+          ← Previous
+        </Link>
+        <span className="font-medium" data-testid="week-label">
+          {days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} –{" "}
+          {days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}
+        </span>
+        <Link href={href(addDays(days[0], 7))} className="min-h-10 rounded-md px-3 py-2 hover:bg-muted">
+          Next →
+        </Link>
+      </nav>
+      <ol className="space-y-3">
+        {days.map((d) => {
+          const list = work.filter((s) => iso(s.localDate) === iso(d));
+          if (list.length === 0) return null;
+          return (
+            <li key={iso(d)} data-date={iso(d)}>
+              <h2 className="mb-1 text-sm font-medium text-muted-foreground">
+                {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
+              </h2>
+              <ul className="space-y-1">
+                {list.map((s) => {
+                  const c = coverage.get(s.id)!;
+                  const part = subteam ? c.bySubteam[subteam.id] ?? { mentors: 0, members: 0 } : null;
+                  const cancelled = s.status === "CANCELLED";
+                  return (
+                    <li key={s.id}>
+                      <Link
+                        href={`/coverage/shift/${s.id}`}
+                        data-testid="coverage-shift"
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-md border px-3 py-2 hover:bg-muted",
+                          showFlag && c.shortOfMentors ? "border-danger" : "border-border",
+                          cancelled && "opacity-60",
+                        )}
+                      >
+                        <span className={cn(cancelled && "line-through")}>
+                          <span className="block font-medium">
+                            {formatTime(s.startLocal)}–{formatTime(s.endLocal)} · {s.name}
+                          </span>
+                          <span className="block text-sm" data-testid="counts">
+                            {part
+                              ? `${subteam!.name}: ${part.mentors} mentors, ${part.members} members · `
+                              : ""}
+                            {c.mentors} mentors · {c.members} members · {c.total} at HQ
+                          </span>
+                          {!cancelled && (
+                            <span className="mt-1 flex flex-wrap gap-1">
+                              {(subteam ? core.filter((t) => t.id === subteam.id) : core).map((t) => (
+                                <TargetCount key={t.id} name={t.name} members={c.bySubteam[t.id]?.members ?? 0} targets={t.targets} />
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0">
+                          {cancelled ? (
+                            <span className="text-sm font-medium text-danger">Cancelled</span>
+                          ) : showFlag ? (
+                            <MentorFlag mentors={c.mentors} min={season.minMentorsPerShift} />
+                          ) : null}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+      {work.length === 0 && <p className="text-muted-foreground">No shifts this week.</p>}
+    </section>
+  );
+}
+
+/** Mentor gaps (moved here from Planner's Short shifts): every upcoming shift short of mentors. */
+async function MentorGaps({ seasonId, min, startDate, endDate }: { seasonId: string; min: number; startDate: Date; endDate: Date }) {
+  const { shifts, coverage } = await loadSeasonCoverage(seasonId, iso(startDate), iso(endDate), min);
+  const short = shifts.filter((s) => !hasStarted(s.startsAt) && coverage.get(s.id)?.shortOfMentors);
+  return (
+    <details className="rounded-md border border-border px-3 py-2" data-testid="mentor-gaps" id="mentor-gaps">
+      <summary className="cursor-pointer font-medium">
+        Mentor gaps: <span data-testid="mentor-gap-count">{short.length}</span> upcoming {short.length === 1 ? "shift" : "shifts"} with
+        fewer than {min} mentors
+      </summary>
+      <ul className="mt-2 divide-y divide-border text-sm">
+        {short.map((s) => {
+          const c = coverage.get(s.id)!;
+          return (
+            <li key={s.id}>
+              <Link href={`/coverage/shift/${s.id}`} className="flex items-center justify-between gap-2 py-2 hover:bg-muted">
+                <span>
+                  {formatLongDate(s.localDate)}, {formatTime(s.startLocal)} · {s.name}
+                </span>
+                <MentorFlag mentors={c.mentors} min={min} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+/**
+ * Days without the lead or assistant lead (moved here from My subteam): for
+ * each subteam the viewer may open on My subteam, upcoming meeting days where neither its
+ * member lead nor its assistant lead is signed up.
+ */
+async function DaysWithoutLead({
+  viewer,
+  season,
+}: {
+  viewer: Viewer;
+  season: { id: string; startDate: Date; endDate: Date; timeZone: string; minMentorsPerShift: number };
+}) {
+  const subteams = (
+    await prisma.subteam.findMany({ where: { seasonId: season.id }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+  ).filter((s) => canViewSubteam(viewer, s.id));
+  if (subteams.length === 0) return null;
+  const memberships = await prisma.subteamMembership.findMany({
+    where: { subteamId: { in: subteams.map((s) => s.id) } },
+    select: { subteamId: true, personId: true, isPrimary: true, role: true, person: { select: { kind: true, active: true } } },
+  });
+  const { ruleShifts, ruleSignups } = await loadSeasonCoverage(season.id, iso(season.startDate), iso(season.endDate), season.minMentorsPerShift);
+  const today = zonedDate(new Date(), season.timeZone);
+  const rows = subteams.map((s) => {
+    const members = memberships
+      .filter((m) => m.subteamId === s.id)
+      .map((m) => ({ personId: m.personId, kind: m.person.kind, active: m.person.active, isPrimary: m.isPrimary, role: m.role }));
+    const hasLead = members.some((m) => m.active && (m.role === "LEAD" || m.role === "ASSISTANT_LEAD"));
+    return { ...s, hasLead, days: hasLead ? daysWithoutLead(members, ruleShifts, ruleSignups, today) : [] };
+  });
+  return (
+    <details className="rounded-md border border-border px-3 py-2" data-testid="no-lead-days">
+      <summary className="cursor-pointer font-medium">Days without the lead or assistant lead</summary>
+      <p className="mt-1 text-sm text-muted-foreground">Upcoming meeting days where neither is signed up for any shift.</p>
+      <ul className="mt-2 space-y-2 text-sm">
+        {rows.map((r) => (
+          <li key={r.id} data-testid="no-lead-subteam" data-subteam={r.id}>
+            <span className="font-medium">
+              {r.name}: {r.hasLead ? `${r.days.length} ${r.days.length === 1 ? "day" : "days"}` : "no lead assigned"}
+            </span>
+            {r.days.length > 0 && (
+              <span className="block text-muted-foreground">{r.days.map((d) => formatLongDate(parseDateOnly(d))).join(" · ")}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/**
+ * Member gaps: upcoming shifts where a core subteam has fewer members than its
+ * minimum, listed by subteam. Everyone who can open Coverage sees it; no Slack message.
+ */
+async function MemberGaps({
+  seasonId,
+  min,
+  startDate,
+  endDate,
+  core,
+}: {
+  seasonId: string;
+  min: number;
+  startDate: Date;
+  endDate: Date;
+  core: { id: string; name: string; targets: MemberTargets }[];
+}) {
+  if (core.length === 0) return null;
+  const { shifts, coverage } = await loadSeasonCoverage(seasonId, iso(startDate), iso(endDate), min);
+  const upcoming = shifts.filter((s) => s.type === "WORK_SHIFT" && s.status === "OPEN" && !hasStarted(s.startsAt));
+  const bySubteam = core.map((t) => ({
+    ...t,
+    gaps: upcoming
+      .map((s) => ({ s, members: coverage.get(s.id)?.bySubteam[t.id]?.members ?? 0 }))
+      .filter((g) => g.members < t.targets.min),
+  }));
+  const total = bySubteam.reduce((n, t) => n + t.gaps.length, 0);
+  return (
+    <details className="rounded-md border border-border px-3 py-2" data-testid="member-gaps">
+      <summary className="cursor-pointer font-medium">
+        Member gaps: <span data-testid="member-gap-count">{total}</span> below a subteam&apos;s minimum
+      </summary>
+      <ul className="mt-2 space-y-2 text-sm">
+        {bySubteam.map((t) => (
+          <li key={t.id} data-testid="member-gap-subteam" data-subteam={t.name}>
+            <details>
+              <summary className="cursor-pointer">
+                <span className="font-medium">{t.name}</span>: {t.gaps.length} {t.gaps.length === 1 ? "shift" : "shifts"} under{" "}
+                {t.targets.min} members
+              </summary>
+              <ul className="mt-1 space-y-1 pl-4">
+                {t.gaps.map(({ s, members }) => (
+                  <li key={s.id}>
+                    <Link href={`/coverage/shift/${s.id}`} className="underline-offset-2 hover:underline">
+                      {formatLongDate(s.localDate)}, {formatTime(s.startLocal)} · {s.name}
+                    </Link>{" "}
+                    <span className="rounded bg-amber-500/25 px-1">{members}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

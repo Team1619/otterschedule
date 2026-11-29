@@ -1,0 +1,11 @@
+# Development image: runs `next dev` so the dev-only login is available.
+# Never use this image in production: use Dockerfile.
+FROM node:24-alpine
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json prisma.config.ts ./
+COPY prisma ./prisma
+RUN npm ci --no-audit --no-fund && npm cache clean --force
+COPY . .
+EXPOSE 3000
+CMD ["sh", "./docker/dev-entrypoint.sh"]

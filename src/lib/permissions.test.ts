@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import {
+  canViewSubteam,
+  canHaveParentLink,
+  canSeeDroppedList,
+  canSeeEmails,
+  canSeeMentorFlag,
+  canSeeReasonsAndNotes,
+  canSignUp,
+  canViewCoverage,
+  canViewMeals,
+  countsAsMentor,
+  isPlanner,
+  isSubteamLead,
+  navItemsFor,
+  type MembershipRole,
+  type Viewer,
+} from "./permissions";
+
+function viewer(over: Partial<Viewer> = {}, roles: MembershipRole[] = ["NONE"]): Viewer {
+  return {
+    id: "p1",
+    displayName: "Test Person",
+    kind: "MEMBER",
+    isPlanner: false,
+    isMealCoordinator: false,
+    memberships: roles.map((role, i) => ({ role, isPrimary: i === 0, subteam: { id: `s${i}`, name: `Sub ${i}` } })),
+    ...over,
+  };
+}
+
+const hrefs = (v: Viewer) => navItemsFor(v).map((i) => i.href);
+
+describe("permissions", () => {
+  it("members and mentors sign up; volunteers never do", () => {
+    expect(canSignUp(viewer({ kind: "MEMBER" }))).toBe(true);
+    expect(canSignUp(viewer({ kind: "MENTOR" }))).toBe(true);
+    expect(canSignUp(viewer({ kind: "VOLUNTEER" }))).toBe(false);
+    expect(canSignUp(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }))).toBe(false);
+  });
+
+  it("only mentors count toward the two-mentor rule", () => {
+    expect(countsAsMentor(viewer({ kind: "MENTOR" }))).toBe(true);
+    expect(countsAsMentor(viewer({ kind: "MEMBER" }))).toBe(false);
+    expect(countsAsMentor(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }))).toBe(false);
+  });
+
+  it("a member lead never gains planner rights", () => {
+    const lead = viewer({ kind: "MEMBER" }, ["LEAD"]);
+    expect(isSubteamLead(lead)).toBe(true);
+    expect(isPlanner(lead)).toBe(false);
+    expect(hrefs(lead)).not.toContain("/planner");
+    expect(canViewMeals(lead)).toBe(false);
+  });
+
+  it("lead roles come from memberships", () => {
+    expect(isSubteamLead(viewer({}, ["NONE", "ASSISTANT_LEAD"]))).toBe(true);
+    expect(isSubteamLead(viewer({}, ["NONE"]))).toBe(false);
+  });
+
+  it("planners are always mentors: a planner flag on anyone else grants nothing", () => {
+    expect(isPlanner(viewer({ kind: "MENTOR", isPlanner: true }))).toBe(true);
+    expect(isPlanner(viewer({ kind: "MEMBER", isPlanner: true }))).toBe(false);
+    expect(isPlanner(viewer({ kind: "VOLUNTEER", isPlanner: true }))).toBe(false);
+    expect(hrefs(viewer({ kind: "MEMBER", isPlanner: true }))).not.toContain("/planner");
+    expect(canViewMeals(viewer({ kind: "MEMBER", isPlanner: true }))).toBe(false);
+  });
+
+  it("every member and mentor sees who is signed up; volunteers do not", () => {
+    expect(canViewCoverage(viewer())).toBe(true);
+    expect(canViewCoverage(viewer({}, ["ASSISTANT_LEAD"]))).toBe(true);
+    expect(canViewCoverage(viewer({ kind: "MENTOR" }))).toBe(true);
+    expect(canViewCoverage(viewer({ kind: "MENTOR", isPlanner: true }))).toBe(true);
+    expect(canViewCoverage(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toBe(false);
+  });
+
+  // Roster visibility. Names and "running late" are for everyone who can open Coverage.
+  const member = viewer();
+  const memberLead = viewer({}, ["LEAD"]);
+  const assistant = viewer({}, ["ASSISTANT_LEAD"]);
+  const mentor = viewer({ kind: "MENTOR" });
+  const leadMentor = viewer({ kind: "MENTOR" }, ["LEAD_MENTOR"]);
+  const planner = viewer({ kind: "MENTOR", isPlanner: true });
+  const coordinator = viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []);
+
+  it("drop reasons and notes: mentors and planners only", () => {
+    for (const v of [mentor, leadMentor, planner]) expect(canSeeReasonsAndNotes(v)).toBe(true);
+    for (const v of [member, memberLead, assistant, coordinator]) expect(canSeeReasonsAndNotes(v)).toBe(false);
+  });
+
+  it("who dropped: mentors, planners, member leads and assistant leads", () => {
+    for (const v of [mentor, leadMentor, planner, memberLead, assistant]) expect(canSeeDroppedList(v)).toBe(true);
+    for (const v of [member, coordinator]) expect(canSeeDroppedList(v)).toBe(false);
+  });
+
+  it("the parent calendar link is for members only", () => {
+    for (const v of [member, memberLead, assistant]) expect(canHaveParentLink(v)).toBe(true);
+    for (const v of [mentor, leadMentor, planner, coordinator]) expect(canHaveParentLink(v)).toBe(false);
+  });
+
+  it("emails: planners only", () => {
+    expect(canSeeEmails(planner)).toBe(true);
+    for (const v of [member, memberLead, mentor, leadMentor, coordinator]) expect(canSeeEmails(v)).toBe(false);
+  });
+
+  it("the two-mentor flag and Mentor gaps: everyone but members without a lead role", () => {
+    for (const v of [memberLead, assistant, mentor, leadMentor, planner]) expect(canSeeMentorFlag(v)).toBe(true);
+    for (const v of [member, coordinator]) expect(canSeeMentorFlag(v)).toBe(false);
+    // A planner flag on a member grants nothing.
+    expect(canSeeMentorFlag(viewer({ isPlanner: true }))).toBe(false);
+  });
+
+  it("meal headcounts are for the meal coordinator and planners", () => {
+    expect(canViewMeals(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }))).toBe(true);
+    expect(canViewMeals(viewer({ kind: "MENTOR", isPlanner: true }))).toBe(true);
+    expect(canViewMeals(viewer({ kind: "MENTOR" }))).toBe(false);
+  });
+
+  it("My subteam: its member lead and assistant lead, every mentor on it, and planners", () => {
+    const lead = viewer({}, ["LEAD"]); // leads s0
+    expect(canViewSubteam(lead, "s0")).toBe(true);
+    expect(canViewSubteam(lead, "s9")).toBe(false);
+    expect(canViewSubteam(viewer({}, ["NONE", "ASSISTANT_LEAD"]), "s1")).toBe(true);
+    expect(canViewSubteam(viewer({}, ["NONE", "ASSISTANT_LEAD"]), "s0")).toBe(false); // a plain member there
+    expect(canViewSubteam(viewer(), "s0")).toBe(false); // ordinary member
+    expect(canViewSubteam(viewer({ kind: "MENTOR" }, ["NONE", "NONE"]), "s1")).toBe(true); // any mentor on it
+    expect(canViewSubteam(viewer({ kind: "MENTOR" }, ["NONE"]), "s9")).toBe(false); // not on it
+    expect(canViewSubteam(viewer({ kind: "MENTOR" }, ["LEAD_MENTOR"]), "s0")).toBe(true);
+    expect(canViewSubteam(viewer({ kind: "MENTOR", isPlanner: true }, []), "s9")).toBe(true);
+  });
+
+  it("builds navigation per role", () => {
+    expect(hrefs(viewer())).toEqual(["/", "/my-shifts", "/calendar", "/coverage"]);
+    expect(hrefs(viewer({ kind: "MENTOR" }))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
+    expect(hrefs(viewer({ kind: "MENTOR" }, []))).toEqual(["/", "/my-shifts", "/calendar", "/coverage"]); // on no subteam
+    expect(hrefs(viewer({ kind: "MENTOR", isPlanner: true }))).toEqual([
+      "/",
+      "/my-shifts",
+      "/calendar",
+      "/coverage",
+      "/subteam",
+      "/meals",
+      "/planner",
+    ]);
+    expect(hrefs(viewer({}, ["LEAD"]))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
+    expect(hrefs(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toEqual(["/", "/meals"]);
+  });
+});

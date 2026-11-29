@@ -1,0 +1,69 @@
+# OtterSchedule
+
+Build-season shift scheduling for FRC teams: members and mentors sign up for shifts, leads and
+planners see coverage, and the app warns when a shift falls below its mentor minimum. Started
+by Team 1619 Up-A-Creek Robotics; MIT-licensed.
+
+## Stack
+
+- Next.js 16 (App Router, mostly server components) + React 19 + TypeScript
+- PostgreSQL 16 through Prisma 7 (`prisma/schema.prisma`, client generated to `src/generated/`)
+- Better Auth: Google sign-in, plus a dev-only "pick a fake user" login that the server
+  refuses to start with in production (`src/lib/dev-login-guard.ts`)
+- Tailwind CSS v4. The UI is moving to Material 3 (see "Work in progress")
+- Vitest (unit and DB tests), Playwright (end-to-end)
+- Docker Compose: `docker-compose.yml` (dev), `docker-compose.prod.yml` (production)
+
+## Commands
+
+```bash
+docker compose up --build   # dev stack on http://localhost:3000 with the fake seed
+npm run check               # typecheck + lint + unit tests
+npm run test:db             # DB tests (needs `docker compose up db`)
+npm run test:e2e            # Playwright against the running dev stack
+```
+
+## Where things live
+
+- `src/lib/rules/`: business rules as pure functions, each with unit tests
+- `src/lib/permissions.ts`: who may see and do what; every page checks on the server
+- `src/lib/signups/`, `src/lib/calendar/`, `src/lib/roster/`: signup service, season
+  generator and calendar feeds, roster CSV import
+- `prisma/seed-data.ts`: the fake example roster and season
+- `prisma/migrations/`: one squashed `init`, plus new migrations from here on. Hand-written
+  CHECK constraints sit at the end of `init`; keep any new ones in migrations, as Prisma
+  cannot express them.
+
+## Rules
+
+- **Wording: member, never "student".** Use Member and Mentor in screens, messages, docs,
+  tests, seed data and code names. The roster CSV still *accepts* "student" as input and
+  treats it as member, but nothing displays it.
+- **Fake data only** in the repo, tests and on dev machines. Never commit real names, emails
+  or rosters.
+- **No secrets in git.** Commit `.env.example` files, never `.env`.
+- **Privacy:** drop reasons, notes and emails are visible only to the roles the permissions
+  module allows; calendar feeds and the meals page never carry names or reasons. Keep the
+  existing tests that assert this, and add one when you add a view.
+- **Safety rule:** the minimum-mentors-per-shift check is the one rule that matters most;
+  other rules warn, they never block.
+- **Tests:** every business rule gets unit tests; signup, drop and planner edit flows keep
+  end-to-end coverage.
+- **Commits:** no AI attribution lines in commits or PRs.
+
+## Work in progress
+
+The repo is being renamed and cleaned up for an open-source release. The phased plan is in
+`internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
+maintainer's machine, along with the archived original requirements and design notes.
+Coming up: configurable team settings (replace the hardcoded Team 1619 values), Compose
+using the published image, GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
+
+- Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
+  colors and logo use.
+- The GitHub owner will be `Team1619`; images go to `ghcr.io/team1619/otterschedule`. No
+  remote is set up yet, so keep work local. The `archive` remote is the original private
+  repo: never push to it.
+- Design ideas only: https://github.com/emilyastranova/rallly (a Rallly fork with a sheet-like
+  signup grid). It is AGPL-3.0, so don't copy code from it, add it as a dependency, or clone
+  it inside this repo.

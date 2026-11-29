@@ -1,0 +1,74 @@
+/**
+ * Member weekly checks, per Mon–Sun week:
+ * - fewer than the minimum (3; 4 for leads and assistant leads);
+ * - no Tuesday or Thursday shift;
+ * - more than the maximum (soft warning).
+ * Skipped in weeks with fewer shifts on the calendar than the season threshold (5), such as
+ * the Duluth travel week. The Tue/Thu check applies only when the week's calendar has a Tue
+ * or Thu shift (kickoff week does not). Mentors and volunteers are never checked.
+ */
+import { parseDateOnly, weekdayOf } from "@/lib/dates";
+import { mondayOf } from "@/lib/calendar/weeks";
+import { counts, countsAsShift, type RuleShift, type RuleSignup, type Thresholds, type Warning } from "./types";
+
+const TUE = 2;
+const THU = 4;
+
+export const weekOf = (localDate: string) => mondayOf(parseDateOnly(localDate)).toISOString().slice(0, 10);
+
+export interface WeeklyPerson {
+  id: string;
+  kind: "MEMBER" | "MENTOR" | "VOLUNTEER";
+  /** Lead or assistant lead of any subteam (member roles): the higher minimum applies. */
+  isLeadOrAssistant: boolean;
+}
+
+export interface WeekSummary {
+  week: string; // Monday, YYYY-MM-DD
+  calendarShifts: number;
+  planned: number;
+  checked: boolean;
+  warnings: Warning[];
+}
+
+/** Checks one person's week. `shifts` must include the week's calendar (all its shifts). */
+export function checkWeek(
+  person: WeeklyPerson,
+  week: string,
+  shifts: RuleShift[],
+  signups: RuleSignup[],
+  t: Thresholds,
+): WeekSummary {
+  const inWeek = shifts.filter((s) => countsAsShift(s) && weekOf(s.localDate) === week);
+  const byId = new Map(inWeek.map((s) => [s.id, s]));
+  const mine = signups.filter((s) => s.personId === person.id && counts(s) && byId.has(s.shiftId));
+  const planned = mine.length;
+  const summary: WeekSummary = { week, calendarShifts: inWeek.length, planned, checked: false, warnings: [] };
+  if (person.kind !== "MEMBER" || inWeek.length < t.minCalendarShiftsForWeeklyCheck) return summary;
+  summary.checked = true;
+
+  const min = person.isLeadOrAssistant ? t.leadMinShiftsPerWeek : t.minShiftsPerWeek;
+  if (planned < min) {
+    summary.warnings.push({
+      rule: "WEEKLY_MINIMUM",
+      scope: week,
+      shortBy: min - planned,
+      message: `${planned} of the ${min} shifts a week${person.isLeadOrAssistant ? " leads need" : " needed"}.`,
+    });
+  }
+  const isTueThu = (localDate: string) => [TUE, THU].includes(weekdayOf(parseDateOnly(localDate)));
+  if (t.requireTueOrThu && inWeek.some((s) => isTueThu(s.localDate))) {
+    if (!mine.some((s) => isTueThu(byId.get(s.shiftId)!.localDate))) {
+      summary.warnings.push({ rule: "TUE_OR_THU", scope: week, shortBy: 1, message: "No Tuesday or Thursday shift this week." });
+    }
+  }
+  if (planned > t.maxShiftsPerWeek) {
+    summary.warnings.push({
+      rule: "WEEKLY_MAXIMUM",
+      scope: week,
+      shortBy: planned - t.maxShiftsPerWeek,
+      message: `${planned} shifts is more than ${t.maxShiftsPerWeek} a week.`,
+    });
+  }
+  return summary;
+}

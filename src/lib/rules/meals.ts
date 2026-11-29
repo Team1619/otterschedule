@@ -1,0 +1,52 @@
+/**
+ * Meal headcounts: for each date and meal, the people signed up for any open work
+ * shift that day serving that meal, each counted once (someone on the Saturday morning and
+ * afternoon shifts is one lunch). Counts only: no names leave this function. Pure.
+ */
+import type { CoverageSignup } from "./coverage";
+import { counts, countsAsShift } from "./types";
+
+export type Meal = "LUNCH" | "DINNER";
+
+export interface MealShift {
+  id: string;
+  localDate: string;
+  type: "WORK_SHIFT" | "LEADS_MEETING";
+  status: "OPEN" | "CANCELLED";
+  meals: Meal[];
+}
+
+export interface MealCount {
+  members: number;
+  mentors: number;
+  total: number;
+}
+
+export function mealCounts(shifts: MealShift[], signups: CoverageSignup[]): Map<string, Partial<Record<Meal, MealCount>>> {
+  const out = new Map<string, Partial<Record<Meal, MealCount>>>();
+  const people = new Map<string, Map<Meal, Map<string, CoverageSignup["personKind"]>>>();
+  const byShift = new Map<string, CoverageSignup[]>();
+  for (const s of signups) if (counts(s)) byShift.set(s.shiftId, [...(byShift.get(s.shiftId) ?? []), s]);
+
+  for (const sh of shifts) {
+    if (!countsAsShift(sh) || sh.meals.length === 0) continue;
+    const day = people.get(sh.localDate) ?? new Map();
+    people.set(sh.localDate, day);
+    for (const meal of sh.meals) {
+      const who = day.get(meal) ?? new Map<string, CoverageSignup["personKind"]>();
+      day.set(meal, who);
+      for (const s of byShift.get(sh.id) ?? []) who.set(s.personId, s.personKind);
+    }
+  }
+  for (const [date, day] of people) {
+    const entry: Partial<Record<Meal, MealCount>> = {};
+    for (const [meal, who] of day) {
+      const kinds = [...who.values()];
+      const members = kinds.filter((k) => k === "MEMBER").length;
+      const mentors = kinds.filter((k) => k === "MENTOR").length;
+      entry[meal] = { members, mentors, total: members + mentors };
+    }
+    out.set(date, entry);
+  }
+  return out;
+}

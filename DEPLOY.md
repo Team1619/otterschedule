@@ -1,0 +1,155 @@
+# Deploying OtterSchedule
+
+The app is two containers, `app` (Next.js) and `db` (PostgreSQL 16), started with
+`docker-compose.prod.yml` on a server. Put it behind a reverse proxy or tunnel at your public
+hostname (this guide uses `https://schedule.example.org`): the app listens on `127.0.0.1:3000`
+on the server, and the database is not published at all.
+
+## What the app needs from you
+
+| Item | Where it goes |
+| --- | --- |
+| Google OAuth client (web), redirect URI `https://schedule.example.org/api/auth/callback/google`, scopes openid, email, profile | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` in `.env` |
+| Reverse proxy or tunnel: `schedule.example.org` → `http://localhost:3000`, passing the public Host header through | proxy or tunnel config on the server |
+| Slack incoming webhook for the planners' channel | `SLACK_WEBHOOK_PLANNERS` in `.env` |
+| Slack incoming webhook for each subteam's channel (optional; late drops go to planners otherwise) | entered in the app: Planner → Subteams |
+| A place for nightly backups (copied off the server) | `BACKUP_DIR` for `scripts/backup.sh` |
+
+A separate dev OAuth client with redirect URI `http://localhost:3000/api/auth/callback/google`
+is useful for testing Google sign-in on a laptop.
+
+## Environment variables (`.env` next to `docker-compose.prod.yml`)
+
+Copy `.env.production.example` to `.env` and fill it in. Keep a copy in your password
+manager. Never commit it.
+
+| Variable | Notes |
+| --- | --- |
+| `POSTGRES_PASSWORD` | `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | `https://schedule.example.org` |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32`; changing it signs everyone out |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in is off until both are set |
+| `ROSTER_EMAIL_DOMAIN` | `example.org` (your team's Google Workspace domain) |
+| `SLACK_WEBHOOK_PLANNERS` | blank disables planner alerts |
+| `REMINDERS` | set to `off` to stop the Slack reminders; otherwise on |
+
+Do not set `DEV_LOGIN`: the server refuses to start if `DEV_LOGIN=true` in production.
+
+## First install
+
+```bash
+git clone <repo> /opt/otterschedule && cd /opt/otterschedule
+cp .env.production.example .env        # then edit .env
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec app npx tsx scripts/setup-season.ts
+```
+
+`setup-season` creates the 2026–27 season, its subteams, shift templates and
+special dates, and generates the shifts. It creates no people.
+
+Then import the roster. The first import must come from the command line, because nobody can
+sign in until the roster exists; it creates the first planners. Mark at least one mentor as a
+planner in the CSV.
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/import-roster.ts - < roster.csv          # preview
+docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/import-roster.ts - --apply < roster.csv  # apply
+rm roster.csv
+```
+
+The CSV is read from standard input, so no copy is left inside the container.
+
+After that, planners import updated rosters in the app (Planner → Roster import). Delete the
+CSV from the server afterwards: it is real member data.
+
+Check: `curl -s http://127.0.0.1:3000/healthz` returns `{"ok":true,"db":"up"}`. An uptime
+monitor can watch the same URL through your proxy.
+
+## Roster CSV
+
+Header row, then one row per person:
+
+```
+name,email,kind,primary_subteam,secondary_subteams,lead_role,planner,meal_coordinator
+Avery Example,avery.example@example.org,member,Fabrication,Drive Team,lead,,
+Pat Mentor,pat.mentor@example.org,mentor,Robot Software,,lead mentor,yes,
+Jo Parent,jo.parent@example.org,volunteer,,,,,yes
+```
+
+- `kind`: member, mentor or volunteer ("student" is also accepted and means member). Volunteers have no subteam.
+- `secondary_subteams`: separated by `;`.
+- `lead_role` (on the primary subteam): lead, assistant lead, lead mentor, or blank.
+- `planner`, `meal_coordinator`: `yes` or blank. Only mentors can be planners.
+- Subteam names must match the app's (Planner → Subteams).
+- People missing from a new file are deactivated, never deleted: they can no longer sign in,
+  and their upcoming signups are dropped. Re-adding them reactivates them.
+- The import refuses a file with no planners, or one that removes the planner running it.
+- A file that would deactivate a large part of the roster (more than 5 people and more than
+  20%) is refused unless confirmed: a tick box in the app, `--allow-large` on the command
+  line. Deactivating drops people's upcoming signups, and re-adding them does not bring
+  those back, so check the preview first.
+- Someone who becomes a volunteer also loses their upcoming signups. Someone moved to
+  another subteam keeps theirs, under the new subteam.
+- People are matched by email. If someone's email address changes, they are a new person to
+  the app: the old entry is deactivated and its signups dropped.
+
+## Updating
+
+```bash
+cd /opt/otterschedule && git pull
+docker compose -f docker-compose.prod.yml up -d --build
+docker image prune -f
+```
+
+Database migrations run automatically when the app starts.
+
+## Backups
+
+`scripts/backup.sh` writes `otterschedule-YYYY-MM-DD-HHMM.dump` (PostgreSQL custom format,
+compressed, readable only by its owner) to `BACKUP_DIR` (default `/var/backups/otterschedule`)
+and keeps 14 days. If the dump fails it prints `BACKUP FAILED`, exits with an error and
+writes no file, so watch the log or cron's mail. Nightly at 2:30 am:
+
+```
+30 2 * * *  BACKUP_DIR=/var/backups/otterschedule /opt/otterschedule/scripts/backup.sh >> /var/log/otterschedule-backup.log 2>&1
+```
+
+Copy `BACKUP_DIR` off the server with your usual tool. The dumps contain member names and emails, drop reasons and the Slack webhook
+URLs: keep them restricted.
+
+## Restore
+
+```bash
+cd /opt/otterschedule
+scripts/restore.sh /var/backups/otterschedule/otterschedule-2027-01-20-0230.dump
+```
+
+It asks you to type `RESTORE`, stops the app, replaces the database, and starts the app again.
+Test a restore once before the season starts.
+
+## Proxy, tunnel and the Host header
+
+The app must see the public hostname: `Host: schedule.example.org` or `X-Forwarded-Host: schedule.example.org` (cloudflared and
+most proxies pass it by default). Do not rewrite the Host header to localhost (for example
+cloudflared's `httpHostHeader`). If it is rewritten, pages load but every button fails, and the log shows
+`Invalid Server Actions request`. This is the app refusing form posts from an origin that
+does not match the host, which is its protection against cross-site requests.
+
+## Slack reminders
+
+The app itself checks every 10 minutes (no cron needed) and posts to each subteam's channel
+that has a webhook: at 6 pm three days before the signup deadline (how many have not signed
+up, no names), and at 6 pm the evening before each meeting day (that day's headcounts). Each
+reminder is recorded when sent, so restarts never repeat one.
+
+## Logs
+
+```bash
+docker compose -f docker-compose.prod.yml logs -f app
+```
+
+Slack failures are logged as `Slack: post failed` (without the webhook URL).
+
+Personal calendar links (`/cal/<token>.ics`) are private: the address itself is the key. The
+app does not log those requests. If you add request logging in front of the app (the tunnel,
+a proxy), exclude `/cal/` or treat those logs as sensitive.

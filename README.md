@@ -1,0 +1,44 @@
+# OtterSchedule
+
+Build-season shift scheduling for FRC teams. Members and mentors sign up for shifts by
+subteam, leads see who is coming, planners see coverage at a glance, and the app flags any
+shift with fewer than the minimum number of mentors.
+
+> OtterSchedule is being prepared for its first public release. A full README (screenshots,
+> configuration, deployment) is on the way. Until then, the essentials are below.
+
+## Run it locally
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000. The app container applies migrations, seeds a fake example
+roster (only when the database is empty), and starts the Next.js dev server. Use the **Dev
+login** buttons to sign in as a member, member lead, mentor, planner or meal coordinator.
+
+Start over with an empty database: `docker compose down -v && docker compose up --build`.
+
+## Checks
+
+```bash
+cp .env.example .env      # once; set BETTER_AUTH_SECRET
+npm ci
+npm run check             # typecheck + lint + unit tests
+npm run test:db           # DB tests against the compose database (needs `docker compose up db`)
+npm run test:e2e          # Playwright, against the running compose stack
+```
+
+## Deploying
+
+See [DEPLOY.md](DEPLOY.md): production compose file, environment variables, first install,
+roster import, backups and restore.
+
+## Dev login safety
+
+The "pick a fake user" login only exists when `DEV_LOGIN=true` and `NODE_ENV` is not
+`production`. If `DEV_LOGIN=true` is set in production, the server exits at startup.
+
+## License
+
+[MIT](LICENSE) © 2026 Team 1619 Up-A-Creek Robotics
