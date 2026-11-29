@@ -32,9 +32,11 @@ export async function updateSeason(_prev: ActionState, form: FormData): Promise<
     minShiftsPerWeek: form.get("minShiftsPerWeek"),
     leadMinShiftsPerWeek: form.get("leadMinShiftsPerWeek"),
     maxShiftsPerWeek: form.get("maxShiftsPerWeek"),
-    requireTueOrThu: form.get("requireTueOrThu") === "on",
+    requiredWeekdays: form.getAll("requiredWeekdays"),
     minCalendarShiftsForWeeklyCheck: form.get("minCalendarShiftsForWeeklyCheck"),
     lateDropWindowHours: form.get("lateDropWindowHours"),
+    reminderTime: form.get("reminderTime"),
+    deadlineReminderDays: form.get("deadlineReminderDays"),
   });
   if (!r.ok) return { ok: false, errors: r.errors };
   const s = r.data;
@@ -51,9 +53,11 @@ export async function updateSeason(_prev: ActionState, form: FormData): Promise<
     minShiftsPerWeek: s.minShiftsPerWeek,
     leadMinShiftsPerWeek: s.leadMinShiftsPerWeek,
     maxShiftsPerWeek: s.maxShiftsPerWeek,
-    requireTueOrThu: s.requireTueOrThu,
+    requiredWeekdays: s.requiredWeekdays,
     minCalendarShiftsForWeeklyCheck: s.minCalendarShiftsForWeeklyCheck,
     lateDropWindowHours: s.lateDropWindowHours,
+    reminderTime: s.reminderTime,
+    deadlineReminderDays: s.deadlineReminderDays,
   };
 
   const clash = await prisma.season.findFirst({ where: { name: data.name, id: { not: season.id } } });
@@ -74,11 +78,9 @@ export async function saveTemplate(_prev: ActionState, form: FormData): Promise<
   const season = await getActiveSeason();
   if (!season) return NO_SEASON;
 
-  const type = "WORK_SHIFT" as const;
   const code = String(form.get("code") ?? "");
   const r = validateTemplate({
     name: form.get("name"),
-    type,
     weekdays: form.getAll("weekdays"),
     startTime: form.get("startTime"),
     endTime: form.get("endTime"),
@@ -90,7 +92,6 @@ export async function saveTemplate(_prev: ActionState, form: FormData): Promise<
   const id = String(form.get("id") ?? "");
   const existing = id ? await prisma.shiftTemplate.findFirst({ where: { id, seasonId: season.id } }) : null;
   if (id && !existing) return { ok: false, message: "That template no longer exists." };
-  if (existing && existing.type !== type) return { ok: false, message: "Cannot change a template's type." };
 
   const nameClash = await prisma.shiftTemplate.findFirst({
     where: { seasonId: season.id, name: r.data.name, ...(existing ? { id: { not: existing.id } } : {}) },

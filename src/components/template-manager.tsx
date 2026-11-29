@@ -24,7 +24,7 @@ export async function TemplateManager() {
   const season = await getActiveSeason();
   if (!season) return <p>No active season yet.</p>;
   const templates = await prisma.shiftTemplate.findMany({
-    where: { seasonId: season.id, type: "WORK_SHIFT" },
+    where: { seasonId: season.id },
   });
   // Sort by first weekday (Mon first), then start time.
   const firstDay = (t: Template) => Math.min(...t.weekdays.map((d) => DAY_ORDER.indexOf(d)));

@@ -149,7 +149,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
           <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-border bg-border">
             {days.map((d) => {
               const list = (byDay.get(iso(d)) ?? []).filter((s) => s.status === "OPEN");
-              const work = list.filter((s) => s.type === "WORK_SHIFT");
+              const work = list;
               const inMonth = d.getUTCMonth() === date.getUTCMonth();
               return (
                 <Link

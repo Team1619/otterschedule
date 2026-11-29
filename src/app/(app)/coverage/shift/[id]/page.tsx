@@ -24,7 +24,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
   const showFlag = canSeeMentorFlag(viewer);
   const { id } = await params;
   const shift = await prisma.shift.findUnique({ where: { id }, include: { season: true } });
-  if (!shift || !shift.season.isActive || shift.type !== "WORK_SHIFT") notFound();
+  if (!shift || !shift.season.isActive) notFound();
 
   const rows = await prisma.signup.findMany({
     where: { shiftId: shift.id },
@@ -45,7 +45,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
     .filter((s) => showDropped || s.status !== "DROPPED")
     .map((s) => (showNotes ? s : { ...s, reason: s.reason === "LATE" && s.status !== "DROPPED" ? s.reason : null, reasonNote: null }));
   const c = coverageOf(
-    { id: shift.id, localDate: formatDateOnly(shift.localDate), type: shift.type, status: shift.status },
+    { id: shift.id, localDate: formatDateOnly(shift.localDate), status: shift.status },
     signups.map((s) => ({ ...s, shiftId: shift.id, personKind: s.person.kind, personActive: s.person.active })),
     shift.season.minMentorsPerShift,
   );

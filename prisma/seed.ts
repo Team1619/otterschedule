@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { setupSeason } from "./season-setup";
-import { buildRoster, SUBTEAMS } from "./seed-data";
+import { buildRoster, EXAMPLE_SEASON_CONFIG, SUBTEAMS } from "./seed-data";
 
 /** Development seed: the season and calendar, plus the fake roster. Never in production. */
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
@@ -10,9 +10,9 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: proc
 async function main() {
   // Fake people must never be written into a production database.
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to seed fake data when NODE_ENV=production. Use `npm run setup:season` instead.");
+    throw new Error("Refusing to seed fake data when NODE_ENV=production. Use `npm run setup:season -- <season.json>` instead.");
   }
-  const { season, generated } = await setupSeason(prisma);
+  const { season, generated } = await setupSeason(prisma, EXAMPLE_SEASON_CONFIG);
   console.log("Seed: season ready", generated ? { generated } : "(shifts already present)");
 
   if ((await prisma.person.count()) > 0) {

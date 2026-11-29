@@ -15,10 +15,10 @@ export async function loadCoverage(seasonId: string, from: Date, to: Date, minMe
     orderBy: [{ startsAt: "asc" }, { name: "asc" }],
   });
   const signups = await prisma.signup.findMany({
-    where: { shiftId: { in: shifts.filter((s) => s.type === "WORK_SHIFT").map((s) => s.id) } },
+    where: { shiftId: { in: shifts.map((s) => s.id) } },
     select: { personId: true, shiftId: true, subteamId: true, status: true, person: { select: { kind: true, active: true } } },
   });
-  const ruleShifts: RuleShift[] = shifts.map((s) => ({ id: s.id, localDate: formatDateOnly(s.localDate), type: s.type, status: s.status }));
+  const ruleShifts: RuleShift[] = shifts.map((s) => ({ id: s.id, localDate: formatDateOnly(s.localDate), status: s.status }));
   const ruleSignups: CoverageSignup[] = signups.map((s) => ({
     personId: s.personId,
     personKind: s.person.kind,

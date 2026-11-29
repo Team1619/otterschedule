@@ -13,9 +13,11 @@ const season = {
   minShiftsPerWeek: "3",
   leadMinShiftsPerWeek: "4",
   maxShiftsPerWeek: "7",
-  requireTueOrThu: true,
+  requiredWeekdays: [2, 4],
   minCalendarShiftsForWeeklyCheck: "5",
   lateDropWindowHours: "24",
+  reminderTime: "18:00",
+  deadlineReminderDays: "3",
 };
 
 const errorsOf = (r: { ok: boolean; errors?: string[] }) => (r.ok ? [] : r.errors!).join(" | ");
@@ -38,12 +40,20 @@ describe("season settings", () => {
     expect(errorsOf(validateSeason({ ...season, minMentorsPerShift: "0" }))).toMatch(/mentors/i);
     expect(validateSeason({ ...season, minShiftsPerWeek: "three" }).ok).toBe(false);
   });
+
+  it("takes any set of required weekdays, sorted and without repeats, and checks the reminder time", () => {
+    const r = validateSeason({ ...season, requiredWeekdays: ["4", "1", "4"] });
+    expect(r.ok && r.data.requiredWeekdays).toEqual([1, 4]);
+    expect(validateSeason({ ...season, requiredWeekdays: [] }).ok).toBe(true);
+    expect(validateSeason({ ...season, requiredWeekdays: ["7"] }).ok).toBe(false);
+    expect(validateSeason({ ...season, reminderTime: "6pm" }).ok).toBe(false);
+  });
 });
 
 describe("templates", () => {
   const evening = {
     name: "Weekday evening",
-    type: "WORK_SHIFT",
+
     weekdays: ["5", "1", "2", "4", "1"],
     startTime: "18:00",
     endTime: "21:00",
@@ -64,9 +74,6 @@ describe("templates", () => {
     expect(validateTemplate({ ...evening, weekdays: ["7"] }).ok).toBe(false);
   });
 
-  it("refuses any type other than a work shift (leads meetings are not in the app)", () => {
-    expect(validateTemplate({ ...evening, type: "LEADS_MEETING" }).ok).toBe(false);
-  });
 });
 
 describe("special dates", () => {

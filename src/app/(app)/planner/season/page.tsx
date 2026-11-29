@@ -1,6 +1,6 @@
 import { ActionForm, Field, inputClass } from "@/components/action-form";
 import { BackLink } from "@/components/back-link";
-import { formatDateOnly, zonedDate } from "@/lib/dates";
+import { formatDateOnly, WEEKDAYS, zonedDate } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { updateSeason } from "../actions";
@@ -50,10 +50,25 @@ export default async function SeasonSettingsPage() {
             s.minCalendarShiftsForWeeklyCheck,
           )}
           {num("lateDropWindowHours", "Late-drop window (hours before a shift)", s.lateDropWindowHours)}
-          <label className="flex min-h-11 items-center gap-2 sm:col-span-2">
-            <input name="requireTueOrThu" type="checkbox" defaultChecked={s.requireTueOrThu} className="size-5" />
-            <span>Members need a Tuesday or Thursday shift each week</span>
-          </label>
+          <fieldset className="sm:col-span-2" data-testid="required-weekdays">
+            <legend className="mb-1">Members need a shift on one of these days each week</legend>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <label key={d} className="flex min-h-11 items-center gap-1 rounded-md border border-border px-3">
+                  <input type="checkbox" name="requiredWeekdays" value={d} defaultChecked={s.requiredWeekdays.includes(d)} />
+                  {WEEKDAYS[d]}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">Leave all unticked to turn this rule off.</p>
+          </fieldset>
+        </fieldset>
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-2 font-medium">Slack reminders</legend>
+          <Field label="Send at" hint="Team time">
+            <input name="reminderTime" type="time" defaultValue={s.reminderTime} required className={inputClass} />
+          </Field>
+          {num("deadlineReminderDays", "Signup reminder, days before the deadline", s.deadlineReminderDays)}
         </fieldset>
       </ActionForm>
     </section>

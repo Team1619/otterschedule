@@ -4,8 +4,6 @@
  */
 import { addDays, formatDateOnly, weekdayOf, zonedTimeToUtc } from "@/lib/dates";
 
-/** Leads meetings were taken out of the app (Nov 23, 2026): every shift is a work shift. */
-export type ShiftType = "WORK_SHIFT" | "LEADS_MEETING";
 export type ShiftCode = "M" | "A" | "E";
 export type Meal = "LUNCH" | "DINNER";
 
@@ -20,7 +18,6 @@ export interface SeasonForPlan {
 export interface TemplateForPlan {
   id: string;
   name: string;
-  type: ShiftType;
   weekdays: number[];
   startTime: string;
   endTime: string;
@@ -43,7 +40,6 @@ export interface SpecialDateForPlan {
 
 /** The details the generator owns on a shift. */
 export interface ShiftDetails {
-  type: ShiftType;
   name: string;
   startLocal: string;
   endLocal: string;
@@ -80,7 +76,7 @@ export function planSeason(
   for (const s of specialDates) {
     if (s.type !== "EXCEPTION") markers.set(formatDateOnly(s.date), s);
   }
-  const work = templates.filter((t) => t.type === "WORK_SHIFT");
+  const work = templates;
 
   const at = (localDate: string, time: string) => zonedTimeToUtc(localDate, time, season.timeZone);
   const out: PlannedShift[] = [];
@@ -99,7 +95,6 @@ export function planSeason(
         templateId: t.id,
         specialDateId: null,
         localDate,
-        type: t.type,
         name: t.name,
         startLocal: t.startTime,
         endLocal: t.endTime,
@@ -120,7 +115,7 @@ export function planSeason(
       templateId: null,
       specialDateId: s.id,
       localDate,
-      type: "WORK_SHIFT",
+
       name: s.label,
       startLocal: s.startTime,
       endLocal: s.endTime,
@@ -174,7 +169,6 @@ const sameList = <T,>(a: T[], b: T[]) => a.length === b.length && [...a].sort().
 
 export function detailsOf(s: ShiftDetails): ShiftDetails {
   return {
-    type: s.type,
     name: s.name,
     startLocal: s.startLocal,
     endLocal: s.endLocal,
@@ -187,7 +181,6 @@ export function detailsOf(s: ShiftDetails): ShiftDetails {
 
 export function sameDetails(a: ShiftDetails, b: ShiftDetails): boolean {
   return (
-    a.type === b.type &&
     a.name === b.name &&
     a.startLocal === b.startLocal &&
     a.endLocal === b.endLocal &&

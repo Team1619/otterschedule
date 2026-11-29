@@ -45,7 +45,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const core = subteams.filter((s): s is { id: string; name: string; targets: MemberTargets } => s.targets !== null);
   const subteam = subteams.find((s) => s.id === sp.subteam) ?? null;
   const { shifts, coverage } = await loadCoverage(season.id, days[0], days[6], season.minMentorsPerShift);
-  const work = shifts.filter((s) => s.type === "WORK_SHIFT");
+  const work = shifts;
   const href = (week: Date) => `/coverage?week=${iso(week)}${subteam ? `&subteam=${subteam.id}` : ""}`;
 
   return (
@@ -242,7 +242,7 @@ async function MemberGaps({
 }) {
   if (core.length === 0) return null;
   const { shifts, coverage } = await loadSeasonCoverage(seasonId, iso(startDate), iso(endDate), min);
-  const upcoming = shifts.filter((s) => s.type === "WORK_SHIFT" && s.status === "OPEN" && !hasStarted(s.startsAt));
+  const upcoming = shifts.filter((s) => s.status === "OPEN" && !hasStarted(s.startsAt));
   const bySubteam = core.map((t) => ({
     ...t,
     gaps: upcoming

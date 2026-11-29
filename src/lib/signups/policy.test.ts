@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cleanNote, parseReason, refuseSignup, type PolicyPerson, type PolicyShift } from "./policy";
 
 const now = new Date("2027-01-20T12:00:00Z");
-const shift: PolicyShift = { type: "WORK_SHIFT", status: "OPEN", seasonId: "s27", startsAt: new Date("2027-01-26T01:00:00Z") };
+const shift: PolicyShift = { status: "OPEN", seasonId: "s27", startsAt: new Date("2027-01-26T01:00:00Z") };
 const member: PolicyPerson = { kind: "MEMBER", active: true, subteams: [{ id: "fab", seasonId: "s27" }, { id: "drive", seasonId: "s27" }] };
 
 describe("signup policy", () => {
@@ -19,8 +19,7 @@ describe("signup policy", () => {
     expect(refuseSignup(member, shift, "fab", "PLANNED", now)).toMatch(/Already/);
   });
 
-  it("refuses leads meetings, cancelled shifts and started shifts", () => {
-    expect(refuseSignup(member, { ...shift, type: "LEADS_MEETING" }, "fab", null, now)).toMatch(/leads meetings/);
+  it("refuses cancelled shifts and started shifts", () => {
     expect(refuseSignup(member, { ...shift, status: "CANCELLED" }, "fab", null, now)).toMatch(/cancelled/);
     expect(refuseSignup(member, { ...shift, startsAt: now }, "fab", null, now)).toMatch(/started/);
   });

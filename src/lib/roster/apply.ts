@@ -162,7 +162,7 @@ export async function applyRoster(
       let shiftsLeftShort = 0;
       for (const shiftId of touchedShifts) {
         const shift = await tx.shift.findUniqueOrThrow({ where: { id: shiftId }, include: { season: true } });
-        if (shift.type !== "WORK_SHIFT" || shift.status !== "OPEN") continue;
+        if (shift.status !== "OPEN") continue;
         const mentors = await tx.signup.count({
           where: { shiftId, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: "MENTOR", active: true } },
         });

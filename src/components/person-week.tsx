@@ -32,7 +32,7 @@ interface Season {
   minShiftsPerWeek: number;
   leadMinShiftsPerWeek: number;
   maxShiftsPerWeek: number;
-  requireTueOrThu: boolean;
+  requiredWeekdays: number[];
   minCalendarShiftsForWeeklyCheck: number;
   signupDeadline: Date;
 }
@@ -67,7 +67,7 @@ export async function PersonWeek({
     where: { seasonId: season.id, localDate: { gte: days[0], lte: days[6] } },
     orderBy: [{ startsAt: "asc" }, { name: "asc" }],
   });
-  const workIds = shifts.filter((s) => s.type === "WORK_SHIFT").map((s) => s.id);
+  const workIds = shifts.map((s) => s.id);
   // This person's own signups in full (their reason is theirs to see, or a planner's).
   const own = await prisma.signup.findMany({
     where: { shiftId: { in: workIds }, personId: person.id },
@@ -122,7 +122,7 @@ export async function PersonWeek({
     shiftId: s.shiftId,
     status: s.status,
   }));
-  const ruleShifts = shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), type: s.type, status: s.status }));
+  const ruleShifts = shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), status: s.status }));
   const summary = checkWeek(
     {
       id: person.id,
@@ -203,7 +203,7 @@ export async function PersonWeek({
       <ol className="space-y-3">
         {days.map((d) => {
           const list = shifts.filter(
-            (s) => iso(s.localDate) === iso(d) && s.type === "WORK_SHIFT",
+            (s) => iso(s.localDate) === iso(d),
           );
           return (
             <li key={iso(d)} data-date={iso(d)}>

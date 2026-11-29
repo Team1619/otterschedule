@@ -4,11 +4,11 @@ import { mealCounts, type MealShift } from "./meals";
 
 const sat = "2027-01-30";
 const shifts: MealShift[] = [
-  { id: "satM", localDate: sat, type: "WORK_SHIFT", status: "OPEN", meals: ["LUNCH"] },
-  { id: "satA", localDate: sat, type: "WORK_SHIFT", status: "OPEN", meals: ["LUNCH"] },
-  { id: "satE", localDate: sat, type: "WORK_SHIFT", status: "OPEN", meals: ["DINNER"] },
-  { id: "sunA", localDate: "2027-01-31", type: "WORK_SHIFT", status: "OPEN", meals: [] },
-  { id: "sunE", localDate: "2027-01-31", type: "WORK_SHIFT", status: "CANCELLED", meals: ["DINNER"] },
+  { id: "satM", localDate: sat, status: "OPEN", meals: ["LUNCH"] },
+  { id: "satA", localDate: sat, status: "OPEN", meals: ["LUNCH"] },
+  { id: "satE", localDate: sat, status: "OPEN", meals: ["DINNER"] },
+  { id: "sunA", localDate: "2027-01-31", status: "OPEN", meals: [] },
+  { id: "sunE", localDate: "2027-01-31", status: "CANCELLED", meals: ["DINNER"] },
 ];
 const su = (personId: string, shiftId: string, kind: CoverageSignup["personKind"] = "MEMBER", over: Partial<CoverageSignup> = {}): CoverageSignup => ({
   personId, personKind: kind, personActive: true, shiftId, subteamId: "fab", status: "PLANNED", ...over,

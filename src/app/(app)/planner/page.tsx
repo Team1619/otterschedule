@@ -5,19 +5,22 @@ import { prisma } from "@/lib/db";
 import { formatLongDate } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
+import { getTeam } from "@/lib/team";
+import { teamLabel } from "@/lib/team-config";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlannerPage() {
   await requirePlanner();
-  const season = await getActiveSeason();
-  if (!season) return <p>No active season yet.</p>;
+  const [season, team] = await Promise.all([getActiveSeason(), getTeam()]);
+  if (!season) return <p>No active season yet. Set one up with <code>npm run setup:season</code>.</p>;
   const [work, special, changes] = await Promise.all([
-    prisma.shiftTemplate.count({ where: { seasonId: season.id, type: "WORK_SHIFT" } }),
+    prisma.shiftTemplate.count({ where: { seasonId: season.id } }),
     prisma.specialDate.count({ where: { seasonId: season.id } }),
     computeChanges(prisma, season.id).then(changeCount),
   ]);
   const sections = [
+    { href: "/planner/team", title: "Team", detail: `${teamLabel(team)}: name, number and brand color` },
     { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups" },
     { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV" },
     { href: "/planner/subteams", title: "Subteams", detail: "Slack channels and technical subteams" },

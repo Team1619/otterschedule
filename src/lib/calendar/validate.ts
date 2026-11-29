@@ -58,9 +58,11 @@ export const seasonSchema = z
     minShiftsPerWeek: intIn(0, 20),
     leadMinShiftsPerWeek: intIn(0, 20),
     maxShiftsPerWeek: intIn(1, 30),
-    requireTueOrThu: z.boolean(),
+    requiredWeekdays: z.array(intIn(0, 6)).transform((d) => [...new Set(d)].sort()),
     minCalendarShiftsForWeeklyCheck: intIn(0, 30),
     lateDropWindowHours: intIn(0, 168),
+    reminderTime: time,
+    deadlineReminderDays: intIn(0, 60),
   })
   .superRefine((s, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -83,7 +85,6 @@ export function validateSeason(input: unknown): Result<SeasonInput> {
 export const templateSchema = z
   .object({
     name: z.string().trim().min(1, "Required.").max(80),
-    type: z.literal("WORK_SHIFT").default("WORK_SHIFT"),
     weekdays: z.array(intIn(0, 6)).min(1, "Pick at least one day."),
     startTime: time,
     endTime: time,

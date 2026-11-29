@@ -19,7 +19,7 @@ async function insert(personId: string, date: string, code: string, subteamId: s
     db.query(
       `insert into "Signup" (id, "personId", "shiftId", "subteamId", "createdById", status, reason, "reasonNote", "updatedAt")
        select gen_random_uuid()::text, $1, s.id, $4, $1, $5, $6, $7, now() from "Shift" s
-       where s."localDate" = $2 and s.code = $3 and s.type = 'WORK_SHIFT'`,
+       where s."localDate" = $2 and s.code = $3`,
       [personId, date, code, subteamId, extra.status ?? "PLANNED", extra.reason ?? null, extra.note ?? null],
     ),
   );

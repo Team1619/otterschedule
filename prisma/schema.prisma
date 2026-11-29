@@ -1,6 +1,6 @@
 // OtterSchedule data model.
 // Core entities: Person, QualificationGrant, Season, ShiftTemplate, SpecialDate, Shift,
-// Subteam, Signup. Supporting tables: SubteamMembership, AuditLog, and Better Auth's
+// Subteam, Signup. Supporting tables: TeamSettings, SubteamMembership, AuditLog, and Better Auth's
 // own tables (User, Session, Account, Verification). Better Auth's User is linked to Person,
 // not merged with it: the roster (Person) decides who may sign in.
 // Not stored by design: mentor targets per subteam, YPP status.
@@ -49,13 +49,6 @@ enum SignupReason {
   SICK
   LATE
   CONFLICT
-}
-
-/// Leads meetings were taken out of the app; every shift is a WORK_SHIFT.
-/// The type stays so the rules' work-shift checks keep a single, explicit test.
-enum ShiftType {
-  WORK_SHIFT
-  LEADS_MEETING
 }
 
 enum ShiftStatus {
@@ -142,6 +135,24 @@ model QualificationGrant {
 }
 
 // ---------------------------------------------------------------------------
+// Team
+// ---------------------------------------------------------------------------
+
+/// The team running this instance. One row (id 1), edited by planners on Planner -> Team.
+/// Until it is saved the app uses TEAM_NUMBER, TEAM_NAME and TEAM_COLOR from the environment.
+model TeamSettings {
+  id         Int     @id @default(1)
+  /// FRC team number, if any. Shown as "Team 1619".
+  teamNumber Int?
+  /// The team's name, e.g. "Up-A-Creek Robotics".
+  teamName   String
+  /// Brand color, "#rrggbb": the seed for the app's color scheme.
+  brandColor String  @default("#6750A4")
+
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
 // Season and calendar
 // ---------------------------------------------------------------------------
 
@@ -150,7 +161,7 @@ model Season {
   id             String   @id @default(cuid())
   name           String   @unique
   isActive       Boolean  @default(false)
-  timeZone       String   @default("America/Denver")
+  timeZone       String
   kickoff        DateTime @db.Date
   startDate      DateTime @db.Date
   endDate        DateTime @db.Date
@@ -162,10 +173,16 @@ model Season {
   minShiftsPerWeek                Int     @default(3)
   leadMinShiftsPerWeek            Int     @default(4)
   maxShiftsPerWeek                Int     @default(7)
-  requireTueOrThu                 Boolean @default(true)
+  /// 0 = Sunday ... 6 = Saturday. Members need a shift on at least one of these days each
+  /// week (when the week's calendar has one). Empty turns the rule off.
+  requiredWeekdays                Int[]   @default([2, 4])
   /// Weekly member checks are skipped in weeks with fewer shifts than this on the calendar.
   minCalendarShiftsForWeeklyCheck Int     @default(5)
   lateDropWindowHours             Int     @default(24)
+  /// Slack reminders go out at this local time ("HH:MM").
+  reminderTime                    String  @default("18:00")
+  /// The signup-deadline reminder goes out this many days before the deadline.
+  deadlineReminderDays            Int     @default(3)
 
   subteams       Subteam[]
   templates      ShiftTemplate[]
@@ -177,13 +194,12 @@ model Season {
   updatedAt DateTime @updatedAt
 }
 
-/// Generates shifts across the season. Times are America/Denver wall clock, "HH:MM".
+/// Generates shifts across the season. Times are the season's local wall clock, "HH:MM".
 model ShiftTemplate {
   id        String     @id @default(cuid())
   seasonId  String
   season    Season     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   name      String
-  type      ShiftType  @default(WORK_SHIFT)
   /// 0 = Sunday ... 6 = Saturday.
   weekdays  Int[]
   startTime String
@@ -228,7 +244,6 @@ model Shift {
   /// Set for the one-off shift of an EXCEPTION special date.
   specialDateId  String?        @unique
   specialDate    SpecialDate?   @relation(fields: [specialDateId], references: [id], onDelete: SetNull)
-  type           ShiftType      @default(WORK_SHIFT)
   name           String
   localDate      DateTime       @db.Date
   startLocal     String

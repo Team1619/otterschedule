@@ -32,6 +32,7 @@ manager. Never commit it.
 | `ROSTER_EMAIL_DOMAIN` | `example.org` (your team's Google Workspace domain) |
 | `SLACK_WEBHOOK_PLANNERS` | blank disables planner alerts |
 | `REMINDERS` | set to `off` to stop the Slack reminders; otherwise on |
+| `TEAM_NUMBER`, `TEAM_NAME`, `TEAM_COLOR` | starting values for Planner → Team (number optional, color `#rrggbb`) |
 
 Do not set `DEV_LOGIN`: the server refuses to start if `DEV_LOGIN=true` in production.
 
@@ -41,11 +42,13 @@ Do not set `DEV_LOGIN`: the server refuses to start if `DEV_LOGIN=true` in produ
 git clone <repo> /opt/otterschedule && cd /opt/otterschedule
 cp .env.production.example .env        # then edit .env
 docker compose -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.prod.yml exec app npx tsx scripts/setup-season.ts
+docker compose -f docker-compose.prod.yml exec -T app npx tsx scripts/setup-season.ts - < season.json
 ```
 
-`setup-season` creates the 2026–27 season, its subteams, shift templates and
-special dates, and generates the shifts. It creates no people.
+`setup-season` reads your season config file (see [config/README.md](config/README.md); start from
+`config/examples/team-1619/season.json`), creates the season, its subteams, shift templates and
+special dates, and generates the shifts. It creates no people. Re-running it with the same file
+changes nothing; a file with a new season name starts the next season.
 
 Then import the roster. The first import must come from the command line, because nobody can
 sign in until the roster exists; it creates the first planners. Mark at least one mentor as a
@@ -138,8 +141,9 @@ does not match the host, which is its protection against cross-site requests.
 ## Slack reminders
 
 The app itself checks every 10 minutes (no cron needed) and posts to each subteam's channel
-that has a webhook: at 6 pm three days before the signup deadline (how many have not signed
-up, no names), and at 6 pm the evening before each meeting day (that day's headcounts). Each
+that has a webhook: at the season's reminder time (default 6 pm) a set number of days (default
+three) before the signup deadline (how many have not signed up, no names), and at the same time
+the day before each meeting day (that day's headcounts). Both are on Planner → Season settings. Each
 reminder is recorded when sent, so restarts never repeat one.
 
 ## Logs

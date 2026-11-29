@@ -25,7 +25,7 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
   const today = zonedDate(now, season.timeZone);
   const timeNow = new Intl.DateTimeFormat("en-GB", { timeZone: season.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
   const shifts = await prisma.shift.findMany({
-    where: { seasonId: season.id, type: "WORK_SHIFT", status: "OPEN", startsAt: { gt: now } },
+    where: { seasonId: season.id, status: "OPEN", startsAt: { gt: now } },
     select: { id: true, localDate: true, name: true, startLocal: true },
   });
   const signups = await prisma.signup.findMany({
@@ -36,6 +36,8 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
     today,
     timeNow,
     signupDeadline: zonedDate(season.signupDeadline, season.timeZone),
+    sendAt: season.reminderTime,
+    deadlineDaysBefore: season.deadlineReminderDays,
     appUrl: appUrl(),
     subteams: subteams.map((t) => ({ id: t.id, name: t.name, webhook: t.slackWebhookUrl!, members: t.memberships.map((m) => m.personId) })),
     shifts: shifts.map((s) => ({ ...s, localDate: formatDateOnly(s.localDate) })),

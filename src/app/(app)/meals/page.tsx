@@ -22,7 +22,7 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
   const days = [0, 1, 2, 3].flatMap((w) => weekDays(addDays(first, 7 * w)));
   const { shifts, ruleSignups } = await loadCoverage(season.id, days[0], days.at(-1)!, season.minMentorsPerShift);
   const counts = mealCounts(
-    shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), type: s.type, status: s.status, meals: s.meals })),
+    shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), status: s.status, meals: s.meals })),
     ruleSignups,
   );
   const dates = [...counts.keys()].sort();

@@ -81,7 +81,7 @@ test("a planner cancels, reopens and resets one shift", async ({ page }) => {
   // Whatever happens, leave Fri Feb 5 open and untouched for the other tests.
   const restore = () =>
     withDb((db) =>
-      db.query(`update "Shift" set status = 'OPEN', "manualOverride" = false where "localDate" = '2027-02-05' and type = 'WORK_SHIFT'`),
+      db.query(`update "Shift" set status = 'OPEN', "manualOverride" = false where "localDate" = '2027-02-05'`),
     );
   await restore();
   try {

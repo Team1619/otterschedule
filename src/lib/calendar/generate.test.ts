@@ -31,7 +31,7 @@ const season = { startDate: SEASON.startDate, endDate: SEASON.endDate, timeZone:
 const plan = planSeason(season, templates, specials);
 
 const on = (date: string, p: PlannedShift[] = plan) => p.filter((s) => s.localDate === date);
-const work = (date: string, p: PlannedShift[] = plan) => on(date, p).filter((s) => s.type === "WORK_SHIFT");
+const work = (date: string, p: PlannedShift[] = plan) => on(date, p);
 const names = (list: PlannedShift[]) => list.map((s) => s.name).sort();
 const SATURDAY_WORK = ["Saturday afternoon", "Saturday evening", "Saturday morning"];
 
@@ -49,8 +49,7 @@ describe("planSeason: the 2026–27 calendar", () => {
     expect(on("2027-01-27")).toHaveLength(0);
   });
 
-  it("has only work shifts: leads meetings are not in the app", () => {
-    expect(plan.every((s) => s.type === "WORK_SHIFT")).toBe(true);
+  it("plans one weekday evening on a Monday", () => {
     expect(on("2027-01-25").map((s) => s.name)).toEqual(["Weekday evening"]); // a Monday
   });
 
@@ -127,7 +126,7 @@ describe("planSeason: the 2026–27 calendar", () => {
     };
     const p = planSeason(season, templates, [...specials, exception]);
     expect(on("2027-04-08", p)).toHaveLength(1);
-    expect(on("2027-04-08", p)[0]).toMatchObject({ key: "exception:ex1", name: "Pit crew prep", type: "WORK_SHIFT" });
+    expect(on("2027-04-08", p)[0]).toMatchObject({ key: "exception:ex1", name: "Pit crew prep" });
   });
 
   it("gives every planned shift a unique key", () => {
@@ -160,7 +159,7 @@ describe("reconcile", () => {
 
   it("deletes an unplanned shift without signups and cancels one with signups, even if only dropped", () => {
     const existing = asExisting(plan);
-    const target = existing.filter((s) => s.localDate === "2027-02-22" && s.type === "WORK_SHIFT");
+    const target = existing.filter((s) => s.localDate === "2027-02-22");
     expect(target).toHaveLength(1);
     // Mark Mon Feb 22 as No meeting.
     const closed = [...specials, { ...specials[0], id: "nm", date: parseDateOnly("2027-02-22"), type: "NO_MEETING" as const }];
@@ -183,7 +182,7 @@ describe("reconcile", () => {
 
   it("reopens a shift the generator cancelled when it is planned again", () => {
     const existing = asExisting(plan);
-    const s = existing.find((x) => x.localDate === "2027-02-22" && x.type === "WORK_SHIFT")!;
+    const s = existing.find((x) => x.localDate === "2027-02-22")!;
     s.status = "CANCELLED";
     s.signupCount = 2;
     const r = reconcile(plan, existing, BEFORE_SEASON);
@@ -192,7 +191,7 @@ describe("reconcile", () => {
 
   it("keeps a manual override while the shift is planned, but not against a No meeting marker", () => {
     const existing = asExisting(plan);
-    const s = existing.find((x) => x.localDate === "2027-02-22" && x.type === "WORK_SHIFT")!;
+    const s = existing.find((x) => x.localDate === "2027-02-22")!;
     s.manualOverride = true;
     s.endLocal = "20:00";
     const later = templates.map((t) => (t.name === "Weekday evening" ? { ...t, startTime: "18:30" } : t));

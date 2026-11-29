@@ -29,7 +29,7 @@ describe("Star Chart CSV", () => {
 });
 
 describe("skill gaps", () => {
-  const shift = { id: "sat", localDate: "2027-01-30", type: "WORK_SHIFT" as const, status: "OPEN" as const };
+  const shift = { id: "sat", localDate: "2027-01-30", status: "OPEN" as const };
   const su = (personId: string, over: Partial<CoverageSignup> = {}): CoverageSignup => ({
     personId, personKind: "MEMBER", personActive: true, shiftId: "sat", subteamId: "any", status: "PLANNED", ...over,
   });

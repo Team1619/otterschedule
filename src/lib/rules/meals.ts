@@ -11,7 +11,6 @@ export type Meal = "LUNCH" | "DINNER";
 export interface MealShift {
   id: string;
   localDate: string;
-  type: "WORK_SHIFT" | "LEADS_MEETING";
   status: "OPEN" | "CANCELLED";
   meals: Meal[];
 }

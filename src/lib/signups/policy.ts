@@ -10,7 +10,6 @@
  */
 
 export interface PolicyShift {
-  type: "WORK_SHIFT" | "LEADS_MEETING";
   status: "OPEN" | "CANCELLED";
   seasonId: string;
   startsAt: Date;
@@ -24,7 +23,6 @@ export interface PolicyPerson {
 }
 
 export function refuseShift(shift: PolicyShift, now: Date): string | null {
-  if (shift.type === "LEADS_MEETING") return "Nobody signs up for leads meetings.";
   if (shift.status === "CANCELLED") return "This shift is cancelled.";
   if (shift.startsAt.getTime() <= now.getTime()) return "This shift has already started.";
   return null;

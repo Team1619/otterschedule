@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (!subteam) return new Response("Not found", { status: 404 });
 
   const signups = await prisma.signup.findMany({
-    where: { subteamId, status: { in: ["PLANNED", "ATTENDED"] }, person: { active: true }, shift: { status: "OPEN", type: "WORK_SHIFT" } },
+    where: { subteamId, status: { in: ["PLANNED", "ATTENDED"] }, person: { active: true }, shift: { status: "OPEN" } },
     select: {
       person: { select: { displayName: true, kind: true } },
       shift: { select: { name: true, localDate: true, startLocal: true, endLocal: true, startsAt: true } },

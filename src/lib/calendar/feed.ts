@@ -1,6 +1,8 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { getTeam } from "@/lib/team";
+import { teamLabel } from "@/lib/team-config";
 import { buildFeed, type FeedEvent } from "./ical";
 
 /** A new calendar token: 32 random bytes, URL-safe (43 characters). */
@@ -41,7 +43,7 @@ export async function feedForToken(token: string): Promise<string | null> {
     where: {
       personId: person.id,
       status: { in: ["PLANNED", "ATTENDED"] },
-      shift: { status: "OPEN", type: "WORK_SHIFT", season: { isActive: true } },
+      shift: { status: "OPEN", season: { isActive: true } },
     },
     select: {
       shiftId: true,
@@ -51,17 +53,18 @@ export async function feedForToken(token: string): Promise<string | null> {
     },
   });
 
+  const team = teamLabel(await getTeam());
   const later = (a: Date, b: Date) => (a > b ? a : b);
   const events: FeedEvent[] = [
     ...signups.map((s) => ({
       uid: `shift-${s.shiftId}@${host()}`,
       start: s.shift.startsAt,
       end: s.shift.endsAt,
-      summary: `Team 1619: ${s.shift.name}, ${s.subteam.name}`,
+      summary: `${team}: ${s.shift.name}, ${s.subteam.name}`,
       updated: later(s.updatedAt, s.shift.updatedAt),
     })),
   ].sort((a, b) => a.start.getTime() - b.start.getTime());
-  return buildFeed("Team 1619 shifts", events);
+  return buildFeed(`${team} shifts`, events);
 }
 
 /**
@@ -80,7 +83,7 @@ async function subteamFeedForToken(token: string): Promise<string | null> {
       subteamId: subteam.id,
       status: { in: ["PLANNED", "ATTENDED"] },
       person: { active: true },
-      shift: { status: "OPEN", type: "WORK_SHIFT" },
+      shift: { status: "OPEN" },
     },
     select: {
       updatedAt: true,
@@ -108,5 +111,5 @@ async function subteamFeedForToken(token: string): Promise<string | null> {
     };
   });
   events.sort((a, b) => a.start.getTime() - b.start.getTime());
-  return buildFeed(`Team 1619 ${subteam.name}`, events);
+  return buildFeed(`${teamLabel(await getTeam())} ${subteam.name}`, events);
 }

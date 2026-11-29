@@ -62,7 +62,7 @@ export default async function EditShiftPage({ params }: { params: Promise<{ id: 
                   <input name="endLocal" type="time" defaultValue={shift.endLocal} required className={inputClass} />
                 </Field>
               </div>
-              {shift.type === "WORK_SHIFT" && (
+              {(
                 <fieldset>
                   <legend className="mb-1 text-sm font-medium">Meals served</legend>
                   <div className="flex gap-2">

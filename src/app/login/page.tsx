@@ -5,26 +5,35 @@ import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { kindLabel, roleLabel } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 import { googleEnabled } from "@/lib/google";
+import { rosterEmailDomain } from "@/lib/roster/config";
+import { getTeam } from "@/lib/team";
+import { teamLabel } from "@/lib/team-config";
 import { devSignIn } from "./actions";
 import { signInWithGoogle } from "./google-action";
 
 export const dynamic = "force-dynamic";
 
-const ERRORS: Record<string, string> = {
-  "not-on-roster":
-    "That Google account is not on the team roster, or it has been deactivated. Use your team1619.org account, or ask a planner.",
+const errors = (domain: string): Record<string, string> => ({
+  "not-on-roster": `That Google account is not on the team roster, or it has been deactivated. Use your ${domain} account, or ask a planner.`,
   google: "Google sign-in did not start. Try again.",
-};
+});
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getViewer()) redirect("/");
-  const error = ERRORS[(await searchParams).error ?? ""] ?? ((await searchParams).error ? ERRORS["not-on-roster"] : null);
+  const [team, code] = await Promise.all([getTeam(), searchParams.then((p) => p.error)]);
+  const domain = rosterEmailDomain();
+  const ERRORS = errors(domain);
+  const error = ERRORS[code ?? ""] ?? (code ? ERRORS["not-on-roster"] : null);
 
   return (
     <main className="mx-auto max-w-md space-y-6 px-4 py-10">
       <div>
         <h1 className="text-2xl font-semibold">OtterSchedule</h1>
-        <p className="text-muted-foreground">Sign in with your team1619.org Google account.</p>
+        <p className="text-muted-foreground" data-testid="login-team">
+          {teamLabel(team)}
+          {team.teamNumber ? ` · ${team.teamName}` : ""}
+        </p>
+        <p className="text-muted-foreground">Sign in with your {domain} Google account.</p>
       </div>
       {error && (
         <p role="alert" className="rounded-md border border-danger/60 px-3 py-2 text-sm" data-testid="login-error">

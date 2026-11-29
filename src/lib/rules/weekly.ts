@@ -1,18 +1,15 @@
 /**
  * Member weekly checks, per Mon–Sun week:
  * - fewer than the minimum (3; 4 for leads and assistant leads);
- * - no Tuesday or Thursday shift;
+ * - no shift on any of the season's required weekdays (by default Tuesday or Thursday);
  * - more than the maximum (soft warning).
  * Skipped in weeks with fewer shifts on the calendar than the season threshold (5), such as
- * the Duluth travel week. The Tue/Thu check applies only when the week's calendar has a Tue
- * or Thu shift (kickoff week does not). Mentors and volunteers are never checked.
+ * the Duluth travel week. The weekday check applies only when the week's calendar has a shift
+ * on one of those days (kickoff week may not). Mentors and volunteers are never checked.
  */
-import { parseDateOnly, weekdayOf } from "@/lib/dates";
+import { parseDateOnly, weekdayList, weekdayOf } from "@/lib/dates";
 import { mondayOf } from "@/lib/calendar/weeks";
 import { counts, countsAsShift, type RuleShift, type RuleSignup, type Thresholds, type Warning } from "./types";
-
-const TUE = 2;
-const THU = 4;
 
 export const weekOf = (localDate: string) => mondayOf(parseDateOnly(localDate)).toISOString().slice(0, 10);
 
@@ -56,10 +53,15 @@ export function checkWeek(
       message: `${planned} of the ${min} shifts a week${person.isLeadOrAssistant ? " leads need" : " needed"}.`,
     });
   }
-  const isTueThu = (localDate: string) => [TUE, THU].includes(weekdayOf(parseDateOnly(localDate)));
-  if (t.requireTueOrThu && inWeek.some((s) => isTueThu(s.localDate))) {
-    if (!mine.some((s) => isTueThu(byId.get(s.shiftId)!.localDate))) {
-      summary.warnings.push({ rule: "TUE_OR_THU", scope: week, shortBy: 1, message: "No Tuesday or Thursday shift this week." });
+  const onRequiredDay = (localDate: string) => t.requiredWeekdays.includes(weekdayOf(parseDateOnly(localDate)));
+  if (t.requiredWeekdays.length > 0 && inWeek.some((s) => onRequiredDay(s.localDate))) {
+    if (!mine.some((s) => onRequiredDay(byId.get(s.shiftId)!.localDate))) {
+      summary.warnings.push({
+        rule: "REQUIRED_WEEKDAY",
+        scope: week,
+        shortBy: 1,
+        message: `No ${weekdayList(t.requiredWeekdays)} shift this week.`,
+      });
     }
   }
   if (planned > t.maxShiftsPerWeek) {

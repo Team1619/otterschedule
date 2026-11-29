@@ -11,6 +11,7 @@ export default defineConfig({
     testTimeout: 30_000,
     env: {
       DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://otterschedule:otterschedule-dev@localhost:5433/otterschedule",
+      ROSTER_EMAIL_DOMAIN: process.env.ROSTER_EMAIL_DOMAIN ?? "team1619.test",
     },
   },
 });

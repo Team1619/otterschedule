@@ -5,7 +5,8 @@ export interface Thresholds {
   minShiftsPerWeek: number;
   leadMinShiftsPerWeek: number;
   maxShiftsPerWeek: number;
-  requireTueOrThu: boolean;
+  /** 0 = Sunday ... 6 = Saturday. A member needs a shift on one of these days; empty is off. */
+  requiredWeekdays: number[];
   minCalendarShiftsForWeeklyCheck: number;
 }
 
@@ -16,7 +17,6 @@ export type SignupStatus = "PLANNED" | "DROPPED" | "ATTENDED" | "NO_SHOW";
 export interface RuleShift {
   id: string;
   localDate: string; // YYYY-MM-DD
-  type: "WORK_SHIFT" | "LEADS_MEETING";
   status: "OPEN" | "CANCELLED";
 }
 
@@ -33,7 +33,7 @@ export interface RuleSignup {
 }
 
 export interface Warning {
-  rule: "TWO_MENTORS" | "WEEKLY_MINIMUM" | "TUE_OR_THU" | "WEEKLY_MAXIMUM" | "SUBTEAM_CAP";
+  rule: "TWO_MENTORS" | "WEEKLY_MINIMUM" | "REQUIRED_WEEKDAY" | "WEEKLY_MAXIMUM" | "SUBTEAM_CAP";
   message: string;
   /** Mon of the week, for weekly rules; shift id, for shift rules. */
   scope: string;
@@ -43,5 +43,5 @@ export interface Warning {
 
 export const counts = (s: { status: SignupStatus; personActive: boolean }) =>
   s.personActive && (s.status === "PLANNED" || s.status === "ATTENDED");
-/** Only open work shifts count toward anything; leads meetings and cancelled shifts never do. */
-export const countsAsShift = (s: { type: string; status: string }) => s.type === "WORK_SHIFT" && s.status === "OPEN";
+/** Only open shifts count toward anything; cancelled shifts never do. */
+export const countsAsShift = (s: { status: string }) => s.status === "OPEN";

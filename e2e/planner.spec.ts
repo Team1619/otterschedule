@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAs } from "./helpers";
 
-const PLANNER_PAGES = ["/planner", "/planner/season", "/planner/templates", "/planner/special-dates"];
+const PLANNER_PAGES = ["/planner", "/planner/season", "/planner/templates", "/planner/special-dates", "/planner/team"];
 
 test("members, member leads and ordinary mentors cannot open any planner page", async ({ page }) => {
   test.setTimeout(120_000); // 15 page loads; the dev server compiles each page on first visit
@@ -10,7 +10,7 @@ test("members, member leads and ordinary mentors cannot open any planner page", 
     for (const path of PLANNER_PAGES) {
       expect((await page.goto(path))?.status(), `${who} ${path}`).toBe(404);
       await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: /Planner|Season settings|Shift templates|Special dates/ })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: /Planner|Season settings|Shift templates|Special dates|^Team$/ })).toHaveCount(0);
     }
     await page.goto("/");
     await page.getByRole("button", { name: "Sign out" }).click();

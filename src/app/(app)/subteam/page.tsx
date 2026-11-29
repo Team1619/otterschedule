@@ -5,7 +5,7 @@ import { CopyField } from "@/components/copy-field";
 import { importStarChart, makeSubteamCalendarLink } from "./actions";
 import { skillGaps } from "@/lib/rules/skills";
 import { skillHolders } from "@/lib/skills/load";
-import { formatTime, hasStarted } from "@/lib/dates";
+import { formatTime, hasStarted, weekdayList } from "@/lib/dates";
 import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";
@@ -113,7 +113,7 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
         <h2 className="font-medium">Below the weekly minimum ({notActive.length})</h2>
         <p className="text-sm text-muted-foreground">
           Members with an upcoming week under {season.minShiftsPerWeek} shifts ({season.leadMinShiftsPerWeek} for leads)
-          {season.requireTueOrThu ? " or without a Tuesday or Thursday" : ""}.
+          {season.requiredWeekdays.length > 0 ? ` or without a ${weekdayList(season.requiredWeekdays)} shift` : ""}.
         </p>
         <ul className="mt-1 space-y-1">
           {notActive.map((x) => (
@@ -183,7 +183,7 @@ async function SkillCoverage({
     select: { importedAt: true, importedBy: { select: { displayName: true } } },
   });
   const shifts = await prisma.shift.findMany({
-    where: { id: { in: ruleShifts.map((r) => r.id) }, type: "WORK_SHIFT", status: "OPEN" },
+    where: { id: { in: ruleShifts.map((r) => r.id) }, status: "OPEN" },
     select: { id: true, name: true, localDate: true, startLocal: true, startsAt: true },
     orderBy: { startsAt: "asc" },
   });

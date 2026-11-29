@@ -15,7 +15,7 @@ async function fab() {
        where p.kind = 'MEMBER' and m."subteamId" = $1 order by (m.role = 'NONE') desc, p."displayName"`,
       [subteam.id],
     );
-    const { rows: [shift] } = await db.query(`select id from "Shift" where "localDate" = $1 and type = 'WORK_SHIFT'`, [TUE]);
+    const { rows: [shift] } = await db.query(`select id from "Shift" where "localDate" = $1`, [TUE]);
     return { subteam: subteam.id as string, tester: people[0], others: people.slice(1, 3), shift: shift.id as string };
   });
 }
@@ -57,8 +57,8 @@ test("a member sees At cap, is warned, and can sign up anyway; Repeat weekly lis
     // Repeat weekly adds capped dates anyway and lists them.
     await page.goto(`/my-shifts/repeat?from=2027-02-15`);
     await page.getByTestId("repeat-pick").getByLabel("Thu · Weekday evening").check();
-    await insert(f.others[0].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18' and type = 'WORK_SHIFT'`))).rows[0].id, f.subteam);
-    await insert(f.others[1].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18' and type = 'WORK_SHIFT'`))).rows[0].id, f.subteam);
+    await insert(f.others[0].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18'`))).rows[0].id, f.subteam);
+    await insert(f.others[1].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18'`))).rows[0].id, f.subteam);
     await page.getByTestId("repeat-pick").getByRole("button", { name: "Preview" }).click();
     await expect(page.getByTestId("over-cap")).toContainText("Over a subteam's cap (1): added anyway");
     await page.getByTestId("over-cap").locator("summary").click();

@@ -11,7 +11,7 @@ const signups: ReminderSignup[] = [
   { personId: "m", shiftId: "satM", subteamId: "fab", kind: "MENTOR" },
   { personId: "x", shiftId: "satM", subteamId: "cad", kind: "MEMBER" },
 ];
-const base = { signupDeadline: "2026-12-31", appUrl: "https://s", subteams: [fab], shifts, signups };
+const base = { signupDeadline: "2026-12-31", sendAt: "18:00", deadlineDaysBefore: 3, appUrl: "https://s", subteams: [fab], shifts, signups };
 
 describe("Slack reminders", () => {
   it("the evening before a meeting day: that day's shifts with the subteam's counts", () => {
@@ -40,5 +40,12 @@ describe("Slack reminders", () => {
     const all = fab.members.map((p) => ({ personId: p, shiftId: "satM", subteamId: "fab", kind: "MEMBER" as const }));
     expect(dueReminders({ ...base, today: "2026-12-28", timeNow: "18:00", shifts: [], signups: all })).toEqual([]);
     expect(dueReminders({ ...base, today: "2026-12-27", timeNow: "18:00", shifts: [] })).toEqual([]);
+  });
+
+  it("follows a season's own reminder time and lead days", () => {
+    const own = { ...base, sendAt: "07:30", deadlineDaysBefore: 7, shifts: [] };
+    expect(dueReminders({ ...own, today: "2026-12-24", timeNow: "07:29" })).toEqual([]);
+    expect(dueReminders({ ...own, today: "2026-12-24", timeNow: "07:30" }).map((r) => r.key)).toEqual(["deadline:fab:2026-12-24"]);
+    expect(dueReminders({ ...own, today: "2026-12-28", timeNow: "18:00" })).toEqual([]);
   });
 });

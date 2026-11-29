@@ -16,7 +16,6 @@ const shifts: RepeatShift[] = planned.map((p, i) => ({
   id: `s${i}`,
   templateId: p.templateId,
   localDate: p.localDate,
-  type: p.type,
   status: "OPEN",
   startsAt: p.startsAt,
 }));

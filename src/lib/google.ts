@@ -1,15 +1,17 @@
 /**
  * Google sign-in settings from the environment. Off unless both GOOGLE_CLIENT_ID and
- * GOOGLE_CLIENT_SECRET are set. `hd` asks Google for team1619.org accounts only; the roster
- * check is what actually decides who gets in.
+ * GOOGLE_CLIENT_SECRET are set. `hd` asks Google for accounts on the roster email domain
+ * (ROSTER_EMAIL_DOMAIN) only; the roster check is what actually decides who gets in.
  */
+import { rosterEmailDomain } from "@/lib/roster/config";
+
 type Env = Record<string, string | undefined>;
 
 export function googleConfig(env: Env = process.env) {
   const clientId = env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
-  const domain = (env.ROSTER_EMAIL_DOMAIN ?? "team1619.org").trim().toLowerCase();
+  const domain = rosterEmailDomain(env);
   return {
     clientId,
     clientSecret,

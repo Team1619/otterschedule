@@ -32,6 +32,10 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-not-a-secret-0123456789abcdef}
       DEV_LOGIN: "true"
       ROSTER_EMAIL_DOMAIN: team1619.test # fake data only
+      # The example team (config/examples/team-1619).
+      TEAM_NUMBER: "1619"
+      TEAM_NAME: Up-A-Creek Robotics
+      TEAM_COLOR: "#6f94e6"
     ports:
       - "127.0.0.1:3000:3000" # localhost only: the dev login must not be reachable from the network
     healthcheck:

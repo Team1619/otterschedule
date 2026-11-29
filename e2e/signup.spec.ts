@@ -114,7 +114,7 @@ test("a planner's edit that breaks a rule shows a warning naming it, and saves o
       const { rows } = await db.query(
         `select a.action, p."isPlanner" from "AuditLog" a join "Person" p on p.id = a."actorId"
          join "Signup" s on s.id = a."entityId" join "Shift" sh on sh.id = s."shiftId"
-         where s."personId" = $1 and sh."localDate" = '2027-02-02' and sh.type = 'WORK_SHIFT'
+         where s."personId" = $1 and sh."localDate" = '2027-02-02'
          order by a."createdAt" desc limit 1`,
         [id],
       );

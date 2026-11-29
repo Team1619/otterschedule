@@ -1,16 +1,15 @@
 /**
  * Which Slack reminders are due. Pure. Each subteam with a
  * webhook gets, in its own channel:
- * - at 6 pm, 3 days before the signup deadline: how many of its primary members have not
+ * - at the season's reminder time (default 6 pm), a set number of days (default 3) before
+ *   the signup deadline: how many of its primary members have not
  *   signed up (counts, no names);
- * - at 6 pm the evening before each meeting day: that day's shifts with the subteam's counts.
- * A reminder is due only between 6 pm and midnight of its day, so a late restart never
+ * - at the reminder time the day before each meeting day: that day's shifts with the subteam's counts.
+ * A reminder is due only between the reminder time and midnight of its day, so a late restart never
  * sends yesterday's reminder.
  */
 import { addDays, formatDateOnly, formatLongDate, formatTime, parseDateOnly } from "@/lib/dates";
 
-export const SEND_AT = "18:00";
-export const DEADLINE_DAYS_BEFORE = 3;
 
 export interface ReminderSubteam {
   id: string;
@@ -45,6 +44,10 @@ export function dueReminders(input: {
   today: string;
   timeNow: string; // HH:MM
   signupDeadline: string; // local date
+  /** Local time the reminders go out, HH:MM. */
+  sendAt: string;
+  /** The deadline reminder goes out this many days before the deadline. */
+  deadlineDaysBefore: number;
   appUrl: string;
   subteams: ReminderSubteam[];
   /** Open work shifts of the season. */
@@ -52,11 +55,11 @@ export function dueReminders(input: {
   /** Active people's planned signups. */
   signups: ReminderSignup[];
 }): Reminder[] {
-  const { today, timeNow, signupDeadline, appUrl, subteams, shifts, signups } = input;
-  if (timeNow < SEND_AT) return [];
+  const { today, timeNow, signupDeadline, sendAt, deadlineDaysBefore, appUrl, subteams, shifts, signups } = input;
+  if (timeNow < sendAt) return [];
   const out: Reminder[] = [];
 
-  const deadlineDay = formatDateOnly(addDays(parseDateOnly(signupDeadline), -DEADLINE_DAYS_BEFORE));
+  const deadlineDay = formatDateOnly(addDays(parseDateOnly(signupDeadline), -deadlineDaysBefore));
   if (today === deadlineDay) {
     const signedUp = new Set(signups.map((s) => s.personId));
     for (const t of subteams) {

@@ -24,6 +24,7 @@ const ROUTES = [
   "/planner/templates",
   "/planner/season",
   "/planner/calendar-changes",
+  "/planner/team",
 ];
 
 /** Pages and files whose address holds an id: one member's page, one shift's roster, a subteam's CSV. */

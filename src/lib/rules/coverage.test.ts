@@ -3,7 +3,7 @@ import { coverageOf, type CoverageSignup } from "./coverage";
 import { daysWithoutLead, notSignedUp, type SubteamMember } from "./subteam-checks";
 import type { RuleShift } from "./types";
 
-const shift: RuleShift = { id: "tue", localDate: "2027-01-26", type: "WORK_SHIFT", status: "OPEN" };
+const shift: RuleShift = { id: "tue", localDate: "2027-01-26", status: "OPEN" };
 const su = (personId: string, kind: CoverageSignup["personKind"], subteamId: string, over: Partial<CoverageSignup> = {}): CoverageSignup => ({
   personId, personKind: kind, personActive: true, shiftId: "tue", subteamId, status: "PLANNED", ...over,
 });
@@ -31,8 +31,7 @@ describe("coverage", () => {
     expect(c).toMatchObject({ mentors: 1, members: 1, total: 2, shortOfMentors: true });
   });
 
-  it("never flags leads meetings or cancelled shifts", () => {
-    expect(coverageOf({ ...shift, type: "LEADS_MEETING" }, [], 2).shortOfMentors).toBe(false);
+  it("never flags cancelled shifts", () => {
     expect(coverageOf({ ...shift, status: "CANCELLED" }, [], 2).shortOfMentors).toBe(false);
   });
 });
@@ -44,12 +43,11 @@ describe("lead or assistant lead present every meeting day", () => {
     { personId: "s1", kind: "MEMBER", active: true, isPrimary: true, role: "NONE" },
   ];
   const shifts: RuleShift[] = [
-    { id: "mon", localDate: "2027-01-25", type: "WORK_SHIFT", status: "OPEN" },
-    { id: "tue", localDate: "2027-01-26", type: "WORK_SHIFT", status: "OPEN" },
-    { id: "tueMeeting", localDate: "2027-01-26", type: "LEADS_MEETING", status: "OPEN" },
-    { id: "thu", localDate: "2027-01-28", type: "WORK_SHIFT", status: "CANCELLED" },
-    { id: "satM", localDate: "2027-01-30", type: "WORK_SHIFT", status: "OPEN" },
-    { id: "satE", localDate: "2027-01-30", type: "WORK_SHIFT", status: "OPEN" },
+    { id: "mon", localDate: "2027-01-25", status: "OPEN" },
+    { id: "tue", localDate: "2027-01-26", status: "OPEN" },
+    { id: "thu", localDate: "2027-01-28", status: "CANCELLED" },
+    { id: "satM", localDate: "2027-01-30", status: "OPEN" },
+    { id: "satE", localDate: "2027-01-30", status: "OPEN" },
   ];
   const at = (personId: string, shiftId: string, over: Partial<CoverageSignup> = {}): CoverageSignup => ({
     personId, personKind: "MEMBER", personActive: true, shiftId, subteamId: "any", status: "PLANNED", ...over,

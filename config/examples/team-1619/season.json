@@ -1,0 +1,241 @@
+{
+  "name": "2026–27 Build Season",
+  "timeZone": "America/Denver",
+  "kickoff": "2027-01-09",
+  "startDate": "2027-01-09",
+  "endDate": "2027-05-04",
+  "signupOpens": "2026-12-01",
+  "signupDeadline": "2026-12-31",
+  "rules": {
+    "minMentorsPerShift": 2,
+    "minShiftsPerWeek": 3,
+    "leadMinShiftsPerWeek": 4,
+    "maxShiftsPerWeek": 7,
+    "requiredWeekdays": [
+      2,
+      4
+    ],
+    "minCalendarShiftsForWeeklyCheck": 5,
+    "lateDropWindowHours": 24,
+    "reminderTime": "18:00",
+    "deadlineReminderDays": 3
+  },
+  "subteams": [
+    {
+      "name": "Hardware Design",
+      "assistantLeadRequired": true,
+      "memberTargets": {
+        "min": 2,
+        "goal": 4,
+        "optimal": 5,
+        "cap": 7
+      }
+    },
+    {
+      "name": "Assembly and Integration",
+      "assistantLeadRequired": true,
+      "memberTargets": {
+        "min": 2,
+        "goal": 4,
+        "optimal": 5,
+        "cap": 7
+      }
+    },
+    {
+      "name": "Fabrication",
+      "assistantLeadRequired": true,
+      "requiredSkills": [
+        "ProtoTRAK",
+        "Lathe",
+        "Atrump",
+        "ENCY",
+        "Knee mill",
+        "Miltronics"
+      ],
+      "memberTargets": {
+        "min": 2,
+        "goal": 4,
+        "optimal": 5,
+        "cap": 7
+      }
+    },
+    {
+      "name": "Robot Software",
+      "assistantLeadRequired": true,
+      "memberTargets": {
+        "min": 2,
+        "goal": 4,
+        "optimal": 5,
+        "cap": 7
+      }
+    },
+    {
+      "name": "Applications Software",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Construction",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Strategy",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Systems",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Administrative",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Outreach",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Engagement",
+      "assistantLeadRequired": false
+    },
+    {
+      "name": "Drive Team",
+      "assistantLeadRequired": false
+    }
+  ],
+  "templates": [
+    {
+      "name": "Weekday evening",
+      "weekdays": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "startTime": "18:00",
+      "endTime": "21:00",
+      "code": "E",
+      "meals": []
+    },
+    {
+      "name": "Saturday morning",
+      "weekdays": [
+        6
+      ],
+      "startTime": "09:00",
+      "endTime": "13:00",
+      "code": "M",
+      "meals": [
+        "LUNCH"
+      ]
+    },
+    {
+      "name": "Saturday afternoon",
+      "weekdays": [
+        6
+      ],
+      "startTime": "12:00",
+      "endTime": "17:00",
+      "code": "A",
+      "meals": [
+        "LUNCH"
+      ]
+    },
+    {
+      "name": "Saturday evening",
+      "weekdays": [
+        6
+      ],
+      "startTime": "16:00",
+      "endTime": "21:00",
+      "code": "E",
+      "meals": [
+        "DINNER"
+      ]
+    },
+    {
+      "name": "Sunday afternoon",
+      "weekdays": [
+        0
+      ],
+      "startTime": "13:00",
+      "endTime": "17:00",
+      "code": "A",
+      "meals": []
+    },
+    {
+      "name": "Sunday evening",
+      "weekdays": [
+        0
+      ],
+      "startTime": "16:00",
+      "endTime": "21:00",
+      "code": "E",
+      "meals": [
+        "DINNER"
+      ]
+    }
+  ],
+  "specialDates": [
+    {
+      "type": "FULL_DAY",
+      "from": "2027-01-10",
+      "to": "2027-01-10",
+      "label": "Sunday after kickoff"
+    },
+    {
+      "type": "FULL_DAY",
+      "from": "2027-01-18",
+      "to": "2027-01-18",
+      "label": "Martin Luther King Jr. Day"
+    },
+    {
+      "type": "FULL_DAY",
+      "from": "2027-02-12",
+      "to": "2027-02-12",
+      "label": "Non-student contact day"
+    },
+    {
+      "type": "FULL_DAY",
+      "from": "2027-02-15",
+      "to": "2027-02-15",
+      "label": "Presidents' Day"
+    },
+    {
+      "type": "NO_MEETING",
+      "from": "2027-03-02",
+      "to": "2027-03-08",
+      "label": "Lake Superior Regional"
+    },
+    {
+      "type": "FULL_DAY",
+      "from": "2027-03-15",
+      "to": "2027-03-19",
+      "label": "Spring break",
+      "mealsServed": false
+    },
+    {
+      "type": "NO_MEETING",
+      "from": "2027-04-07",
+      "to": "2027-04-10",
+      "label": "Denver Regional"
+    },
+    {
+      "type": "FULL_DAY",
+      "from": "2027-04-26",
+      "to": "2027-04-26",
+      "label": "Non-student contact day; last meeting before Worlds"
+    },
+    {
+      "type": "NO_MEETING",
+      "from": "2027-04-27",
+      "to": "2027-05-02",
+      "label": "World Championship"
+    },
+    {
+      "type": "NO_MEETING",
+      "from": "2027-05-03",
+      "to": "2027-05-03",
+      "label": ""
+    }
+  ]
+}

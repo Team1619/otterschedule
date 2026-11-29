@@ -27,7 +27,7 @@ async function signUp(personId: string, subteamId: string, date: string, code: s
     db.query(
       `insert into "Signup" (id, "personId", "shiftId", "subteamId", "createdById", status, "updatedAt")
        select gen_random_uuid()::text, $1, s.id, $2, $1, 'PLANNED', now() from "Shift" s
-       where s."localDate" = $3 and s.code = $4::"ShiftCode" and s.type = 'WORK_SHIFT' limit 1`,
+       where s."localDate" = $3 and s.code = $4::"ShiftCode" limit 1`,
       [personId, subteamId, date, code],
     ),
   );

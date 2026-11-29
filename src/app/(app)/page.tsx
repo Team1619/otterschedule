@@ -64,7 +64,7 @@ async function NextSevenDays({ personId }: { personId: string }) {
     where: {
       personId,
       status: { in: ["PLANNED", "ATTENDED"] },
-      shift: { seasonId: season.id, type: "WORK_SHIFT", localDate: { gte: parseDateOnly(today) } },
+      shift: { seasonId: season.id, localDate: { gte: parseDateOnly(today) } },
     },
     select: {
       id: true,

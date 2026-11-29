@@ -42,7 +42,7 @@ beforeAll(async () => {
   mentors = primaries.filter((m) => m.person.kind === "MENTOR" && !m.person.isPlanner).slice(0, 12).map((m) => ({ id: m.personId, subteamId: m.subteamId }));
   plannerId = primaries.find((m) => m.person.isPlanner)!.personId;
   const shift = async (date: string) =>
-    (await prisma.shift.findFirstOrThrow({ where: { localDate: new Date(`${date}T00:00:00Z`), type: "WORK_SHIFT" } })).id;
+    (await prisma.shift.findFirstOrThrow({ where: { localDate: new Date(`${date}T00:00:00Z`) } })).id;
   shiftA = await shift("2027-02-09");
   shiftB = await shift("2027-02-11");
   everyone = [...members, ...mentors].map((p) => p.id);

@@ -59,8 +59,8 @@ describe("roster import", () => {
 
   it("deactivates people missing from the file, and drops their upcoming signups", async () => {
     const leaver = original.find((p) => p.kind === "MENTOR" && !p.isPlanner)!;
-    const shift = await prisma.shift.findFirstOrThrow({ where: { seasonId, type: "WORK_SHIFT", localDate: new Date("2027-03-23T00:00:00Z") } });
-    const shift2 = await prisma.shift.findFirstOrThrow({ where: { seasonId, type: "WORK_SHIFT", localDate: new Date("2027-03-25T00:00:00Z") } });
+    const shift = await prisma.shift.findFirstOrThrow({ where: { seasonId, localDate: new Date("2027-03-23T00:00:00Z") } });
+    const shift2 = await prisma.shift.findFirstOrThrow({ where: { seasonId, localDate: new Date("2027-03-25T00:00:00Z") } });
     const subteamId = (await prisma.subteamMembership.findFirstOrThrow({ where: { personId: leaver.id, isPrimary: true } })).subteamId;
     await prisma.signup.create({ data: { id: "roster-test-1", personId: leaver.id, shiftId: shift.id, subteamId, createdById: leaver.id } });
     await prisma.signup.create({ data: { id: "roster-test-2", personId: leaver.id, shiftId: shift2.id, subteamId, createdById: leaver.id, status: "DROPPED" } });
@@ -102,7 +102,7 @@ describe("roster import", () => {
   it("someone who becomes a volunteer loses their upcoming signups; someone moved off a subteam keeps theirs under the new one", async () => {
     const members = original.filter((p) => p.kind === "MEMBER" && p.memberships.length === 1 && p.memberships[0].role === "NONE");
     const [toVolunteer, mover] = members;
-    const shift = await prisma.shift.findFirstOrThrow({ where: { seasonId, type: "WORK_SHIFT", localDate: new Date("2027-03-30T00:00:00Z") } });
+    const shift = await prisma.shift.findFirstOrThrow({ where: { seasonId, localDate: new Date("2027-03-30T00:00:00Z") } });
     const subteamOf = async (id: string) => (await prisma.subteamMembership.findFirstOrThrow({ where: { personId: id, isPrimary: true } })).subteamId;
     await prisma.signup.create({ data: { id: "roster-test-v", personId: toVolunteer.id, shiftId: shift.id, subteamId: await subteamOf(toVolunteer.id), createdById: toVolunteer.id } });
     await prisma.signup.create({ data: { id: "roster-test-m", personId: mover.id, shiftId: shift.id, subteamId: await subteamOf(mover.id), createdById: mover.id } });

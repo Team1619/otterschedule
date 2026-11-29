@@ -8,6 +8,14 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/** Weekday numbers (0 = Sunday) as words, Monday first: [4, 2] -> "Tuesday or Thursday". */
+export function weekdayList(days: number[], joiner = "or"): string {
+  const names = [...new Set(days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAY_NAMES[d]);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} ${joiner} ${names[names.length - 1]}`;
+}
 
 export function isDateOnly(s: string): boolean {
   if (!DATE_RE.test(s)) return false;

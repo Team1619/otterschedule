@@ -29,7 +29,10 @@ npm run test:e2e            # Playwright against the running dev stack
 - `src/lib/permissions.ts`: who may see and do what; every page checks on the server
 - `src/lib/signups/`, `src/lib/calendar/`, `src/lib/roster/`: signup service, season
   generator and calendar feeds, roster CSV import
-- `prisma/seed-data.ts`: the fake example roster and season
+- `src/lib/team.ts`, `src/lib/team-config.ts`: team identity (Planner → Team, env fallback)
+- `src/lib/season-config.ts`: the season config file format; `config/README.md` documents it
+- `config/examples/team-1619/`: the example team's season and team settings
+- `prisma/seed-data.ts`: the fake example roster; it loads the example season
 - `prisma/migrations/`: one squashed `init`, plus new migrations from here on. Hand-written
   CHECK constraints sit at the end of `init`; keep any new ones in migrations, as Prisma
   cannot express them.
@@ -56,8 +59,8 @@ npm run test:e2e            # Playwright against the running dev stack
 The repo is being renamed and cleaned up for an open-source release. The phased plan is in
 `internal/OTTERSCHEDULE-PLAN.md`. `internal/` is gitignored and exists only on the
 maintainer's machine, along with the archived original requirements and design notes.
-Coming up: configurable team settings (replace the hardcoded Team 1619 values), Compose
-using the published image, GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
+Done: Phase 1 (rename, license), Phase 2 (team settings, season config files). Coming up:
+Compose using the published image, GitHub Actions CI and GHCR publishing, the Material 3 UI, and docs.
 
 - Brand guidelines and logos are in `reference/` (gitignored, never commit it). Follow them for
   colors and logo use.

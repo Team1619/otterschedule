@@ -113,7 +113,6 @@ async function ruleContext(tx: Tx, personId: string, shiftIds: string[]) {
   const shifts: RuleShift[] = weekShifts.map((s) => ({
     id: s.id,
     localDate: formatDateOnly(s.localDate),
-    type: s.type,
     status: s.status,
   }));
   const ruleSignups: RuleSignup[] = signups.map((s) => ({
@@ -163,7 +162,7 @@ async function plannerWarnings(
   actor: Actor,
   confirmed: boolean,
   person: Awaited<ReturnType<typeof loadPerson>>,
-  season: { minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requireTueOrThu: boolean; minCalendarShiftsForWeeklyCheck: number },
+  season: { minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number },
   affectedShiftIds: string[],
   change: (before: RuleSignup[]) => RuleSignup[],
   cap: Warning[] = [],
@@ -222,7 +221,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
     },
   });
   const shift = s.shift;
-  if (shift.type !== "WORK_SHIFT" || shift.status !== "OPEN" || shift.startsAt.getTime() <= now.getTime()) return;
+  if (shift.status !== "OPEN" || shift.startsAt.getTime() <= now.getTime()) return;
   if (!afterDeadline(shift.season, now)) return;
   const min = shift.season.minMentorsPerShift;
 
@@ -403,7 +402,7 @@ async function repeatInputs(db: Tx | typeof prisma, personId: string, seasonId: 
   const [season, templates, shifts, specialDates] = await Promise.all([
     db.season.findUniqueOrThrow({ where: { id: seasonId } }),
     db.shiftTemplate.findMany({ where: { seasonId } }),
-    db.shift.findMany({ where: { seasonId, localDate: { gte: fromDate }, type: "WORK_SHIFT" } }),
+    db.shift.findMany({ where: { seasonId, localDate: { gte: fromDate } } }),
     db.specialDate.findMany({ where: { seasonId, date: { gte: fromDate } } }),
   ]);
   const mySignups = await db.signup.findMany({
@@ -413,7 +412,7 @@ async function repeatInputs(db: Tx | typeof prisma, personId: string, seasonId: 
   return {
     season,
     templates,
-    shifts: shifts.map((s) => ({ id: s.id, templateId: s.templateId, localDate: formatDateOnly(s.localDate), type: s.type, status: s.status, startsAt: s.startsAt })),
+    shifts: shifts.map((s) => ({ id: s.id, templateId: s.templateId, localDate: formatDateOnly(s.localDate), status: s.status, startsAt: s.startsAt })),
     specialDates: specialDates.map((s) => ({ date: formatDateOnly(s.date), type: s.type, label: s.label })),
     mySignups,
   };

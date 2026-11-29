@@ -36,14 +36,14 @@ export async function RepeatWeekly({
   backHref,
 }: {
   person: WeekPerson;
-  season: { id: string; endDate: Date; minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requireTueOrThu: boolean; minCalendarShiftsForWeeklyCheck: number };
+  season: { id: string; endDate: Date; minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number };
   from: Date;
   params: Params;
   mode: "self" | "planner";
   basePath: string;
   backHref: string;
 }) {
-  const templates = await prisma.shiftTemplate.findMany({ where: { seasonId: season.id, type: "WORK_SHIFT" } });
+  const templates = await prisma.shiftTemplate.findMany({ where: { seasonId: season.id } });
   const slots = allSlots(templates);
   const subteams = person.memberships.map((m) => m.subteam);
   const primary = person.memberships.find((m) => m.isPrimary)?.subteam.id ?? subteams[0]?.id ?? "";
@@ -66,7 +66,7 @@ export async function RepeatWeekly({
   if (plan && person.kind === "MEMBER") {
     const shifts = await prisma.shift.findMany({ where: { seasonId: season.id, localDate: { gte: from } } });
     const mine = await prisma.signup.findMany({ where: { personId: person.id, shiftId: { in: shifts.map((s) => s.id) } } });
-    const ruleShifts = shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), type: s.type, status: s.status }));
+    const ruleShifts = shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), status: s.status }));
     const after = [
       // Repeat weekly is refused for inactive people, so the preview treats this person as active.
       ...mine.map((s) => ({ personId: person.id, personKind: person.kind, personActive: true, shiftId: s.shiftId, status: s.status })),

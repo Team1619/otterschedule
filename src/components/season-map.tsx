@@ -79,7 +79,7 @@ export async function SeasonMap({
 }) {
   const [shifts, specialDates, mine] = await Promise.all([
     // Open shifts only: a day whose shifts are all cancelled has no meeting.
-    prisma.shift.findMany({ where: { seasonId: season.id, type: "WORK_SHIFT", status: "OPEN" }, select: { localDate: true } }),
+    prisma.shift.findMany({ where: { seasonId: season.id, status: "OPEN" }, select: { localDate: true } }),
     prisma.specialDate.findMany({
       where: { seasonId: season.id, type: { in: ["NO_MEETING", "FULL_DAY"] } },
       select: { date: true, type: true, label: true },
@@ -89,7 +89,7 @@ export async function SeasonMap({
       where: {
         personId: viewerId,
         status: { in: ["PLANNED", "ATTENDED"] },
-        shift: { seasonId: season.id, type: "WORK_SHIFT", status: "OPEN" },
+        shift: { seasonId: season.id, status: "OPEN" },
       },
       select: { shift: { select: { localDate: true, code: true, startLocal: true } } },
     }),

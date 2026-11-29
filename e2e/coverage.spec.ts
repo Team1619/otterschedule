@@ -18,8 +18,8 @@ interface Cast {
 async function cast(): Promise<Cast> {
   return withDb(async (db) => {
     const one = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
-    const [tue] = await one(`select id from "Shift" where "localDate" = $1 and type = 'WORK_SHIFT'`, [TUE]);
-    const [thu] = await one(`select id from "Shift" where "localDate" = '2027-02-18' and type = 'WORK_SHIFT'`);
+    const [tue] = await one(`select id from "Shift" where "localDate" = $1`, [TUE]);
+    const [thu] = await one(`select id from "Shift" where "localDate" = '2027-02-18'`);
     const mentors = await one(
       `select p.id, m."subteamId" as subteam from "Person" p join "SubteamMembership" m on m."personId" = p.id and m."isPrimary"
        where p.kind = 'MENTOR' and not p."isPlanner" order by p."displayName" limit 2`,

@@ -9,7 +9,7 @@ const T: Thresholds = {
   minShiftsPerWeek: 3,
   leadMinShiftsPerWeek: 4,
   maxShiftsPerWeek: 7,
-  requireTueOrThu: true,
+  requiredWeekdays: [2, 4],
   minCalendarShiftsForWeeklyCheck: 5,
 };
 
@@ -18,9 +18,7 @@ const WEEK = "2027-01-25";
 const normalWeek: RuleShift[] = [
   ["mon", "2027-01-25"], ["tue", "2027-01-26"], ["thu", "2027-01-28"], ["fri", "2027-01-29"],
   ["satM", "2027-01-30"], ["satA", "2027-01-30"], ["satE", "2027-01-30"], ["sunA", "2027-01-31"], ["sunE", "2027-01-31"],
-].map(([id, localDate]) => ({ id, localDate, type: "WORK_SHIFT", status: "OPEN" }));
-const tueMeeting: RuleShift = { id: "teamLeads", localDate: "2027-01-26", type: "LEADS_MEETING", status: "OPEN" };
-
+].map(([id, localDate]) => ({ id, localDate, status: "OPEN" }));
 const member: WeeklyPerson = { id: "s1", kind: "MEMBER", isLeadOrAssistant: false };
 const lead: WeeklyPerson = { id: "s1", kind: "MEMBER", isLeadOrAssistant: true };
 const su = (shiftId: string, over: Partial<RuleSignup> = {}): RuleSignup => ({
@@ -42,8 +40,25 @@ describe("weekly member checks", () => {
   });
 
   it("flags a week with no Tuesday or Thursday shift", () => {
-    expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM"), su("sunA")], T))).toEqual(["TUE_OR_THU"]);
+    expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM"), su("sunA")], T))).toEqual(["REQUIRED_WEEKDAY"]);
     expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("thu"), su("satM"), su("sunA")], T))).toEqual([]);
+    const [w] = checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM"), su("sunA")], T).warnings;
+    expect(w.message).toBe("No Tuesday or Thursday shift this week.");
+  });
+
+  it("uses another team's weekdays and minimums, and can turn the weekday rule off", () => {
+    // A team that meets for its full-team night on Mondays and needs 2 shifts a week.
+    const other: Thresholds = { ...T, minShiftsPerWeek: 2, requiredWeekdays: [1] };
+    const noMonday = checkWeek(member, WEEK, normalWeek, [su("tue"), su("satM")], other);
+    expect(rulesOf(noMonday)).toEqual(["REQUIRED_WEEKDAY"]);
+    expect(noMonday.warnings[0].message).toBe("No Monday shift this week.");
+    expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM")], other))).toEqual([]);
+    const weekend: Thresholds = { ...T, requiredWeekdays: [0, 6, 5] };
+    expect(checkWeek(member, WEEK, normalWeek, [su("mon"), su("tue"), su("thu")], weekend).warnings[0].message).toBe(
+      "No Friday, Saturday or Sunday shift this week.",
+    );
+    const off: Thresholds = { ...T, requiredWeekdays: [] };
+    expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM"), su("sunA")], off))).toEqual([]);
   });
 
   it("warns above the maximum", () => {
@@ -51,9 +66,9 @@ describe("weekly member checks", () => {
     expect(rulesOf(checkWeek(member, WEEK, normalWeek, eight, T))).toEqual(["WEEKLY_MAXIMUM"]);
   });
 
-  it("ignores dropped signups, cancelled shifts and leads meetings", () => {
-    const shifts = [...normalWeek.map((s) => (s.id === "satM" ? { ...s, status: "CANCELLED" as const } : s)), tueMeeting];
-    const r = checkWeek(member, WEEK, shifts, [su("tue"), su("satM"), su("sunA", { status: "DROPPED" }), su("teamLeads")], T);
+  it("ignores dropped signups and cancelled shifts", () => {
+    const shifts = normalWeek.map((s) => (s.id === "satM" ? { ...s, status: "CANCELLED" as const } : s));
+    const r = checkWeek(member, WEEK, shifts, [su("tue"), su("satM"), su("sunA", { status: "DROPPED" })], T);
     expect(r.planned).toBe(1);
     expect(r.calendarShifts).toBe(8);
   });
@@ -68,14 +83,14 @@ describe("weekly member checks", () => {
   });
 
   it("skips weeks with fewer than 5 shifts on the calendar (Duluth week)", () => {
-    const duluth: RuleShift[] = [{ id: "mar1", localDate: "2027-03-01", type: "WORK_SHIFT", status: "OPEN" }];
+    const duluth: RuleShift[] = [{ id: "mar1", localDate: "2027-03-01", status: "OPEN" }];
     const r = checkWeek(member, "2027-03-01", duluth, [], T);
     expect(r).toMatchObject({ checked: false, warnings: [] });
   });
 
-  it("does not require Tue/Thu in a week whose calendar has none (kickoff week)", () => {
-    const kickoff: RuleShift[] = ["satM", "satA", "satE"].map((id) => ({ id, localDate: "2027-01-09", type: "WORK_SHIFT", status: "OPEN" }));
-    const sun: RuleShift[] = ["sunM", "sunA", "sunE"].map((id) => ({ id, localDate: "2027-01-10", type: "WORK_SHIFT", status: "OPEN" }));
+  it("does not require a weekday the week's calendar does not have (kickoff week)", () => {
+    const kickoff: RuleShift[] = ["satM", "satA", "satE"].map((id) => ({ id, localDate: "2027-01-09", status: "OPEN" }));
+    const sun: RuleShift[] = ["sunM", "sunA", "sunE"].map((id) => ({ id, localDate: "2027-01-10", status: "OPEN" }));
     const r = checkWeek(member, "2027-01-04", [...kickoff, ...sun], [su("satM"), su("satA"), su("sunE")], T);
     expect(r).toMatchObject({ checked: true, warnings: [] });
   });
@@ -112,8 +127,14 @@ describe("two mentors present", () => {
     expect(twoMentorWarning(shift, signups, T)?.rule).toBe("TWO_MENTORS");
   });
 
-  it("does not flag leads meetings or cancelled shifts", () => {
-    expect(twoMentorWarning(tueMeeting, [], T)).toBeNull();
+  it("follows the season's own minimum", () => {
+    const three = { minMentorsPerShift: 3 };
+    const two = ["m1", "m2"].map((id) => su(shift.id, { personId: id, personKind: "MENTOR" }));
+    expect(twoMentorWarning(shift, two, T)).toBeNull();
+    expect(twoMentorWarning(shift, two, three)).toMatchObject({ shortBy: 1, message: "Fewer than 3 mentors signed up (2)." });
+  });
+
+  it("does not flag cancelled shifts", () => {
     expect(twoMentorWarning({ ...shift, status: "CANCELLED" }, [], T)).toBeNull();
   });
 });
@@ -124,7 +145,7 @@ describe("planner edit warnings", () => {
     const after = [su("satM"), su("sunA")]; // drop Tuesday
     const w = warningsForEdit({ person: member, shifts: normalWeek, before, after, affectedShiftIds: ["tue"], thresholds: T });
     // The Tuesday shift had no mentors before either, so TWO_MENTORS is not new.
-    expect(w.map((x) => x.rule).sort()).toEqual(["TUE_OR_THU", "WEEKLY_MINIMUM"]);
+    expect(w.map((x) => x.rule).sort()).toEqual(["REQUIRED_WEEKDAY", "WEEKLY_MINIMUM"]);
   });
 
   it("warns when a mentor drop leaves a shift short", () => {

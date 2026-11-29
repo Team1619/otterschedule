@@ -15,7 +15,6 @@ export interface Slot {
 export interface RepeatTemplate {
   id: string;
   name: string;
-  type: "WORK_SHIFT" | "LEADS_MEETING";
   weekdays: number[];
   startTime: string;
 }
@@ -24,7 +23,6 @@ export interface RepeatShift {
   id: string;
   templateId: string | null;
   localDate: string;
-  type: "WORK_SHIFT" | "LEADS_MEETING";
   status: "OPEN" | "CANCELLED";
   startsAt: Date;
 }
@@ -60,7 +58,7 @@ export function invalidSlots(slots: Slot[], templates: RepeatTemplate[]): Slot[]
   const byId = new Map(templates.map((t) => [t.id, t]));
   return slots.filter((s) => {
     const t = byId.get(s.templateId);
-    return !t || t.type !== "WORK_SHIFT" || !t.weekdays.includes(s.weekday);
+    return !t || !t.weekdays.includes(s.weekday);
   });
 }
 
@@ -68,7 +66,7 @@ export function invalidSlots(slots: Slot[], templates: RepeatTemplate[]): Slot[]
 export function allSlots(templates: RepeatTemplate[]): { templateId: string; weekday: number; label: string }[] {
   const order = [1, 2, 3, 4, 5, 6, 0];
   return templates
-    .filter((t) => t.type === "WORK_SHIFT")
+    
     .flatMap((t) => t.weekdays.map((weekday) => ({ templateId: t.id, weekday, label: slotLabel(t, weekday), start: t.startTime })))
     .sort((a, b) => order.indexOf(a.weekday) - order.indexOf(b.weekday) || a.start.localeCompare(b.start))
     .map(({ start: _s, ...rest }) => rest);
@@ -93,7 +91,7 @@ export function planRepeat(input: {
   const special = new Map(specialDates.filter((s) => s.type !== "EXCEPTION").map((s) => [s.date, s]));
   const shiftFor = new Map<string, RepeatShift>();
   for (const s of shifts) {
-    if (s.type === "WORK_SHIFT" && s.templateId) shiftFor.set(`${s.templateId}:${s.localDate}`, s);
+    if (s.templateId) shiftFor.set(`${s.templateId}:${s.localDate}`, s);
   }
   const isFuture = (s: RepeatShift) => s.startsAt.getTime() > now.getTime();
   const today = formatDateOnly(now);
