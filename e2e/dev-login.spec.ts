@@ -36,7 +36,7 @@ test("member signs in, sees who is signed up, and cannot reach planner pages", a
 
 test("member lead sees coverage but gets no planner rights", async ({ page }) => {
   await signInAs(page, "member-lead");
-  await expect(page.getByTestId("role-line")).toContainText("Lead"); // the role line carries lead roles
+  await expect(page.getByTestId("viewer-name")).toContainText("Lead"); // the account button names lead roles
   await expect(nav(page).getByRole("link", { name: "Coverage" })).toBeVisible();
   expect((await page.goto("/planner"))?.status()).toBe(404);
 });
