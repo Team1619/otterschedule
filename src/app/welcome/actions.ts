@@ -6,7 +6,7 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planRoleRequest, planSubteams, validatePhoto } from "@/lib/people/profile";
-import { recordRoleRequest } from "@/lib/people/requests";
+import { notifyRoleRequest, recordRoleRequest } from "@/lib/people/requests";
 import { applyOwnSubteams } from "@/lib/people/subteams";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
@@ -78,5 +78,6 @@ export async function finishOnboarding(_prev: ActionState, form: FormData): Prom
       after: { kind: role.kind, leadRole: role.leadRole, subteams: subteams?.ok ? [subteams.primary, ...subteams.secondary] : [], pending: me.pending },
     });
   });
+  if (!me.pending) await notifyRoleRequest(viewer.id);
   redirect(me.pending ? "/welcome" : "/");
 }

@@ -73,7 +73,7 @@ along with the behavior: `docs/` in the same commit, and the wiki page when the 
   or rosters.
 - **No secrets in git.** Commit `.env.example` files, never `.env`.
 - **Privacy:** drop reasons, notes and emails are visible only to the roles the permissions
-  module allows. Slack messages and calendar feeds never carry reasons or notes; the meals
+  module allows. Slack messages, push notifications and calendar feeds never carry reasons or notes; the meals
   page and the parent feed never carry other people's names. Keep the
   existing tests that assert this, and add one when you add a view.
 - **Safety rule:** the minimum-mentors-per-shift check is the one rule that matters most;

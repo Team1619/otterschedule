@@ -172,3 +172,48 @@ test("a planner sees the roster name, removes a picture and hands subteams back 
     await restore(p.id, p.roster);
   }
 });
+
+test("notifications: planners choose topics and can turn them off on every device; members have none", async ({ page }) => {
+  await signInAs(page, "member");
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  await expect(page.getByTestId("settings-notifications")).toHaveCount(0);
+
+  await page.context().grantPermissions(["notifications"]);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const me = await page.locator("form", { has: page.getByTestId("quick-planner") }).locator('input[name="personId"]').inputValue();
+  await signInAs(page, "planner");
+  try {
+    await withDb((db) =>
+      db.query(`insert into "PushSubscription" (id, "personId", endpoint, p256dh, auth) values ('e2e-push', $1, 'https://fcm.googleapis.com/fcm/send/e2e-push', $2, $3)`, [
+        me,
+        "p".repeat(65),
+        "a".repeat(16),
+      ]),
+    );
+    await page.goto("/settings");
+    const card = page.getByTestId("settings-notifications");
+    // This browser has no subscription of its own yet.
+    await expect(card.getByTestId("push-device")).toHaveAttribute("data-state", "off");
+    await expect(card.getByRole("button", { name: "Turn on for this device" })).toBeVisible();
+    await expect(card.getByTestId("push-device-count")).toHaveText("On 1 device in all.");
+
+    const topics = card.getByTestId("push-topics");
+    await expect(topics.getByRole("switch")).toHaveCount(3);
+    await topics.getByText("Shifts short of mentors").click();
+    await topics.getByRole("button", { name: "Save" }).click();
+    await expect(topics.getByRole("status")).toHaveText("Saved.");
+    expect((await withDb((db) => db.query(`select "pushOff" from "Person" where id = $1`, [me]))).rows[0].pushOff).toBe("{MENTOR_SHORT}");
+
+    await card.getByTestId("push-everywhere").getByRole("button", { name: "Turn off everywhere" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
+    await expect(card.getByTestId("push-device-count")).toHaveCount(0);
+    expect((await withDb((db) => db.query(`select count(*)::int as n from "PushSubscription" where "personId" = $1`, [me]))).rows[0].n).toBe(0);
+  } finally {
+    await withDb(async (db) => {
+      await db.query(`delete from "PushSubscription" where id = 'e2e-push'`);
+      await db.query(`update "Person" set "pushOff" = '{}' where id = $1`, [me]);
+    });
+  }
+});

@@ -80,38 +80,38 @@ enum SpecialDateType {
 /// A roster member. Imported from the team's internal roster: name, team email, subteam
 /// and role only. No birth dates, phone numbers, addresses, diets or allergies.
 model Person {
-  id                String     @id @default(cuid())
+  id                String      @id @default(cuid())
   /// The name shown everywhere: the person's preferred name when they set one, else rosterName.
   displayName       String
   /// The name on the roster CSV. Every import updates it; it replaces displayName only while
   /// the person has not chosen their own (nameChosen).
   rosterName        String
-  nameChosen        Boolean    @default(false)
+  nameChosen        Boolean     @default(false)
   /// Optional, free text (e.g. "she/her"), set by the person. Shown to signed-in people only.
   pronouns          String?
   /// The person set their own subteams in Settings: roster imports leave them alone until a
   /// planner hands them back to the roster.
-  subteamsChosen    Boolean    @default(false)
+  subteamsChosen    Boolean     @default(false)
   /// The person removed their picture: never import one from their sign-in provider again.
-  photoOptOut       Boolean    @default(false)
+  photoOptOut       Boolean     @default(false)
   /// Signed in with a team email but not on the roster yet: waits for a planner or admin to
   /// approve them, and until then can do nothing but finish onboarding.
-  pending           Boolean    @default(false)
+  pending           Boolean     @default(false)
   /// Went through the first-sign-in setup (name, pronouns, picture, role, subteams).
-  onboarded         Boolean    @default(false)
+  onboarded         Boolean     @default(false)
   /// A change of kind the person asked for (member, mentor, volunteer), waiting for a planner.
   requestedKind     PersonKind?
-  email             String     @unique
+  email             String      @unique
   kind              PersonKind
   /// Mentors only: enforced by the CHECK constraint Person_planner_must_be_mentor
   /// (migration planner_must_be_mentor). Planners are never members.
-  isPlanner         Boolean    @default(false)
-  isMealCoordinator Boolean    @default(false)
+  isPlanner         Boolean     @default(false)
+  isMealCoordinator Boolean     @default(false)
   /// Runs the app itself (Admin screens: team, notifications, admins). Any kind of person;
   /// grants no access to people's data. ADMIN_EMAILS in the environment also makes admins.
-  isAdmin           Boolean    @default(false)
+  isAdmin           Boolean     @default(false)
   /// Inactive people cannot sign in (checked on every request) but keep their history.
-  active            Boolean    @default(true)
+  active            Boolean     @default(true)
   /// Mentors only: who approved them (FIRST Lead Mentor approval).
   approvedBy        String?
   approvedAt        DateTime?
@@ -134,6 +134,11 @@ model Person {
   auditEntries           AuditLog[]
   photo                  PersonPhoto?
   mealProvidersUpdated   MealProvider[]       @relation("MealProviderUpdatedBy")
+  pushSubscriptions      PushSubscription[]
+
+  /// Push notification topics the person turned off (Settings). Everything else they can
+  /// get is on, on every device where they turned notifications on.
+  pushOff PushTopic[] @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -243,18 +248,23 @@ model AppSettings {
   /// Anyone who signs in with a verified team email gets straight in, without waiting for a
   /// planner. Kinds and lead roles they ask for are still requests (mentor safety).
   openJoining      Boolean @default(false)
+  /// Web Push (VAPID) key pair, made on first use. The private key is sealed with
+  /// BETTER_AUTH_SECRET (src/lib/sign-in/secret-box.ts); if that changes, a new pair is made
+  /// and every device has to turn notifications on again.
+  vapidPublicKey   String?
+  vapidPrivateKey  String?
 
   updatedAt DateTime @updatedAt
 }
 
 model TeamSettings {
-  id         Int     @id @default(1)
+  id         Int    @id @default(1)
   /// FRC team number, if any. Shown as "Team 1619".
   teamNumber Int?
   /// The team's name, e.g. "Up-A-Creek Robotics".
   teamName   String
   /// Brand color, "#rrggbb": the seed for the app's color scheme.
-  brandColor String  @default("#6750A4")
+  brandColor String @default("#6750A4")
 
   updatedAt DateTime @updatedAt
 }
@@ -276,20 +286,20 @@ model Season {
   signupDeadline DateTime
 
   // Rule thresholds.
-  minMentorsPerShift              Int     @default(2)
-  minShiftsPerWeek                Int     @default(3)
-  leadMinShiftsPerWeek            Int     @default(4)
-  maxShiftsPerWeek                Int     @default(7)
+  minMentorsPerShift              Int    @default(2)
+  minShiftsPerWeek                Int    @default(3)
+  leadMinShiftsPerWeek            Int    @default(4)
+  maxShiftsPerWeek                Int    @default(7)
   /// 0 = Sunday ... 6 = Saturday. Members need a shift on at least one of these days each
   /// week (when the week's calendar has one). Empty turns the rule off.
-  requiredWeekdays                Int[]   @default([2, 4])
+  requiredWeekdays                Int[]  @default([2, 4])
   /// Weekly member checks are skipped in weeks with fewer shifts than this on the calendar.
-  minCalendarShiftsForWeeklyCheck Int     @default(5)
-  lateDropWindowHours             Int     @default(24)
+  minCalendarShiftsForWeeklyCheck Int    @default(5)
+  lateDropWindowHours             Int    @default(24)
   /// Slack reminders go out at this local time ("HH:MM").
-  reminderTime                    String  @default("18:00")
+  reminderTime                    String @default("18:00")
   /// The signup-deadline reminder goes out this many days before the deadline.
-  deadlineReminderDays            Int     @default(3)
+  deadlineReminderDays            Int    @default(3)
 
   subteams       Subteam[]
   templates      ShiftTemplate[]
@@ -385,7 +395,7 @@ model MealProvider {
   provider String
 
   updatedById String?
-  updatedBy   Person? @relation("MealProviderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy   Person?  @relation("MealProviderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   updatedAt   DateTime @updatedAt
 
   @@unique([seasonId, date, meal])
@@ -426,13 +436,13 @@ model Subteam {
 
 /// A person's primary and secondary subteams, with any lead role on that subteam.
 model SubteamMembership {
-  id        String         @id @default(cuid())
-  personId  String
-  person    Person         @relation(fields: [personId], references: [id], onDelete: Cascade)
-  subteamId String
-  subteam   Subteam        @relation(fields: [subteamId], references: [id], onDelete: Cascade)
-  isPrimary Boolean        @default(false)
-  role      MembershipRole @default(NONE)
+  id            String          @id @default(cuid())
+  personId      String
+  person        Person          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  subteamId     String
+  subteam       Subteam         @relation(fields: [subteamId], references: [id], onDelete: Cascade)
+  isPrimary     Boolean         @default(false)
+  role          MembershipRole  @default(NONE)
   /// A lead role the person asked for on this subteam, waiting for a planner. `role` holds
   /// what they actually have.
   requestedRole MembershipRole?
@@ -557,4 +567,31 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+/// What a push notification is about. Who can get each one: src/lib/push/topics.ts.
+enum PushTopic {
+  /// Someone signed in for the first time and waits for approval (planners).
+  JOIN_REQUEST
+  /// Someone asked to be a mentor, member or volunteer, or for a lead role (planners).
+  ROLE_REQUEST
+  /// A shift fell below the mentor minimum after the signup deadline (planners).
+  MENTOR_SHORT
+  /// Someone on the person's subteam dropped a shift after the signup deadline (leads).
+  SUBTEAM_DROP
+}
+
+/// A browser or phone where the person turned on notifications (Web Push). Removed when the
+/// push service says it is gone, or when the person turns notifications off there.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  personId   String
+  person     Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+
+  @@index([personId])
 }

@@ -1,5 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/db";
+import { roleRequestPush } from "@/lib/push/messages";
+import { sendPush } from "@/lib/push/send";
 import { roleChanges, type Kind, type LeadRole } from "./profile";
 
 /**
@@ -24,4 +27,16 @@ export async function recordRoleRequest(
     await tx.subteamMembership.updateMany({ where: { personId: input.personId, subteam: { seasonId: input.seasonId } }, data: { requestedRole: null } });
     if (primary && req.requestedRole) await tx.subteamMembership.update({ where: { id: primary.id }, data: { requestedRole: req.requestedRole } });
   }
+}
+
+/** After a request is saved: tells the planners by push, if anything is asked. Never throws. */
+export async function notifyRoleRequest(personId: string): Promise<void> {
+  const p = await prisma.person.findUnique({
+    where: { id: personId },
+    select: { displayName: true, pending: true, requestedKind: true, memberships: { where: { requestedRole: { not: null } }, select: { requestedRole: true } } },
+  });
+  // Someone waiting to join is a join request: the planners heard about it when they signed in.
+  if (!p || p.pending) return;
+  const message = roleRequestPush({ name: p.displayName, kind: p.requestedKind, leadRole: p.memberships[0]?.requestedRole ?? null });
+  if (message) await sendPush("ROLE_REQUEST", { planners: true, except: personId }, message);
 }

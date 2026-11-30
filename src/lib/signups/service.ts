@@ -17,6 +17,9 @@ import { addDays, formatDateOnly, isDateOnly, parseDateOnly } from "@/lib/dates"
 import { dropAlert, twoMentorAlert } from "@/lib/slack/messages";
 import { plannersWebhook } from "@/lib/app-settings";
 import { appUrl, sendSlack, type SlackMessage } from "@/lib/slack/send";
+import { mentorShortPush, subteamDropPush, type PushMessage } from "@/lib/push/messages";
+import { sendPush, type Recipients } from "@/lib/push/send";
+import type { PushTopic } from "@/generated/prisma/enums";
 import { atCap, capMessage, targetsOf } from "@/lib/rules/targets";
 import { refuseShift, refuseSignup, type Reason } from "./policy";
 import { invalidSlots, planRepeat, type RepeatPlan, type Slot } from "./repeat";
@@ -53,15 +56,24 @@ class NeedsConfirm extends Error {
  *    changed.
  * Deadlocks and write conflicts are retried a few times.
  */
-type Notify = (m: SlackMessage) => void;
+interface PushJob {
+  topic: PushTopic;
+  to: Recipients;
+  message: PushMessage;
+}
+type Notify = (m: SlackMessage | PushJob) => void;
 
 async function run(fn: (tx: Tx, notify: Notify) => Promise<string | { message: string; count: number }>): Promise<ChangeResult> {
   for (let attempt = 1; ; attempt++) {
-    // Slack messages wait here until the change is saved; a retried attempt starts empty.
-    const outbox: SlackMessage[] = [];
+    // Slack messages and pushes wait here until the change is saved; a retried attempt starts empty.
+    const outbox: (SlackMessage | PushJob)[] = [];
     try {
       const result = await prisma.$transaction((tx) => fn(tx, (m) => outbox.push(m)), { timeout: 20_000 });
-      await sendSlack(outbox);
+      const pushes = outbox.filter((m): m is PushJob => "topic" in m);
+      await Promise.all([
+        sendSlack(outbox.filter((m): m is SlackMessage => !("topic" in m))),
+        ...pushes.map((p) => sendPush(p.topic, p.to, p.message)),
+      ]);
       return typeof result === "string" ? { ok: true, message: result } : { ok: true, ...result };
     } catch (e) {
       if (e instanceof Refusal) return { ok: false, message: e.message };
@@ -235,6 +247,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
         webhook: await plannersWebhook(),
         text: twoMentorAlert({ shift, mentors: after, min, droppedBy: s.person.displayName, appUrl: appUrl(), shiftId: shift.id }),
       });
+      notify({ topic: "MENTOR_SHORT", to: { planners: true }, message: mentorShortPush({ shift, mentors: after, min, droppedBy: s.person.displayName, shiftId: shift.id }) });
     }
   }
 
@@ -242,8 +255,14 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
   {
     const leads = await tx.subteamMembership.findMany({
       where: { subteamId: s.subteamId, role: { in: ["LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] }, person: { active: true } },
-      select: { person: { select: { displayName: true } } },
+      select: { personId: true, person: { select: { displayName: true } } },
       orderBy: { role: "asc" },
+    });
+    const late = hoursBefore <= shift.season.lateDropWindowHours ? hoursBefore : null;
+    notify({
+      topic: "SUBTEAM_DROP",
+      to: { personIds: leads.map((l) => l.personId), except: s.personId },
+      message: subteamDropPush({ shift, personName: s.person.displayName, subteamName: s.subteam.name, hoursBefore: late, shiftId: shift.id }),
     });
     notify({
       webhook: s.subteam.slackWebhookUrl ?? (await plannersWebhook()),
@@ -251,7 +270,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
         shift,
         personName: s.person.displayName,
         subteamName: s.subteam.name,
-        hoursBefore: hoursBefore <= shift.season.lateDropWindowHours ? hoursBefore : null,
+        hoursBefore: late,
         leadNames: leads.map((l) => l.person.displayName),
         appUrl: appUrl(),
         shiftId: shift.id,

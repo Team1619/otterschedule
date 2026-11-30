@@ -10,6 +10,8 @@ import { loadAppSettings, plannersWebhook } from "@/lib/app-settings";
 import { importProviderPhoto } from "@/lib/people/photo-import";
 import { newPersonAlert } from "@/lib/slack/messages";
 import { appUrl, sendSlack } from "@/lib/slack/send";
+import { joinRequestPush } from "@/lib/push/messages";
+import { sendPush } from "@/lib/push/send";
 import { onTeamDomain, rosterEmailDomains } from "@/lib/roster/config";
 import { activeProviders, mapProfile, type ProviderRow } from "@/lib/sign-in/providers";
 
@@ -84,7 +86,10 @@ export function buildAuth(providers: ProviderRow[]) {
           });
           const person = await prisma.person.findUnique({ where: { email: normalizeEmail(user.email) }, select: { pending: true, displayName: true } });
           if (person?.pending) {
-            await sendSlack([{ webhook: await plannersWebhook(), text: newPersonAlert({ name: person.displayName, appUrl: appUrl() }) }]);
+            await Promise.all([
+              sendSlack([{ webhook: await plannersWebhook(), text: newPersonAlert({ name: person.displayName, appUrl: appUrl() }) }]),
+              sendPush("JOIN_REQUEST", { planners: true }, joinRequestPush({ name: person.displayName })),
+            ]);
           }
         },
       },
