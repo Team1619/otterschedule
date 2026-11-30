@@ -62,6 +62,8 @@ export function Interactive() {
             { href: "/calendar", label: "Calendar", icon: "calendar_month" },
             { href: "/coverage", label: "Coverage", icon: "groups" },
             { href: "/planner", label: "Planner", icon: "tune", badge: 4 },
+            { href: "/meals", label: "Meals", icon: "restaurant", more: true },
+            { href: "/admin", label: "Admin", icon: "admin_panel_settings", more: true },
           ]}
         />
       )}

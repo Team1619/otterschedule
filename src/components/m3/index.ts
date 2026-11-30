@@ -11,6 +11,7 @@ export { SegmentedButton } from "./segmented-button";
 export { AppNavigation, isCurrent, type Destination } from "./navigation";
 export { TopAppBar } from "./top-app-bar";
 export { Dialog, ConfirmButton } from "./dialog";
+export { BottomSheet } from "./sheet";
 export { Snackbar } from "./snackbar";
 export { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
 export { MentorSeats, seatsOf, seatsText } from "./mentor-seats";

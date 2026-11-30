@@ -469,7 +469,8 @@ Two to five options in one outlined row of native radios (or checkboxes), 40px t
 - **Navigation rail** from 600px: fixed left, 80px wide, on surface.
 - **States:** the current destination fills its indicator with secondary-container, fills its icon and sets its label semibold; others hover with an 8% on-surface wash. A count badge sits on the indicator in error.
 - **Top app bar:** sticky, 64px, surface, title-l title with optional body-m subtitle, an optional back control and up to three actions. In the app shell it carries the team name (home link) and, at the end, the account button: the person's initials on primary-container, opening a menu (a native popover on surface-container, elevation 2, anchored under the button) with their name and roles, the theme choice (Light, Dark, Device) and Sign out.
-- **More than five destinations:** planners have seven; the phone bar shows five and My subteam and Meals live on the rail and in the Planner hub.
+- **More than five destinations:** the rail shows them all. The phone bar keeps the four that matter most (Home, Sign up, Coverage, Planner, in that order of priority) and ends with **More**, which opens a modal bottom sheet listing the rest.
+- **Modal bottom sheet:** surface-container-low, extra-large (28px) top corners, a 32 by 4px drag handle that closes it, a 32% scrim; up to 640px wide, centered. It rises with the emphasized-decelerate curve. Inside, destinations are 56px full-round rows (icon and label-l); the current one fills with secondary-container, as in a navigation drawer.
 - **Page header:** every screen opens with an optional text-button back link, a headline-s title and a body-m line of context.
 
 ### Feedback

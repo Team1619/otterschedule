@@ -23,8 +23,15 @@ test("an admin who is a volunteer sees and does everything, but signs up for not
   await signInAs(page, "admin");
   await expect(page.getByTestId("viewer-name")).toContainText("Volunteer · Admin");
   const nav = page.getByRole("navigation", { name: "Main" }).first();
-  // At phone width the bar holds five; My subteam, Meals and Admin are on the rail and in the Planner hub.
+  // At phone width the bar holds five: four destinations, then More with the rest.
   await expect(nav.getByRole("link")).toHaveText(["Home", "Calendar", "Coverage", "Planner"]);
+  await nav.getByRole("button", { name: "More" }).click();
+  const sheet = page.getByRole("dialog", { name: "More destinations" });
+  await expect(sheet.getByRole("link")).toHaveText(["My subteam", "Meals", "Admin"]);
+  await sheet.getByRole("link", { name: "Meals" }).click();
+  await expect(page).toHaveURL(/\/meals$/);
+  await expect(sheet).toBeHidden();
+  await expect(nav.getByRole("button", { name: "More" })).toBeVisible();
   for (const path of ["/coverage", "/planner", "/planner/people", "/planner/requests", "/meals", "/subteam", "/calendar"]) {
     expect((await page.goto(path))?.status(), path).toBe(200);
   }

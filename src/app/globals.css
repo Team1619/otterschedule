@@ -196,6 +196,24 @@
   }
 }
 
+/* Modal bottom sheet: rises from the bottom edge as the scrim fades in. */
+.m3-sheet[open] {
+  animation: m3-sheet-in 400ms var(--ease-emphasized-decelerate);
+}
+.m3-sheet[open]::backdrop {
+  animation: m3-fade-in 250ms var(--ease-standard);
+}
+@keyframes m3-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes m3-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes m3-indeterminate {
   from {
     left: -40%;

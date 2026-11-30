@@ -1,4 +1,4 @@
-import { Card, CardLink, Icon, type IconName, List, ListItemLink, SectionHeader } from "@/components/m3";
+import { Card, CardLink, Icon, type IconName, List, ListItemLink } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { computeChanges } from "@/lib/calendar/apply";
@@ -6,14 +6,13 @@ import { changeCount } from "@/lib/calendar/generate";
 import { prisma } from "@/lib/db";
 import { formatLongDate } from "@/lib/dates";
 import { getActiveSeason } from "@/lib/season";
-import { isAdmin } from "@/lib/permissions";
 import { requirePlanner } from "@/lib/session";
 import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlannerPage() {
-  const viewer = await requirePlanner();
+  await requirePlanner();
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const [work, special, changes, requests] = await Promise.all([
@@ -50,14 +49,6 @@ export default async function PlannerPage() {
     { href: "/planner/templates", title: "Shift templates", detail: `${work} templates`, icon: "schedule" },
     { href: "/planner/special-dates", title: "Special dates", detail: `${special} dates marked`, icon: "event_busy" },
   ];
-  // On phones the navigation bar holds five destinations; these live here too.
-  const elsewhere: { href: string; title: string; detail: string; icon: IconName }[] = [
-    { href: "/subteam", title: "My subteam", detail: "Who has not signed up, calendar link, Star Chart", icon: "groups" },
-    { href: "/meals", title: "Meals", detail: "Headcounts for each meal", icon: "restaurant" },
-    ...(isAdmin(viewer)
-      ? [{ href: "/admin", title: "Admin", detail: "Team, notifications, admins", icon: "admin_panel_settings" as const }]
-      : []),
-  ];
   return (
     <section className="space-y-6">
       <PageHeader title="Planner">{season.name}</PageHeader>
@@ -79,14 +70,6 @@ export default async function PlannerPage() {
       <Card variant="outlined" className="p-0">
         <List className="divide-y divide-outline-variant py-0">
           {sections.map((s) => (
-            <ListItemLink key={s.href} href={s.href} leadingIcon={s.icon} headline={s.title} supporting={s.detail} />
-          ))}
-        </List>
-      </Card>
-      <Card variant="outlined" className="p-0 medium:hidden">
-        <SectionHeader>Also on the rail on larger screens</SectionHeader>
-        <List className="divide-y divide-outline-variant pt-0">
-          {elsewhere.map((s) => (
             <ListItemLink key={s.href} href={s.href} leadingIcon={s.icon} headline={s.title} supporting={s.detail} />
           ))}
         </List>
