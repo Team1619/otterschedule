@@ -12,6 +12,9 @@ import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 
+/** Which destinations keep their place on a crowded phone bar, most important first. */
+const BAR_FIRST = ["/", "/my-shifts", "/coverage", "/planner", "/calendar", "/subteam", "/meals", "/admin"];
+
 const ICONS: Record<string, IconName> = {
   "/": "home",
   "/my-shifts": "event_available",
@@ -26,8 +29,8 @@ const ICONS: Record<string, IconName> = {
 /**
  * The signed-in frame: a top app bar (team, and an account menu with the theme and sign out), the main
  * navigation (a bar along the bottom on phones, a rail on the left from 600px) and the page.
- * Phones show at most five destinations: for planners, My subteam, Meals and Admin live on
- * the rail and in the Planner hub.
+ * The phone bar holds five: with more destinations than that, it keeps the four that matter
+ * most (BAR_FIRST) and the rest open from More.
  */
 export async function AppShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
   const [team, brand, jar, me] = await Promise.all([
@@ -37,12 +40,16 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
     prisma.person.findUnique({ where: { id: viewer.id }, select: { pronouns: true, photo: { select: { hash: true } } } }),
   ]);
   const items = navItemsFor(viewer);
-  const crowded = items.length > 5;
+  const onBar = new Set(
+    items.length > 5
+      ? [...items].sort((a, b) => BAR_FIRST.indexOf(a.href) - BAR_FIRST.indexOf(b.href)).slice(0, 4).map((i) => i.href)
+      : items.map((i) => i.href),
+  );
   const destinations: Destination[] = items.map((i) => ({
     href: i.href,
     label: i.label,
     icon: ICONS[i.href] ?? "home",
-    railOnly: crowded && (i.href === "/subteam" || i.href === "/meals" || i.href === "/admin"),
+    more: !onBar.has(i.href),
   }));
   return (
     <div className="min-h-dvh medium:pl-20">
