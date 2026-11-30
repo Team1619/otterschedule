@@ -240,6 +240,9 @@ model AppSettings {
   plannersWebhook  String?
   /// Slack reminders to subteam channels. REMINDERS=off in the environment turns them off regardless.
   remindersEnabled Boolean @default(true)
+  /// Anyone who signs in with a verified team email gets straight in, without waiting for a
+  /// planner. Kinds and lead roles they ask for are still requests (mentor safety).
+  openJoining      Boolean @default(false)
 
   updatedAt DateTime @updatedAt
 }

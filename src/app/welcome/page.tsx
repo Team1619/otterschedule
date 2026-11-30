@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Avatar, photoUrl } from "@/components/avatar";
-import { Button, Card, FilterChip, Radio, Select, TextField } from "@/components/m3";
+import { Banner, Button, Card, FilterChip, Radio, Select, TextField } from "@/components/m3";
+import { adminEmailsFromEnv } from "@/lib/admin-config";
 import { TeamLogo } from "@/components/team-logo";
 import { getBrand } from "@/lib/brand/assets";
 import { prisma } from "@/lib/db";
@@ -48,6 +49,8 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const kind: Kind = me.requestedKind ?? me.kind;
   const leadRole: LeadRole = primary?.requestedRole ?? primary?.role ?? "NONE";
   const waiting = me.onboarded && me.pending && edit !== "1";
+  // A brand-new install: nobody can let anyone in yet. Say how, for whoever runs the server.
+  const noAdmin = me.pending && adminEmailsFromEnv().size === 0 && (await prisma.person.count({ where: { isAdmin: true, active: true } })) === 0;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 px-4 py-10">
@@ -62,6 +65,13 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
           <p className="text-body-l text-on-surface">
             A planner will check your answers and let you in. You can close this page; sign in again later.
           </p>
+          {noAdmin && (
+            <Banner tone="info" testId="no-admin-yet">
+              Nobody can let people in yet: this OtterSchedule has no admin. If you run its server, add your email to
+              ADMIN_EMAILS in the server&apos;s .env and restart, or run scripts/make-admin.ts. The wiki page Recovering admin
+              access explains both.
+            </Banner>
+          )}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-m">
             <dt className="text-on-surface-variant">You asked to join as</dt>
             <dd className="text-on-surface">{KIND_WORD[kind]}</dd>

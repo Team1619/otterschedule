@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/action-form";
+import { loadAppSettings } from "@/lib/app-settings";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -122,4 +123,29 @@ export async function checkDiscovery(_prev: ActionState, form: FormData): Promis
   } catch (e) {
     return { ok: false, message: `Could not reach the discovery URL (${e instanceof Error ? e.message : "error"}).` };
   }
+}
+
+/**
+ * Who can join: with it on, anyone who signs in with a verified team email gets straight in
+ * (kinds and lead roles they ask for still go to the planners). Turning it on lets in
+ * everyone waiting now.
+ */
+export async function setOpenJoining(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireAdmin();
+  const openJoining = form.get("openJoining") === "on";
+  const current = await loadAppSettings();
+  const letIn = await prisma.$transaction(async (tx) => {
+    await tx.appSettings.upsert({
+      where: { id: 1 },
+      update: { openJoining },
+      // The first save keeps the server's settings that live on the same row.
+      create: { id: 1, openJoining, plannersWebhook: current.plannersWebhook, remindersEnabled: current.remindersEnabled },
+    });
+    const count = openJoining ? (await tx.person.updateMany({ where: { active: true, pending: true }, data: { pending: false } })).count : 0;
+    await audit(tx, { actorId: viewer.id, entityType: "AppSettings", entityId: "1", action: "open-joining", before: { openJoining: current.openJoining }, after: { openJoining, letIn: count } });
+    return count;
+  });
+  revalidatePath("/", "layout");
+  if (!openJoining) return { ok: true, message: "New people wait for a planner again." };
+  return { ok: true, message: letIn ? `Saved. ${letIn} ${letIn === 1 ? "person" : "people"} waiting ${letIn === 1 ? "was" : "were"} let in.` : "Saved." };
 }

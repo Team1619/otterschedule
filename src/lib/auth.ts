@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { devLoginPlugin } from "@/lib/dev-login-plugin";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
-import { plannersWebhook } from "@/lib/app-settings";
+import { adminEmailsFromEnv } from "@/lib/admin-config";
+import { loadAppSettings, plannersWebhook } from "@/lib/app-settings";
 import { importProviderPhoto } from "@/lib/people/photo-import";
 import { newPersonAlert } from "@/lib/slack/messages";
 import { appUrl, sendSlack } from "@/lib/slack/send";
@@ -63,11 +64,13 @@ export function buildAuth(providers: ProviderRow[]) {
           if (!onTeamDomain(email, rosterEmailDomains())) return false;
           const person = await prisma.person.findUnique({ where: { email } });
           if (person && !person.active) return false;
-          // Not on the roster yet: they join as a person waiting for approval, and onboarding
-          // asks for the rest. They can do nothing else until a planner or admin approves them.
+          // Not on the roster yet: they join waiting for a planner's approval, unless the server
+          // names them in ADMIN_EMAILS (the first admin must get in) or an admin lets everyone
+          // with a team email straight in. Onboarding asks for the rest either way.
           if (!person) {
             const name = (user.name ?? "").replace(/\s+/g, " ").trim().slice(0, 100) || email.split("@")[0];
-            await prisma.person.create({ data: { email, displayName: name, rosterName: name, kind: "MEMBER", pending: true } });
+            const waits = !adminEmailsFromEnv().has(email) && !(await loadAppSettings()).openJoining;
+            await prisma.person.create({ data: { email, displayName: name, rosterName: name, kind: "MEMBER", pending: waits } });
           }
           // The picture's address stays only until the first session copies it in (photo-import.ts).
           return { data: { ...user } };

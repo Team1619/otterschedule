@@ -202,3 +202,42 @@ test("a hidden provider leaves the sign-in page; only admins can open the settin
     expect((await page.goto("/admin/sign-in"))?.status(), who).toBe(404);
   }
 });
+
+test("with open joining on, waiting people are let in and a new team email goes straight from onboarding to Home", async ({ page }) => {
+  const waiting = "still.waiting@team1619.test";
+  const joiner = "open.joiner@team1619.test";
+  const cleanup = () =>
+    withDb(async (db) => {
+      await db.query(`delete from "AppSettings"`);
+      await db.query(`delete from "AuditLog" where "entityId" in (select id from "Person" where email = any($1))`, [[waiting, joiner]]);
+      await db.query(`delete from "Person" where email = any($1)`, [[waiting, joiner]]);
+      await db.query(`delete from "user" where email = any($1)`, [[waiting, joiner]]);
+    });
+  await cleanup();
+  try {
+    await withDb((db) =>
+      db.query(`insert into "Person" (id, email, "displayName", "rosterName", kind, pending, "updatedAt") values ('e2e-waiting', $1, 'Wren Waiting', 'Wren Waiting', 'MEMBER', true, now())`, [waiting]),
+    );
+    await signInAs(page, "admin");
+    await page.goto("/admin/sign-in");
+    const form = page.getByTestId("open-joining-form");
+    await form.getByRole("switch").check();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("status")).toHaveText("Saved. 1 person waiting was let in.");
+    expect((await withDb((db) => db.query(`select pending from "Person" where email = $1`, [waiting]))).rows[0].pending).toBe(false);
+
+    // The test before this one hid the provider from the sign-in page.
+    await withDb((db) => db.query(`update "AuthProvider" set enabled = true where slug = 'test-idp'`));
+    profile = { sub: "idp-open", email: joiner, name: "Oak Joiner", email_verified: true };
+    await signInWithTestIdp(page);
+    await expect(page).toHaveURL(/\/welcome$/);
+    const onboarding = page.getByTestId("onboarding");
+    const first = await onboarding.getByLabel("Primary subteam (members and mentors)").locator("option").nth(1).getAttribute("value");
+    await onboarding.getByLabel("Primary subteam (members and mentors)").selectOption(first!);
+    await onboarding.getByRole("button", { name: "Done" }).click();
+    await expect(page).toHaveURL("http://localhost:3000/");
+    await expect(page.getByTestId("viewer-name")).toContainText("Oak Joiner");
+  } finally {
+    await cleanup();
+  }
+});

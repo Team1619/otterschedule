@@ -11,6 +11,8 @@ export interface AppSettings {
   remindersEnabled: boolean;
   /** Whether REMINDERS=off on the server forces reminders off, whatever is saved. */
   remindersForcedOff: boolean;
+  /** Team-email sign-ins get straight in, without waiting for a planner. */
+  openJoining: boolean;
 }
 
 const envWebhook = () => process.env.SLACK_WEBHOOK_PLANNERS?.trim() || null;
@@ -23,6 +25,7 @@ export async function loadAppSettings(): Promise<AppSettings> {
     plannersWebhook: row ? row.plannersWebhook : envWebhook(),
     remindersEnabled: !forcedOff() && (row?.remindersEnabled ?? true),
     remindersForcedOff: forcedOff(),
+    openJoining: row?.openJoining ?? false,
   };
 }
 

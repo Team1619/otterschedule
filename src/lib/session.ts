@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { adminEmailsFromEnv } from "@/lib/admin-config";
+import { loadAppSettings } from "@/lib/app-settings";
 import { isAdmin, isPlanner, type Viewer } from "@/lib/permissions";
 
 /**
@@ -36,7 +37,14 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   });
   if (!person || !person.active) return null;
   const { active: _active, email, ...viewer } = person;
-  return { ...viewer, isAdmin: person.isAdmin || adminEmailsFromEnv().has(email.toLowerCase()) };
+  const fromServer = adminEmailsFromEnv().has(email.toLowerCase());
+  // Someone waiting who is named in ADMIN_EMAILS, or anyone waiting once an admin lets people
+  // straight in, is let in now: nobody else could do it on a new install.
+  if (viewer.pending && (fromServer || (await loadAppSettings()).openJoining)) {
+    await prisma.person.update({ where: { id: person.id }, data: { pending: false } });
+    viewer.pending = false;
+  }
+  return { ...viewer, isAdmin: person.isAdmin || fromServer };
 });
 
 export async function requireViewer(): Promise<Viewer> {
