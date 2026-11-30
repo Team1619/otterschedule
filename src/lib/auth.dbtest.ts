@@ -13,7 +13,14 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 const google = { method: "oauth" as const, oauth: { providerId: "google" } };
-const emails = ["gate.active@team1619.test", "gate.inactive@team1619.test", "gate.stranger@team1619.test", "gate.outsider@elsewhere.test"];
+const emails = [
+  "gate.active@team1619.test",
+  "gate.inactive@team1619.test",
+  "gate.stranger@team1619.test",
+  "gate.outsider@elsewhere.test",
+  "gate.first.admin@team1619.test",
+  "gate.open@team1619.test",
+];
 let seasonId: string;
 
 async function cleanup() {
@@ -43,6 +50,26 @@ describe("sign-in gate", () => {
     expect(user).toBeTruthy();
     const person = await prisma.person.findUniqueOrThrow({ where: { email: emails[2] } });
     expect(person).toMatchObject({ pending: true, onboarded: false, kind: "MEMBER", isPlanner: false, isAdmin: false, displayName: "From Google" });
+  });
+
+  it("someone named in ADMIN_EMAILS is never kept waiting: the first admin must get in", async () => {
+    vi.stubEnv("ADMIN_EMAILS", emails[4]);
+    try {
+      expect(await create(emails[4])).toBeTruthy();
+      expect(await prisma.person.findUniqueOrThrow({ where: { email: emails[4] } })).toMatchObject({ pending: false, onboarded: false });
+    } finally {
+      vi.stubEnv("ADMIN_EMAILS", "");
+    }
+  });
+
+  it("with open joining on, a team email gets straight in", async () => {
+    await prisma.appSettings.upsert({ where: { id: 1 }, update: { openJoining: true }, create: { id: 1, openJoining: true } });
+    try {
+      expect(await create(emails[5])).toBeTruthy();
+      expect(await prisma.person.findUniqueOrThrow({ where: { email: emails[5] } })).toMatchObject({ pending: false, kind: "MEMBER", isPlanner: false, isAdmin: false });
+    } finally {
+      await prisma.appSettings.deleteMany();
+    }
   });
 
   it("an address outside the team's domain gets no account", async () => {

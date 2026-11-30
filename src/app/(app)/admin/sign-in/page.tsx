@@ -1,13 +1,14 @@
 import { ActionForm } from "@/components/action-form";
 import { CopyField } from "@/components/copy-field";
-import { Banner, Card, Disclosure, Icon } from "@/components/m3";
+import { Banner, Card, Disclosure, Icon, Switch } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { domainList, rosterEmailDomains } from "@/lib/roster/config";
 import { requireAdmin } from "@/lib/session";
 import { callbackUrl, envGoogle, envOidc } from "@/lib/sign-in/providers";
 import { savedProviders } from "@/lib/sign-in/runtime";
 import { appUrl } from "@/lib/slack/send";
-import { checkDiscovery, moveProvider, removeProvider } from "./actions";
+import { getAppSettings } from "@/lib/app-settings";
+import { checkDiscovery, moveProvider, removeProvider, setOpenJoining } from "./actions";
 import { ProviderForm } from "./provider-form";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 /** Sign-in providers and how their buttons look. Admins only. */
 export default async function SignInPage() {
   await requireAdmin();
-  const providers = await savedProviders();
+  const [providers, settings] = await Promise.all([savedProviders(), getAppSettings()]);
   const fromEnv = envGoogle(process.env);
   const oidcEnv = envOidc(process.env);
   const hasGoogle = providers.some((p) => p.kind === "GOOGLE");
@@ -26,6 +27,22 @@ export default async function SignInPage() {
         How people sign in: Google, or any OpenID Connect provider (Microsoft Entra ID, Okta, Keycloak, …). Whatever the
         provider, only verified {domainList(rosterEmailDomains())} accounts of people on the roster get in. Changes apply at once.
       </PageHeader>
+
+      <Card variant="outlined" className="space-y-3 p-4" data-testid="who-can-join">
+        <h2 className="text-title-l text-on-surface">Who can join</h2>
+        <ActionForm action={setOpenJoining} testId="open-joining-form" className="max-w-xl">
+          <Switch name="openJoining" defaultChecked={settings.openJoining}>
+            <span>
+              <span className="block text-body-l text-on-surface">Let people in without approval</span>
+              <span className="block text-body-m text-on-surface-variant">
+                Anyone who signs in with a verified {domainList(rosterEmailDomains())} account gets straight in, as a member.
+                Asking to be a mentor or a lead still goes to the planners, so nobody counts toward the mentor minimum
+                until a planner approves them. Off: new people wait on Planner → Requests.
+              </span>
+            </span>
+          </Switch>
+        </ActionForm>
+      </Card>
 
       {fromEnv && !hasGoogle && (
         <Banner tone="info" testId="env-google">

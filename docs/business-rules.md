@@ -115,6 +115,11 @@ what the others allow.
 - Anyone with a verified email on the team's domain can sign in. Someone not on the roster
   joins **waiting for approval**: they see only onboarding and a waiting screen, appear in
   nothing else (lists, counts, reminders), and planners get a Slack note.
+- Two exceptions skip the wait. People named in `ADMIN_EMAILS` never wait (so the first
+  admin on a new install gets straight in). And an admin can turn on **open joining**
+  (Admin → Sign-in): then anyone who signs in with a verified team email gets in as a
+  member, and turning it on lets in everyone already waiting. Kinds and lead roles they ask
+  for stay requests either way, so nobody becomes a mentor without a planner's approval.
 - On first sign-in everyone **onboards**: name, pronouns, picture, member, mentor or
   volunteer, subteams, and a lead role on their primary subteam.
 - Kind and lead role are **requests**. A planner or admin approves them on Planner → Requests:
