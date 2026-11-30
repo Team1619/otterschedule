@@ -9,7 +9,7 @@ import { plannersWebhook } from "@/lib/app-settings";
 import { importProviderPhoto } from "@/lib/people/photo-import";
 import { newPersonAlert } from "@/lib/slack/messages";
 import { appUrl, sendSlack } from "@/lib/slack/send";
-import { rosterEmailDomain } from "@/lib/roster/config";
+import { onTeamDomain, rosterEmailDomains } from "@/lib/roster/config";
 import { activeProviders, mapProfile, type ProviderRow } from "@/lib/sign-in/providers";
 
 /** Roster emails are stored lower-case; compare sign-in emails the same way. */
@@ -23,8 +23,8 @@ export function normalizeEmail(email: string): string {
  * active roster member get in (the hooks below, and mapProfile in sign-in/providers.ts).
  */
 export function buildAuth(providers: ProviderRow[]) {
-  // Only a provider needs the roster domain (and refuses to start without it).
-  const domain = providers.length ? rosterEmailDomain() : "";
+  // Only a provider needs the team's domains (and refuses to start without them).
+  const domains = providers.length ? rosterEmailDomains() : [];
   const google = providers.find((p) => p.kind === "GOOGLE");
   const oidc = providers.filter((p) => p.kind === "OIDC");
   return betterAuth({
@@ -34,12 +34,13 @@ export function buildAuth(providers: ProviderRow[]) {
         google: {
           clientId: google.clientId,
           clientSecret: google.clientSecret!,
-          // A hint to Google's account chooser; the checks below decide who gets in.
-          hd: domain,
+          // A hint to Google's account chooser (one domain, or "*" for any Workspace account when
+          // the team has several); the checks below decide who gets in.
+          hd: domains.length === 1 ? domains[0] : "*",
           prompt: "select_account" as const,
           // Better Auth's default scopes: exactly openid, email and profile. Never the picture.
           mapProfileToUser: (profile: { name?: string; email?: string; email_verified?: boolean; hd?: string; picture?: string }) =>
-            mapProfile(google, profile, domain),
+            mapProfile(google, profile, domains),
           // Refresh the picture's address on each sign-in, so an existing account can get one.
           overrideUserInfoOnSignIn: true,
         },
@@ -59,7 +60,7 @@ export function buildAuth(providers: ProviderRow[]) {
           // team's domain); the dev login sets this itself.
           if (!user.emailVerified) return false;
           const email = normalizeEmail(user.email);
-          if (!email.endsWith(`@${rosterEmailDomain()}`)) return false;
+          if (!onTeamDomain(email, rosterEmailDomains())) return false;
           const person = await prisma.person.findUnique({ where: { email } });
           if (person && !person.active) return false;
           // Not on the roster yet: they join as a person waiting for approval, and onboarding
@@ -120,7 +121,7 @@ export function buildAuth(providers: ProviderRow[]) {
               pkce: true,
               // OpenID Connect's stable subject, the same whether endpoints come from discovery or are typed in.
               accountSubject: ({ profile }: { profile: Record<string, unknown> }) => String(profile.sub ?? ""),
-              mapProfileToUser: (profile: Record<string, unknown>) => mapProfile(p, profile, domain),
+              mapProfileToUser: (profile: Record<string, unknown>) => mapProfile(p, profile, domains),
               overrideUserInfo: true,
             })),
           }),

@@ -13,7 +13,7 @@ import { readRoster, type CurrentPerson } from "./csv";
 let seasonId: string;
 let original: CurrentPerson[];
 let subteamNames: string[];
-const opts = () => ({ subteamNames, emailDomain: "team1619.test" });
+const opts = () => ({ subteamNames, emailDomains: ["team1619.test"] });
 
 const HEADER = "name,email,kind,primary_subteam,secondary_subteams,lead_role,planner,meal_coordinator";
 const role = (r: string) => ({ NONE: "", LEAD: "lead", ASSISTANT_LEAD: "assistant lead", LEAD_MENTOR: "lead mentor" })[r] ?? "";

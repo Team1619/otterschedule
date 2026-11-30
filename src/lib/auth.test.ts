@@ -51,6 +51,11 @@ describe("auth configuration", () => {
     expect(google).toMatchObject({ hd: "team1619.test", clientId: "id" });
   });
 
+  it("with several team domains, lets Google's account chooser offer any Workspace account", async () => {
+    const auth = await loadAuth({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", ROSTER_EMAIL_DOMAIN: "team1619.test, upacreek.test" });
+    expect((auth.options.socialProviders as { google?: { hd?: string } }).google?.hd).toBe("*");
+  });
+
   it("has no Google sign-in without both environment values, and none of the generic providers", async () => {
     const auth = await loadAuth({ GOOGLE_CLIENT_ID: "id", ROSTER_EMAIL_DOMAIN: "team1619.test" });
     expect(auth.options.socialProviders).toEqual({});

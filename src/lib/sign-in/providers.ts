@@ -6,6 +6,7 @@
  * Who may sign in never depends on the provider: the account's email must be verified, on
  * ROSTER_EMAIL_DOMAIN, and belong to an active person on the roster (auth.ts checks the last).
  */
+import { onTeamDomain } from "@/lib/roster/config";
 import type { IconName } from "@/components/m3/icon";
 
 export type ProviderKind = "GOOGLE" | "OIDC";
@@ -248,16 +249,17 @@ export interface OidcProfile {
 }
 
 /**
- * Whether a provider's account counts as verified. The email must be on the roster domain in
+ * Whether a provider's account counts as verified. The email must be on a team domain in
  * every case. Google: verified and from the team's Workspace (`hd`). OpenID Connect: the
  * provider says it is verified, or the admin trusts the provider's addresses (Microsoft Entra
  * ID, for one, never sends email_verified).
  */
-export function isVerified(p: Pick<ProviderRow, "kind" | "trustEmails">, profile: OidcProfile, domain: string): boolean {
+export function isVerified(p: Pick<ProviderRow, "kind" | "trustEmails">, profile: OidcProfile, domains: string[]): boolean {
   const email = (profile.email ?? "").toLowerCase();
-  if (!email.endsWith(`@${domain.toLowerCase()}`)) return false;
+  if (!onTeamDomain(email, domains)) return false;
   const claimed = profile.email_verified === true || profile.email_verified === "true";
-  if (p.kind === "GOOGLE") return claimed && (profile.hd ?? "").toLowerCase() === domain.toLowerCase();
+  // Google: from one of the team's Workspace domains (`hd` is the account's Workspace domain).
+  if (p.kind === "GOOGLE") return claimed && domains.includes((profile.hd ?? "").toLowerCase());
   return claimed || p.trustEmails;
 }
 
@@ -265,10 +267,10 @@ export function isVerified(p: Pick<ProviderRow, "kind" | "trustEmails">, profile
  * Name, email and the picture's address. The picture is copied in once at sign-in
  * (people/photo-import.ts) and the address is then cleared; nothing else is kept.
  */
-export function mapProfile(p: Pick<ProviderRow, "kind" | "trustEmails">, profile: OidcProfile, domain: string) {
+export function mapProfile(p: Pick<ProviderRow, "kind" | "trustEmails">, profile: OidcProfile, domains: string[]) {
   const email = (profile.email ?? "").toLowerCase();
   const image = typeof profile.picture === "string" && /^https?:\/\//.test(profile.picture) ? profile.picture : undefined;
-  return { name: profile.name ?? profile.preferred_username ?? email, email, emailVerified: isVerified(p, profile, domain), image };
+  return { name: profile.name ?? profile.preferred_username ?? email, email, emailVerified: isVerified(p, profile, domains), image };
 }
 
 /** A stable fingerprint of the providers in use, to know when Better Auth must be rebuilt. */

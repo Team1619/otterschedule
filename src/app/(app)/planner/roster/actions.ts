@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { applyRoster, previewRoster, RosterRefusal } from "@/lib/roster/apply";
-import { MAX_CSV_BYTES, rosterEmailDomain } from "@/lib/roster/config";
+import { MAX_CSV_BYTES, rosterEmailDomains } from "@/lib/roster/config";
 import { isLargeDeactivation, readRoster } from "@/lib/roster/csv";
 import { getActiveSeason } from "@/lib/season";
 import { rosterShortAlert } from "@/lib/slack/messages";
@@ -44,7 +44,7 @@ async function parse(form: FormData) {
   const csv = await csvFrom(form);
   if (typeof csv !== "string") return { error: csv.error } as const;
   const subteams = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { name: true } });
-  const { rows, errors } = readRoster(csv, { subteamNames: subteams.map((s) => s.name), emailDomain: rosterEmailDomain() });
+  const { rows, errors } = readRoster(csv, { subteamNames: subteams.map((s) => s.name), emailDomains: rosterEmailDomains() });
   return { season, csv, rows, errors } as const;
 }
 

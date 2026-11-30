@@ -2,7 +2,7 @@ import { ActionForm } from "@/components/action-form";
 import { CopyField } from "@/components/copy-field";
 import { Banner, Card, Disclosure, Icon } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
-import { rosterEmailDomain } from "@/lib/roster/config";
+import { domainList, rosterEmailDomains } from "@/lib/roster/config";
 import { requireAdmin } from "@/lib/session";
 import { callbackUrl, envGoogle, envOidc } from "@/lib/sign-in/providers";
 import { savedProviders } from "@/lib/sign-in/runtime";
@@ -24,7 +24,7 @@ export default async function SignInPage() {
     <section className="space-y-6">
       <PageHeader title="Sign-in" back={{ href: "/admin", label: "Admin" }}>
         How people sign in: Google, or any OpenID Connect provider (Microsoft Entra ID, Okta, Keycloak, …). Whatever the
-        provider, only verified {rosterEmailDomain()} accounts of people on the roster get in. Changes apply at once.
+        provider, only verified {domainList(rosterEmailDomains())} accounts of people on the roster get in. Changes apply at once.
       </PageHeader>
 
       {fromEnv && !hasGoogle && (

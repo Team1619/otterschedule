@@ -147,8 +147,9 @@ Everyone signed in has Settings, from the account menu, and changes only their o
 
 - No passwords. People sign in with a provider an admin has set up (Google, or any OpenID
   Connect provider), or one from the server's environment.
-- Whatever the provider, the account's email must be verified and on the team's email domain
-  (`ROSTER_EMAIL_DOMAIN`). Anyone else is turned away. A person who was deactivated or turned
+- Whatever the provider, the account's email must be verified and on one of the team's email
+  domains (`ROSTER_EMAIL_DOMAIN`, one or several separated by commas). Anyone else is turned
+  away. A person who was deactivated or turned
   away stays out.
 - A provider that never says an address is verified (Microsoft Entra ID, for one) can be
   trusted by an admin; the domain check still applies.

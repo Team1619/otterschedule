@@ -112,7 +112,7 @@ describe("the providers in use and the login page", () => {
 });
 
 describe("who counts as verified", () => {
-  const domain = "team1619.test";
+  const domain = ["team1619.test"];
   it("always needs an address on the roster domain", () => {
     expect(isVerified({ kind: "OIDC", trustEmails: true }, { email: "a@elsewhere.test", email_verified: true }, domain)).toBe(false);
   });
@@ -127,6 +127,14 @@ describe("who counts as verified", () => {
     expect(isVerified(p, { email: "A@Team1619.test", email_verified: "true" }, domain)).toBe(true);
     expect(isVerified(p, { email: "a@team1619.test" }, domain)).toBe(false);
     expect(isVerified({ ...p, trustEmails: true }, { email: "a@team1619.test" }, domain)).toBe(true);
+  });
+
+  it("accepts any of several team domains, and Google accounts from any of their Workspaces", () => {
+    const domains = ["team1619.test", "upacreek.test"];
+    expect(isVerified({ kind: "OIDC", trustEmails: false }, { email: "a@upacreek.test", email_verified: true }, domains)).toBe(true);
+    expect(isVerified({ kind: "OIDC", trustEmails: false }, { email: "a@other.test", email_verified: true }, domains)).toBe(false);
+    expect(isVerified({ kind: "GOOGLE", trustEmails: false }, { email: "a@upacreek.test", email_verified: true, hd: "upacreek.test" }, domains)).toBe(true);
+    expect(isVerified({ kind: "GOOGLE", trustEmails: false }, { email: "a@upacreek.test", email_verified: true, hd: "other.test" }, domains)).toBe(false);
   });
 
   it("maps name, email and the picture's address (only an http(s) one)", () => {
