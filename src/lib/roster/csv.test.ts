@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { diffRoster, parseCsv, readRoster, type CurrentPerson } from "./csv";
 
 const SUBTEAMS = ["Fabrication", "Drive Team", "Robot Software"];
-const opts = { subteamNames: SUBTEAMS, emailDomain: "team1619.test" };
+const opts = { subteamNames: SUBTEAMS, emailDomains: ["team1619.test"] };
 const HEADER = "name,email,kind,primary_subteam,secondary_subteams,lead_role,planner,meal_coordinator";
 const read = (...lines: string[]) => readRoster([HEADER, ...lines].join("\n"), opts);
 
@@ -184,7 +184,7 @@ describe("\"student\" as input", () => {
     expect(parseKind("teacher")).toBeUndefined();
     const r = readRoster(
       "name,email,kind,primary_subteam\nA B,a@team1619.test,Student,Fabrication\nC D,c@team1619.test,member,Fabrication",
-      { subteamNames: ["Fabrication"], emailDomain: "team1619.test" },
+      { subteamNames: ["Fabrication"], emailDomains: ["team1619.test"] },
     );
     expect(r.errors).toEqual([]);
     expect(r.rows.map((x) => x.kind)).toEqual(["MEMBER", "MEMBER"]);
@@ -192,7 +192,18 @@ describe("\"student\" as input", () => {
 
   it("never says \"student\" in its messages", async () => {
     const { readRoster } = await import("./csv");
-    const r = readRoster("name,email,kind\nA,a@team1619.test,teacher", { subteamNames: [], emailDomain: "team1619.test" });
+    const r = readRoster("name,email,kind\nA,a@team1619.test,teacher", { subteamNames: [], emailDomains: ["team1619.test"] });
     expect(r.errors[0].message).toBe('Kind must be member, mentor or volunteer (got "teacher").');
+  });
+});
+
+describe("several team domains", () => {
+  it("accepts an address on any of them and names them all when refusing one", () => {
+    const r = readRoster(
+      "name,email,kind,primary_subteam\nA B,a@team1619.test,member,Fabrication\nC D,c@upacreek.test,member,Fabrication\nE F,e@other.test,member,Fabrication",
+      { subteamNames: ["Fabrication"], emailDomains: ["team1619.test", "upacreek.test"] },
+    );
+    expect(r.rows.map((x) => x.email)).toEqual(["a@team1619.test", "c@upacreek.test"]);
+    expect(r.errors).toEqual([{ line: 4, message: "e@other.test is not a @team1619.test or @upacreek.test address." }]);
   });
 });

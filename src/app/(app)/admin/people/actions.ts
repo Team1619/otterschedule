@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { setKind } from "@/lib/people/kind";
 import { cleanPronouns, MAX_PHOTO_BYTES, planAdminSubteams, planRoleRequest, validatePhoto } from "@/lib/people/profile";
-import { rosterEmailDomain } from "@/lib/roster/config";
+import { domainList, onTeamDomain, rosterEmailDomains } from "@/lib/roster/config";
 import { getActiveSeason } from "@/lib/season";
 import { requireAdmin } from "@/lib/session";
 
@@ -36,9 +36,9 @@ export async function adminUpdateProfile(_prev: ActionState, form: FormData): Pr
   const errors: string[] = [];
   if (!displayName || displayName.length > 100) errors.push("Name: 1 to 100 characters.");
   if (!rosterName || rosterName.length > 100) errors.push("Roster name: 1 to 100 characters.");
-  const domain = rosterEmailDomain();
+  const domains = rosterEmailDomains();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Email: not an email address.");
-  else if (!email.endsWith(`@${domain}`)) errors.push(`Email: must be a @${domain} address.`);
+  else if (!onTeamDomain(email, domains)) errors.push(`Email: must be a ${domainList(domains, "@")} address.`);
   if (!pronouns.ok) errors.push(pronouns.message);
   if (errors.length || !pronouns.ok) return { ok: false, errors };
   if (email !== before.email && (await prisma.person.findUnique({ where: { email } }))) return { ok: false, message: `${email} belongs to someone else.` };

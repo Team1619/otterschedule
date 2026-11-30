@@ -11,6 +11,8 @@
  * Only name, email and role data: no other personal details are read.
  */
 
+import { domainList, onTeamDomain } from "./config";
+
 export type Kind = "MEMBER" | "MENTOR" | "VOLUNTEER";
 export type LeadRole = "NONE" | "LEAD" | "ASSISTANT_LEAD" | "LEAD_MENTOR";
 
@@ -87,7 +89,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function readRoster(
   text: string,
-  opts: { subteamNames: string[]; emailDomain: string },
+  opts: { subteamNames: string[]; emailDomains: string[] },
 ): { rows: RosterRow[]; errors: RowError[] } {
   const table = parseCsv(text);
   const errors: RowError[] = [];
@@ -101,7 +103,7 @@ export function readRoster(
   if (table.length - 1 > MAX_ROWS) return { rows: [], errors: [{ line: 1, message: `More than ${MAX_ROWS} rows.` }] };
 
   const subteams = new Map(opts.subteamNames.map((n) => [n.trim().toLowerCase(), n]));
-  const domain = opts.emailDomain.toLowerCase();
+  const domains = opts.emailDomains.map((d) => d.toLowerCase());
   const seen = new Map<string, number>();
   const rows: RosterRow[] = [];
 
@@ -116,7 +118,7 @@ export function readRoster(
     if (!name) err("Name is missing.");
     if (name.length > 100) err("Name is too long.");
     if (!EMAIL.test(email)) err(`"${get("email")}" is not an email address.`);
-    else if (!email.endsWith(`@${domain}`)) err(`${email} is not a @${domain} address.`);
+    else if (!onTeamDomain(email, domains)) err(`${email} is not a ${domainList(domains, "@")} address.`);
     else if (seen.has(email)) err(`${email} is also on line ${seen.get(email)}.`);
     else seen.set(email, line);
 

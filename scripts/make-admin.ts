@@ -5,7 +5,7 @@
  *   docker compose exec app npx tsx scripts/make-admin.ts someone@example.org
  *   docker compose exec app npx tsx scripts/make-admin.ts someone@example.org --name "Pat Example"
  *
- * The address must be on ROSTER_EMAIL_DOMAIN. Someone already in the app becomes an admin (and
+ * The address must be on one of the ROSTER_EMAIL_DOMAIN domains. Someone already in the app becomes an admin (and
  * is let in, if they were waiting for approval or deactivated); anyone else is added as a
  * volunteer admin, who can then sign in and fix the rest. Run it with --remove to take admin
  * away. Recorded in the audit log with no signed-in person.
@@ -13,7 +13,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { rosterEmailDomain } from "../src/lib/roster/config";
+import { domainList, onTeamDomain, rosterEmailDomains } from "../src/lib/roster/config";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -22,8 +22,8 @@ async function main() {
   const name = nameAt >= 0 ? args[nameAt + 1]?.replace(/\s+/g, " ").trim() : undefined;
   const remove = args.includes("--remove");
   if (!email || !email.includes("@")) throw new Error('Usage: tsx scripts/make-admin.ts <email> [--name "Full Name"] [--remove]');
-  const domain = rosterEmailDomain();
-  if (!email.endsWith(`@${domain}`)) throw new Error(`${email} is not a @${domain} address, so it could never sign in.`);
+  const domains = rosterEmailDomains();
+  if (!onTeamDomain(email, domains)) throw new Error(`${email} is not a ${domainList(domains, "@")} address, so it could never sign in.`);
 
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
   try {

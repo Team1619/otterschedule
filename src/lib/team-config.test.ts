@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rosterEmailDomain } from "./roster/config";
+import { domainList, onTeamDomain, rosterEmailDomains } from "./roster/config";
 import { DEFAULT_BRAND_COLOR, teamFromEnv, teamLabel, validateTeam } from "./team-config";
 
 describe("team settings", () => {
@@ -36,8 +36,30 @@ describe("team settings", () => {
 
 describe("roster email domain", () => {
   it("is required: there is no built-in team domain", () => {
-    expect(rosterEmailDomain({ ROSTER_EMAIL_DOMAIN: " Example.ORG " })).toBe("example.org");
-    expect(() => rosterEmailDomain({})).toThrow(/ROSTER_EMAIL_DOMAIN/);
-    expect(() => rosterEmailDomain({ ROSTER_EMAIL_DOMAIN: " " })).toThrow(/ROSTER_EMAIL_DOMAIN/);
+    expect(rosterEmailDomains({ ROSTER_EMAIL_DOMAIN: " Example.ORG " })).toEqual(["example.org"]);
+    expect(() => rosterEmailDomains({})).toThrow(/ROSTER_EMAIL_DOMAIN/);
+    expect(() => rosterEmailDomains({ ROSTER_EMAIL_DOMAIN: " " })).toThrow(/ROSTER_EMAIL_DOMAIN/);
+  });
+});
+
+describe("several team domains", () => {
+  it("reads a comma- or space-separated list, lower-cased, without repeats or a leading @", () => {
+    expect(rosterEmailDomains({ ROSTER_EMAIL_DOMAIN: "team1619.org, @Up-A-Creek.org team1619.org" })).toEqual(["team1619.org", "up-a-creek.org"]);
+    expect(() => rosterEmailDomains({ ROSTER_EMAIL_DOMAIN: "team1619.org, not a domain" })).toThrow(/"not" is not a domain/);
+  });
+
+  it("matches an address on any of them exactly, never a subdomain or a lookalike", () => {
+    const d = ["team1619.org", "up-a-creek.org"];
+    expect(onTeamDomain("A@Up-A-Creek.org", d)).toBe(true);
+    expect(onTeamDomain("a@team1619.org", d)).toBe(true);
+    expect(onTeamDomain("a@mail.team1619.org", d)).toBe(false);
+    expect(onTeamDomain("a@team1619.org.evil.test", d)).toBe(false);
+    expect(onTeamDomain("team1619.org", d)).toBe(false);
+  });
+
+  it("names them in prose", () => {
+    expect(domainList(["a.org"])).toBe("a.org");
+    expect(domainList(["a.org", "b.org"], "@")).toBe("@a.org or @b.org");
+    expect(domainList(["a.org", "b.org", "c.org"])).toBe("a.org, b.org or c.org");
   });
 });

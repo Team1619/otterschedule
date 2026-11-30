@@ -5,7 +5,7 @@ import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { kindLabel, roleLabel } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
 import { signInButtons } from "@/lib/sign-in/runtime";
-import { rosterEmailDomain } from "@/lib/roster/config";
+import { domainList, rosterEmailDomains } from "@/lib/roster/config";
 import { TeamLogo } from "@/components/team-logo";
 import { getBrand } from "@/lib/brand/assets";
 import { getTeam } from "@/lib/team";
@@ -15,16 +15,16 @@ import { signInWithProvider } from "./provider-action";
 
 export const dynamic = "force-dynamic";
 
-const errors = (domain: string): Record<string, string> => ({
-  "not-on-roster": `That account is not on the team roster, or it has been deactivated. Use your ${domain} account, or ask a planner.`,
+const errors = (domains: string): Record<string, string> => ({
+  "not-on-roster": `That account is not on the team roster, or it has been deactivated. Use your ${domains} account, or ask a planner.`,
   provider: "Sign-in did not start. Try again, or ask an admin to check the sign-in settings.",
 });
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getViewer()) redirect("/");
   const [team, brand, buttons, code] = await Promise.all([getTeam(), getBrand(), signInButtons(), searchParams.then((p) => p.error)]);
-  const domain = rosterEmailDomain();
-  const ERRORS = errors(domain);
+  const domains = domainList(rosterEmailDomains());
+  const ERRORS = errors(domains);
   const error = ERRORS[code ?? ""] ?? (code ? ERRORS["not-on-roster"] : null);
 
   return (
@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {team.teamNumber ? ` · ${team.teamName}` : ""}
           </p>
         </div>
-        <p className="text-body-l text-on-surface">Sign in with your {domain} account.</p>
+        <p className="text-body-l text-on-surface">Sign in with your {domains} account.</p>
         {error && (
           <Banner tone="error" role="alert" className="py-3">
             <span data-testid="login-error">{error}</span>

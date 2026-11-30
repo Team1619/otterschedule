@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { applyRoster, previewRoster, RosterRefusal } from "../src/lib/roster/apply";
-import { MAX_CSV_BYTES, rosterEmailDomain } from "../src/lib/roster/config";
+import { MAX_CSV_BYTES, rosterEmailDomains } from "../src/lib/roster/config";
 import { readRoster } from "../src/lib/roster/csv";
 
 async function main() {
@@ -26,7 +26,7 @@ async function main() {
     const season = await db.season.findFirst({ where: { isActive: true } });
     if (!season) throw new Error("No active season.");
     const subteams = await db.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { name: true } });
-    const { rows, errors } = readRoster(text, { subteamNames: subteams.map((s) => s.name), emailDomain: rosterEmailDomain() });
+    const { rows, errors } = readRoster(text, { subteamNames: subteams.map((s) => s.name), emailDomains: rosterEmailDomains() });
     if (errors.length) {
       for (const e of errors) console.error(`Line ${e.line}: ${e.message}`);
       process.exitCode = 1;
