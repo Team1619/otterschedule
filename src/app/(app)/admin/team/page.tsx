@@ -67,11 +67,11 @@ export default async function TeamSettingsPage() {
                 <p className="text-body-m text-on-surface-variant">{img.detail}</p>
               </div>
               <div
-                className={cn("grid h-24 place-items-center rounded-shape-sm p-3", img.dark ? "dark-preview bg-surface" : "bg-surface-container-highest")}
+                className={cn("flex h-24 items-center justify-center overflow-hidden rounded-shape-sm p-3", img.dark ? "dark-preview bg-surface" : "bg-surface-container-highest")}
               >
                 {img.url ? (
                   // eslint-disable-next-line @next/next/no-img-element -- uploaded at runtime
-                  <img src={img.url} alt={`Current ${img.title.toLowerCase()}`} className="max-h-full max-w-full object-contain" />
+                  <img src={img.url} alt={`Current ${img.title.toLowerCase()}`} className="size-full min-h-0 object-contain" />
                 ) : (
                   <span className="text-body-m text-on-surface-variant">None yet</span>
                 )}
