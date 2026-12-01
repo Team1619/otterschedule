@@ -147,6 +147,11 @@ Everyone signed in has Settings, from the account menu, and changes only their o
   subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they
   leave move to their new primary subteam.
 - Their role: a request for another kind or lead role (above).
+- Notifications (planners, admins and leads): push notifications on each browser or phone
+  where they turn them on. Planners and admins choose among people waiting to join, role
+  requests and shifts short of mentors; leads get drops on subteams they lead. The events are
+  the same as the Slack alerts (after the signup deadline, for drops and mentor gaps). Nobody
+  is notified about their own action. Members without a lead role get none.
 
 ## Signing in
 
@@ -171,8 +176,9 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
   allergies.
 - **Drop reasons and notes:** mentors and planners only.
 - **Emails:** planners only.
-- **Slack messages:** say who dropped and which shift, never a reason, note or email. The
-  signup reminder gives counts, never names.
+- **Slack messages and push notifications:** say who dropped and which shift, never a
+  reason, note or email. The signup reminder gives counts, never names. Push notifications
+  go only to people allowed to see what they name (planners, admins, the subteam's leads).
 - **Meals:** counts only; the page never loads the names of people signed up. "Provided by" is
   free text a meal coordinator or planner types for each meal (a family, a restaurant), never
   linked to anyone on the roster, and shown only on the Meals page.

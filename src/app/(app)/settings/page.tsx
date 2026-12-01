@@ -2,7 +2,10 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Avatar, photoUrl } from "@/components/avatar";
-import { Card, FilterChip, Icon, Select, TextField, ThemeToggle } from "@/components/m3";
+import { Card, FilterChip, Icon, Select, Switch, TextField, ThemeToggle } from "@/components/m3";
+import { PushDevice } from "@/components/push-device";
+import { vapidKeys } from "@/lib/push/send";
+import { topicsFor } from "@/lib/push/topics";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { roleLine } from "@/lib/home";
@@ -11,6 +14,7 @@ import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
+import { savePushTopics, turnOffPushEverywhere } from "./push-actions";
 import { allowProviderPhoto, removePhoto, requestRole, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +34,8 @@ export default async function SettingsPage() {
         photoOptOut: true,
         subteamsChosen: true,
         requestedKind: true,
+        pushOff: true,
+        _count: { select: { pushSubscriptions: true } },
         photo: { select: { hash: true, source: true } },
         user: { select: { accounts: { select: { providerId: true } } } },
       },
@@ -47,6 +53,9 @@ export default async function SettingsPage() {
   const led = new Set(memberships.filter((m) => m.role !== "NONE").map((m) => m.subteamId));
   const fromProvider = (me.user?.accounts ?? []).some((a) => a.providerId !== "credential");
   const photo = photoUrl(viewer.id, me.photo?.hash);
+  const pushTopics = topicsFor(viewer);
+  const vapidPublicKey = pushTopics.length ? (await vapidKeys()).publicKey : null;
+  const devices = me._count.pushSubscriptions;
 
   return (
     <section className="space-y-6">
@@ -170,6 +179,45 @@ export default async function SettingsPage() {
           )}
         </ActionForm>
       </Card>
+
+      {vapidPublicKey && (
+        <Card variant="outlined" className="space-y-4 p-4" data-testid="settings-notifications">
+          <div>
+            <h2 className="text-title-l text-on-surface">Notifications</h2>
+            <p className="text-body-m text-on-surface-variant">
+              Get a notification on this phone or computer, even with OtterSchedule closed. Turn it on on each device you
+              use. Notifications never include a drop&apos;s reason or note.
+            </p>
+          </div>
+          <PushDevice publicKey={vapidPublicKey} />
+          {devices > 0 && (
+            <ActionForm
+              action={turnOffPushEverywhere}
+              submitLabel="Turn off everywhere"
+              submitVariant="text"
+              testId="push-everywhere"
+              confirm={{ title: "Turn notifications off on every device?", confirmLabel: "Turn off" }}
+            >
+              <p className="text-body-m text-on-surface-variant" data-testid="push-device-count">
+                On {devices} {devices === 1 ? "device" : "devices"} in all.
+              </p>
+            </ActionForm>
+          )}
+          <ActionForm action={savePushTopics} submitLabel="Save" testId="push-topics" className="max-w-xl">
+            <fieldset className="space-y-1">
+              <legend className="text-label-l text-on-surface-variant">Notify me about</legend>
+              {pushTopics.map((t) => (
+                <Switch key={t.topic} name="topic" value={t.topic} defaultChecked={!me.pushOff.includes(t.topic)}>
+                  <span>
+                    <span className="block text-body-l text-on-surface">{t.label}</span>
+                    <span className="block text-body-m text-on-surface-variant">{t.detail}</span>
+                  </span>
+                </Switch>
+              ))}
+            </fieldset>
+          </ActionForm>
+        </Card>
+      )}
 
       <Card variant="outlined" className="space-y-3 p-4">
         <h2 className="text-title-l text-on-surface">Appearance</h2>

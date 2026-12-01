@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { canSignUp } from "@/lib/permissions";
 import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planRoleRequest, planSubteams, validatePhoto } from "@/lib/people/profile";
-import { recordRoleRequest } from "@/lib/people/requests";
+import { notifyRoleRequest, recordRoleRequest } from "@/lib/people/requests";
 import { applyOwnSubteams } from "@/lib/people/subteams";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
@@ -117,6 +117,7 @@ export async function requestRole(_prev: ActionState, form: FormData): Promise<A
     await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: "role-request", after: role });
   });
   const asked = await prisma.person.count({ where: { id: viewer.id, OR: [{ requestedKind: { not: null } }, { memberships: { some: { requestedRole: { not: null } } } }] } });
+  if (asked) await notifyRoleRequest(viewer.id);
   return done(asked ? "Sent to the planners." : "That is already your role.");
 }
 

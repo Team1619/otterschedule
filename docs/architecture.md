@@ -24,6 +24,7 @@ src/lib/calendar/     season generator, calendar views, iCal feeds
 src/lib/roster/       roster CSV parsing and import
 src/lib/reminders/    Slack reminder planning and the reminder loop
 src/lib/slack/        message texts and the webhook sender
+src/lib/push/         push notification topics, texts and the Web Push sender
 src/lib/theme/        color scheme generation from the team's brand color
 src/lib/season-config.ts, team-config.ts   season file format, team identity
 prisma/               schema, migrations, fake seed data
@@ -132,6 +133,19 @@ then refuse unverified accounts and anyone not active on the roster.
 person (the parent link) or a subteam (the subteam feed). Resetting replaces the token, so
 the old address stops working. Unknown tokens and inactive people get a 404. Cancelled and
 dropped shifts leave the feed.
+
+## Push notifications
+
+Web Push with VAPID, through the `web-push` library. The server's key pair is made on first
+use and kept in `AppSettings`, the private key sealed with `BETTER_AUTH_SECRET` like the
+sign-in providers' secrets; if it can no longer be unsealed, a new pair is made and every
+`PushSubscription` is dropped, so people turn notifications on again. Settings registers
+`public/sw.js` (it only shows notifications and opens the app on a tap; it caches nothing)
+and saves the browser's subscription. The server posts only to the browsers' push services
+(`src/lib/push/endpoint.ts`), never to an address a client supplies. Pushes go out after the
+change commits, alongside the Slack messages, and a push service's 404 or 410 deletes the
+subscription. iPhones and iPads need the app added to the Home Screen first; `manifest.ts`
+makes that possible.
 
 ## Reminders
 
