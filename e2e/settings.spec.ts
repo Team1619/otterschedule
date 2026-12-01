@@ -194,9 +194,12 @@ test("notifications: planners choose topics and can turn them off on every devic
     );
     await page.goto("/settings");
     const card = page.getByTestId("settings-notifications");
-    // This browser has no subscription of its own yet.
-    await expect(card.getByTestId("push-device")).toHaveAttribute("data-state", "off");
-    await expect(card.getByRole("button", { name: "Turn on for this device" })).toBeVisible();
+    // This browser has no subscription of its own yet. Headless Chromium in CI reports
+    // notifications as blocked even when granted; installed Chrome reports them as off.
+    const device = card.getByTestId("push-device");
+    await expect(device).toHaveAttribute("data-state", /^(off|blocked)$/);
+    if ((await device.getAttribute("data-state")) === "off") await expect(card.getByRole("button", { name: "Turn on for this device" })).toBeVisible();
+    else await expect(device).toContainText("Notifications are blocked for this site");
     await expect(card.getByTestId("push-device-count")).toHaveText("On 1 device in all.");
 
     const topics = card.getByTestId("push-topics");
