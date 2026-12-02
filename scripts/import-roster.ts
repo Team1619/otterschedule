@@ -12,6 +12,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { databaseUrl } from "../src/lib/database-url";
 import { applyRoster, previewRoster, RosterRefusal } from "../src/lib/roster/apply";
 import { MAX_CSV_BYTES, rosterEmailDomains } from "../src/lib/roster/config";
 import { readRoster } from "../src/lib/roster/csv";
@@ -21,7 +22,7 @@ async function main() {
   if (!file) throw new Error("Usage: tsx scripts/import-roster.ts <roster.csv | -> [--apply] [--allow-large]");
   const text = readFileSync(file === "-" ? 0 : file, "utf8");
   if (text.length > MAX_CSV_BYTES) throw new Error("File too large.");
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl() }) });
   try {
     const season = await db.season.findFirst({ where: { isActive: true } });
     if (!season) throw new Error("No active season.");

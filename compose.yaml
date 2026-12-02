@@ -37,7 +37,9 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://otterschedule:${POSTGRES_PASSWORD}@db:5432/otterschedule
+      # The app builds its database URL from these, encoding the password, so any password works.
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       ROSTER_EMAIL_DOMAIN: ${ROSTER_EMAIL_DOMAIN:?set ROSTER_EMAIL_DOMAIN in .env}

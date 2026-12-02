@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import { databaseUrl } from "./src/lib/database-url";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -9,6 +10,6 @@ export default defineConfig({
   },
   datasource: {
     // Placeholder lets `prisma generate` run without a database (e.g. during npm install).
-    url: process.env.DATABASE_URL ?? "postgresql://placeholder@localhost:5432/placeholder",
+    url: databaseUrl() ?? "postgresql://placeholder@localhost:5432/placeholder",
   },
 });

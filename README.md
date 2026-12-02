@@ -87,7 +87,8 @@ The main variables:
 | Variable | Notes |
 | --- | --- |
 | `OTTERSCHEDULE_VERSION` | Release to run, e.g. `0.1.0` |
-| `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 32` |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | Your public address |
 | `ADMIN_EMAILS` | The first admins (comma-separated) |
 | `ROSTER_EMAIL_DOMAIN` | Your team's email domain |

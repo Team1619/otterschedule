@@ -4,6 +4,8 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json prisma.config.ts ./
+# prisma.config.ts reads the database URL through this file.
+COPY src/lib/database-url.ts ./src/lib/
 COPY prisma ./prisma
 RUN npm ci --no-audit --no-fund && npm cache clean --force
 COPY . .
