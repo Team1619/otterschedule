@@ -7,8 +7,10 @@ import {
   Button,
   Card,
   Checkbox,
+  ChipRow,
   CircularProgress,
   Divider,
+  LinkChip,
   Fab,
   FilterChip,
   Icon,
@@ -329,6 +331,29 @@ export default async function ComponentGallery() {
                 ]}
               />
             </div>
+          </div>
+        </Section>
+
+        <Section id="chip-row" title="Chip row">
+          <p className="max-w-prose text-body-m text-on-surface-variant">
+            Scrolls sideways with no scrollbar; chips that don&apos;t fit fade at the edge where more are hidden. The
+            selected chip scrolls into view on load. The second row fits, so it has no fade.
+          </p>
+          <div className="max-w-md space-y-2">
+            <ChipRow label="Gallery: subteams">
+              <LinkChip href="#chip-row">All subteams</LinkChip>
+              {["Fabrication", "Robot Software", "Hardware Design", "Assembly and Integration", "Outreach", "Strategy"].map((n) => (
+                <LinkChip key={n} href="#chip-row" selected={n === "Outreach"}>
+                  {n}
+                </LinkChip>
+              ))}
+            </ChipRow>
+            <ChipRow label="Gallery: views">
+              <LinkChip href="#chip-row" selected>
+                Week
+              </LinkChip>
+              <LinkChip href="#chip-row">Month</LinkChip>
+            </ChipRow>
           </div>
         </Section>
 

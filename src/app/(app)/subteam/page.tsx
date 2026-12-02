@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { withPronouns } from "@/lib/people/profile";
 import { ActionForm } from "@/components/action-form";
-import { buttonVariants, Card, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
+import { buttonVariants, Card, ChipRow, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { CopyField } from "@/components/copy-field";
 import { importStarChart, makeSubteamCalendarLink } from "./actions";
@@ -79,17 +79,13 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
       <div className="space-y-3">
         <PageHeader title={subteam.name} />
         {mine.length > 1 && (
-          <nav aria-label="Subteam" className="-mx-4 overflow-x-auto px-4 pb-1">
-            <ul className="flex w-max gap-2">
-              {mine.map((t) => (
-                <li key={t.id}>
-                  <LinkChip href={`/subteam?subteam=${t.id}`} selected={t.id === subteam.id}>
-                    {t.name}
-                  </LinkChip>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <ChipRow label="Subteam" className="-my-2">
+            {mine.map((t) => (
+              <LinkChip key={t.id} href={`/subteam?subteam=${t.id}`} selected={t.id === subteam.id}>
+                {t.name}
+              </LinkChip>
+            ))}
+          </ChipRow>
         )}
         <div className="flex flex-wrap gap-2">
           <LinkButton href={`/coverage?subteam=${subteam.id}`} variant="tonal" icon="fact_check">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cache } from "react";
-import { Disclosure, EmptyState, Icon, IconLink, LinkChip } from "@/components/m3";
+import { ChipRow, Disclosure, EmptyState, Icon, IconLink, LinkChip } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { MentorFlag } from "@/components/mentor-flag";
 import { TargetCount } from "@/components/target-count";
@@ -58,22 +58,16 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
         <MemberGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} core={core} />
         <DaysWithoutLead viewer={viewer} season={season} />
       </div>
-      <nav aria-label="Filter by subteam" className="-mx-4 overflow-x-auto px-4 pb-1">
-        <ul className="flex w-max gap-2">
-          <li>
-            <LinkChip href={`/coverage?week=${iso(days[0])}`} selected={!subteam}>
-              All subteams
-            </LinkChip>
-          </li>
-          {subteams.map((t) => (
-            <li key={t.id}>
-              <LinkChip href={`/coverage?week=${iso(days[0])}&subteam=${t.id}`} selected={subteam?.id === t.id}>
-                {t.name}
-              </LinkChip>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <ChipRow label="Filter by subteam" className="-my-2">
+        <LinkChip href={`/coverage?week=${iso(days[0])}`} selected={!subteam}>
+          All subteams
+        </LinkChip>
+        {subteams.map((t) => (
+          <LinkChip key={t.id} href={`/coverage?week=${iso(days[0])}&subteam=${t.id}`} selected={subteam?.id === t.id}>
+            {t.name}
+          </LinkChip>
+        ))}
+      </ChipRow>
       <nav className="flex items-center justify-between gap-1" aria-label="Week">
         <IconLink href={href(addDays(days[0], -7))} icon="chevron_left" label="Previous week" />
         <span className="text-title-m text-on-surface" data-testid="week-label">
