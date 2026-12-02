@@ -108,8 +108,11 @@ have no template and never match.
 It only adds. A shift the person already has a signup row for, planned or dropped, is left
 as it is, so a shift they dropped stays dropped. The preview lists what will be added, what
 is skipped and why, dates past a subteam's cap, and the weeks that will still break a weekly
-rule. Applying recomputes the plan on the server, checks each signup against the policy, and
-writes them in one transaction with an audit row each. No pattern is stored.
+rule. Slots show the template's times (`slotLabel`); the picker counts upcoming dates whose
+shift runs other times (a calendar change or a special date moved it), and the preview names
+those dates with their own times. Applying recomputes the plan on the server, checks each
+signup against the policy, and writes them in one transaction with an audit row each. No
+pattern is stored.
 
 ## Sign-in providers
 

@@ -27,13 +27,18 @@ test("repeat weekly: preview, holidays listed, apply, and a second run adds noth
     await page.getByTestId("repeat-link").click();
     const pick = page.getByTestId("repeat-pick");
     await expect(pick.locator('input[type="checkbox"]:checked')).toHaveCount(0); // nothing pre-ticked
+    // Each slot shows its times under its name.
+    await expect(pick.locator("label", { hasText: "Sat · Saturday morning" }).getByTestId("slot-times")).toHaveText("9:00 am–1:00 pm");
     await pick.getByLabel("Tue · Weekday evening").check();
     await pick.getByLabel("Sat · Saturday morning").check();
     await pick.getByRole("button", { name: "Preview" }).click();
 
     const preview = page.getByTestId("repeat-preview");
     await expect(preview).toContainText(/Adds \d+ shifts, Sat, Jan 9, 2027 to/);
-    await expect(page.getByTestId("not-filled")).toContainText("Tue, Mar 16, 2027, Tue · Weekday evening: holiday schedule");
+    await expect(page.getByTestId("will-add")).toContainText("Tue · Weekday evening");
+    await expect(page.getByTestId("will-add")).toContainText("6:00 pm–9:00 pm");
+    await expect(page.getByTestId("will-add")).toContainText("9:00 am–1:00 pm");
+    await expect(page.getByTestId("not-filled")).toContainText("Tue, Mar 16, 2027, Tue · Weekday evening, 6:00 pm–9:00 pm: holiday schedule");
     await expect(page.getByTestId("not-filled")).toContainText("(Spring break)");
     await expect(page.getByTestId("weeks-still-short")).toBeVisible(); // 2 a week is below the minimum of 3
 
