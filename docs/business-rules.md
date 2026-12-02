@@ -184,9 +184,10 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
   linked to anyone on the roster, and shown only on the Meals page.
 - **Calendar feeds:** the parent feed carries only that member's shift times and subteam. The
   subteam feed lists names, never reasons or emails. Feed requests are not logged.
-- **Pictures:** copied once from the sign-in provider (Google, or an OpenID Connect
-  `picture`) when the person has none, or uploaded by them; the provider's address is not
-  kept. Shown only to signed-in people; never in calendar feeds, Slack, exports or the meals
+- **Pictures:** copied from the sign-in provider (Google, or an OpenID Connect
+  `picture`) when the person has none, or uploaded by them. The provider's address is kept
+  only until the copy succeeds or fails for good; a timeout or server error tries again at
+  the next sign-in. The server logs why a picture was skipped, never the address or who. Shown only to signed-in people; never in calendar feeds, Slack, exports or the meals
   page. Removing a picture stops the import for good; a planner can remove anyone's.
 - **Pronouns:** shown next to the person's name to signed-in people only; never in feeds,
   Slack or exports.

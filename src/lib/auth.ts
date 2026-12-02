@@ -74,7 +74,7 @@ export function buildAuth(providers: ProviderRow[]) {
             const waits = !adminEmailsFromEnv().has(email) && !(await loadAppSettings()).openJoining;
             await prisma.person.create({ data: { email, displayName: name, rosterName: name, kind: "MEMBER", pending: waits } });
           }
-          // The picture's address stays only until the first session copies it in (photo-import.ts).
+          // The picture's address stays only until a session copies it in (photo-import.ts).
           return { data: { ...user } };
         },
         // Link the new account to its roster Person. Runs after Better Auth's transaction
@@ -104,7 +104,8 @@ export function buildAuth(providers: ProviderRow[]) {
           // Privacy: do not store IP address or browser details for members.
           return { data: { ...session, ipAddress: null, userAgent: null } };
         },
-        // Copy in the provider's picture (when the person has none), then forget its address.
+        // Copy in the provider's picture (when the person has none), then forget its address;
+        // a failure that might pass keeps it for the next sign-in.
         after: async (session) => {
           await importProviderPhoto(session.userId);
         },
