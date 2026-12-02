@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 const ZONES: Zone[] = ["M", "A", "E"];
 const ZONE_NAME = { M: "morning", A: "afternoon", E: "evening" } as const;
 
+// Signed up is the one solid fill. Competition days are outlined in tertiary, with the name in
+// tertiary on the day's own surface, so the two never sit fill against fill: primary and
+// tertiary share a tone in the generated scheme.
 const SIGNED_UP = "bg-primary";
 const STRIPES = {
   backgroundImage: "repeating-linear-gradient(135deg, var(--md-sys-color-outline-variant) 0 2px, transparent 2px 5px)",
@@ -20,7 +23,7 @@ const DAY_CLASS: Record<MapDayKind, string> = {
   MEETING: "border-outline-variant bg-surface-container-lowest",
   FULL_DAY: "border-secondary bg-secondary-container",
   NO_MEETING: "border-outline-variant bg-surface-container-high",
-  COMPETITION: "border-tertiary bg-tertiary-container",
+  COMPETITION: "border-tertiary bg-surface-container-lowest",
 };
 
 const KIND_NAME: Record<MapDayKind, string> = {
@@ -151,7 +154,7 @@ export async function SeasonMap({
                       key={`${b.label}-${b.from}`}
                       data-testid="map-band"
                       style={{ gridRow: 1, gridColumn: `${b.from + 1} / ${b.to + 2}` }}
-                      className="pointer-events-none z-10 h-3.5 self-center truncate rounded-[4px] bg-tertiary px-1 text-center text-label-s leading-3.5 text-on-tertiary"
+                      className="pointer-events-none z-10 h-3.5 self-center truncate bg-surface-container-lowest px-1 text-center text-label-s leading-3.5 text-tertiary"
                     >
                       {b.showLabel ? b.label : null}
                     </span>
@@ -188,7 +191,7 @@ export async function SeasonMap({
           <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.NO_MEETING)} style={STRIPES} /> No meeting
         </li>
         <li className="flex items-center gap-1">
-          <span className="size-3 rounded-[3px] bg-tertiary" /> Competition
+          <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.COMPETITION)} /> Competition
         </li>
         <li className="flex items-center gap-1">
           <span className={cn("size-3 rounded-[3px] border", DAY_CLASS.OUTSIDE)} /> Outside the season

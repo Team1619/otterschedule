@@ -72,6 +72,26 @@ describe("color scheme from the team color", () => {
     }
   });
 
+  it("keeps the season map and Home's next-shift card readable for any team color (WCAG 2.2 AA)", () => {
+    // [foreground, background, minimum]: 4.5 for text, 3 for icons and the map's color blocks.
+    const USED = [
+      ["on-secondary-container", "secondary-container", 4.5], // Home: "Change or drop" on the card
+      ["primary", "surface-container-lowest", 3], // Signed up on a meeting day, and next to a competition band
+      ["primary", "secondary-container", 3], // Signed up on a full day
+      ["primary", "surface-container-high", 3], // Signed up on a no-meeting day's stripes
+      ["tertiary", "surface-container-lowest", 4.5], // Competition label and outline
+    ] as const;
+    for (const seed of seeds) {
+      for (const dark of [false, true]) {
+        const c = schemeColors(seed, dark);
+        for (const [fg, bg, min] of USED) {
+          const r = ratio(c[`--md-sys-color-${fg}`], c[`--md-sys-color-${bg}`]);
+          expect(r, `${seed} ${dark ? "dark" : "light"} ${fg} on ${bg}: ${r.toFixed(2)}`).toBeGreaterThanOrEqual(min);
+        }
+      }
+    }
+  });
+
   it("keeps the success container calmer than the error container", () => {
     const chroma = (hex: string) => Hct.fromInt(argbFromHex(hex)).chroma;
     for (const seed of seeds) {

@@ -181,7 +181,8 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
               <input type="hidden" name="signupId" value={next.id} />
             </ActionForm>
           )}
-          <LinkButton href={`/my-shifts?week=${mondayOfDate(date)}`} variant="text" icon="edit">
+          {/* On-container, not primary: primary sits too close to the container's own color. */}
+          <LinkButton href={`/my-shifts?week=${mondayOfDate(date)}`} variant="text" icon="edit" className="text-on-secondary-container">
             Change or drop
           </LinkButton>
         </div>
