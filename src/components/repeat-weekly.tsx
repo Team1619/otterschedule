@@ -43,8 +43,17 @@ export async function RepeatWeekly({
   basePath: string;
   backHref: string;
 }) {
-  const templates = await prisma.shiftTemplate.findMany({ where: { seasonId: season.id } });
-  const slots = allSlots(templates);
+  const [templates, upcoming] = await Promise.all([
+    prisma.shiftTemplate.findMany({ where: { seasonId: season.id } }),
+    prisma.shift.findMany({
+      where: { seasonId: season.id, templateId: { not: null }, localDate: { gte: from } },
+      select: { templateId: true, localDate: true, status: true, startLocal: true, endLocal: true },
+    }),
+  ]);
+  const slots = allSlots(
+    templates,
+    upcoming.map((s) => ({ ...s, localDate: iso(s.localDate) })),
+  );
   const subteams = person.memberships.map((m) => m.subteam);
   const primary = person.memberships.find((m) => m.isPrimary)?.subteam.id ?? subteams[0]?.id ?? "";
 
@@ -108,8 +117,14 @@ export async function RepeatWeekly({
           <div className="divide-y divide-outline-variant">
             {slots.map((s) => (
               <div key={slotKey(s)} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-1">
-                <Checkbox name="slot" value={slotKey(s)} defaultChecked={ticked.has(slotKey(s))} className="flex-1">
-                  {s.label}
+                <Checkbox name="slot" value={slotKey(s)} defaultChecked={ticked.has(slotKey(s))} className="flex-1 py-1">
+                  <span className="flex flex-col">
+                    <span>{s.name}</span>
+                    <span className="text-body-m text-on-surface-variant" data-testid="slot-times">
+                      {s.times}
+                      {s.otherTimes > 0 && ` · other times on ${s.otherTimes} ${s.otherTimes === 1 ? "date" : "dates"}`}
+                    </span>
+                  </span>
                 </Checkbox>
                 {slotFields(s)}
               </div>
@@ -137,6 +152,22 @@ export async function RepeatWeekly({
               ? "Nothing to add."
               : `Adds ${plan.toAdd.length} shifts, ${formatLongDate(parseDateOnly(plan.toAdd[0].localDate))} to ${formatLongDate(parseDateOnly(plan.toAdd.at(-1)!.localDate))}`}
           </h2>
+          {plan.bySlot.length > 0 && (
+            <ul className="space-y-2 text-body-m" data-testid="will-add" aria-label="Will be added">
+              {plan.bySlot.map((b) => (
+                <li key={b.slotKey}>
+                  <span className="text-on-surface">
+                    {b.slot}: {b.count} {b.count === 1 ? "shift" : "shifts"}
+                  </span>
+                  <span className="block text-on-surface-variant">
+                    {b.times}
+                    {b.otherTimes.length > 0 &&
+                      `; other times on ${b.otherTimes.map((o) => `${formatLongDate(parseDateOnly(o.localDate))} (${o.times})`).join(", ")}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {plan.alreadySignedUp > 0 && (
             <p className="text-body-m text-on-surface-variant">{plan.alreadySignedUp} you already have stay as they are.</p>
           )}
@@ -149,7 +180,7 @@ export async function RepeatWeekly({
               <ul className="space-y-1 text-body-m" data-testid="not-filled">
                 {plan.notFilled.map((n) => (
                   <li key={`${n.localDate}-${n.slot}`}>
-                    {formatLongDate(parseDateOnly(n.localDate))}, {n.slot}: {WHY[n.why]}
+                    {formatLongDate(parseDateOnly(n.localDate))}, {n.slot}, {n.times}: {WHY[n.why]}
                     {n.label ? ` (${n.label})` : ""}
                   </li>
                 ))}

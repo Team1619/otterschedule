@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { expandSpecialDates, SEASON, WORK_TEMPLATES } from "../../../prisma/seed-data";
 import { planSeason } from "@/lib/calendar/generate";
 import { parseDateOnly } from "@/lib/dates";
-import { allSlots, invalidSlots, planRepeat, type RepeatShift, type Slot } from "./repeat";
+import { allSlots, invalidSlots, planRepeat, slotLabel, slotTimes, type RepeatShift, type Slot } from "./repeat";
 
 const templates = WORK_TEMPLATES.map((t, i) => ({ ...t, id: `t${i}` }));
 const tid = (name: string) => templates.find((t) => t.name === name)!.id;
@@ -18,12 +18,15 @@ const shifts: RepeatShift[] = planned.map((p, i) => ({
   localDate: p.localDate,
   status: "OPEN",
   startsAt: p.startsAt,
+  startLocal: p.startLocal,
+  endLocal: p.endLocal,
 }));
 const now = new Date("2026-12-01T12:00:00Z");
 const TUE_E: Slot = { templateId: tid("Weekday evening"), weekday: 2, subteamId: "fab" };
 const SAT_M: Slot = { templateId: tid("Saturday morning"), weekday: 6, subteamId: "fab" };
 const SUN_A: Slot = { templateId: tid("Sunday afternoon"), weekday: 0, subteamId: "fab" };
 const MON_E: Slot = { templateId: tid("Weekday evening"), weekday: 1, subteamId: "fab" };
+const EVENING = "6:00 pm–9:00 pm";
 
 const run = (slots: Slot[], over: Partial<Parameters<typeof planRepeat>[0]> = {}) =>
   planRepeat({ slots, templates, shifts, specialDates: special, mySignups: [], from: "2027-01-04", seasonEnd: "2027-05-01", now, ...over });
@@ -48,8 +51,8 @@ describe("repeat weekly", () => {
     expect(dates(p)).not.toContain("2027-03-16"); // spring-break Tuesday
     expect(dates(p)).not.toContain("2027-01-18"); // MLK Monday
     expect(dates(p)).not.toContain("2027-01-10"); // Sunday after kickoff
-    expect(p.notFilled).toContainEqual({ localDate: "2027-03-16", slot: "Tue · Weekday evening", why: "HOLIDAY_SCHEDULE", label: "Spring break" });
-    expect(p.notFilled).toContainEqual({ localDate: "2027-01-18", slot: "Mon · Weekday evening", why: "HOLIDAY_SCHEDULE", label: "Martin Luther King Jr. Day" });
+    expect(p.notFilled).toContainEqual({ localDate: "2027-03-16", slot: "Tue · Weekday evening", times: EVENING, why: "HOLIDAY_SCHEDULE", label: "Spring break" });
+    expect(p.notFilled).toContainEqual({ localDate: "2027-01-18", slot: "Mon · Weekday evening", times: EVENING, why: "HOLIDAY_SCHEDULE", label: "Martin Luther King Jr. Day" });
     expect(p.notFilled).toContainEqual(expect.objectContaining({ localDate: "2027-03-02", why: "NO_MEETING" }));
   });
 
@@ -60,7 +63,7 @@ describe("repeat weekly", () => {
     expect(dates(p)).not.toContain("2027-01-12");
     expect(dates(p)).not.toContain("2027-01-19");
     expect(p.alreadySignedUp).toBe(1);
-    expect(p.notFilled).toContainEqual({ localDate: "2027-01-19", slot: "Tue · Weekday evening", why: "DROPPED_BEFORE" });
+    expect(p.notFilled).toContainEqual({ localDate: "2027-01-19", slot: "Tue · Weekday evening", times: EVENING, why: "DROPPED_BEFORE" });
   });
 
   it("never adds started or cancelled shifts", () => {
@@ -70,7 +73,7 @@ describe("repeat weekly", () => {
     const withCancelled = shifts.map((s) => (s.id === cancelled.id ? { ...s, status: "CANCELLED" as const } : s));
     const p = run([TUE_E], { shifts: withCancelled });
     expect(dates(p)).not.toContain("2027-02-09");
-    expect(p.notFilled).toContainEqual({ localDate: "2027-02-09", slot: "Tue · Weekday evening", why: "CANCELLED" });
+    expect(p.notFilled).toContainEqual({ localDate: "2027-02-09", slot: "Tue · Weekday evening", times: EVENING, why: "CANCELLED" });
   });
 
   it("starts from the chosen week", () => {
@@ -92,10 +95,47 @@ describe("repeat weekly", () => {
     expect(invalidSlots([...bad, TUE_E], templates)).toEqual(bad);
   });
 
-  it("lists the nine weekly slots, Monday first", () => {
+  it("lists the nine weekly slots, Monday first, with their times", () => {
     const slots = allSlots(templates);
     expect(slots).toHaveLength(9);
-    expect(slots[0].label).toBe("Mon · Weekday evening");
-    expect(slots.at(-1)!.label).toBe("Sun · Sunday evening");
+    expect(slots[0]).toMatchObject({ name: "Mon · Weekday evening", times: EVENING, label: `Mon · Weekday evening, ${EVENING}`, otherTimes: 0 });
+    expect(slots.at(-1)!.label).toBe("Sun · Sunday evening, 4:00 pm–9:00 pm");
+  });
+
+  it("labels a slot with its weekday, name and times", () => {
+    const t = { name: "Morning", startTime: "09:00", endTime: "12:00" };
+    expect(slotLabel(t, 6)).toBe("Sat · Morning, 9:00 am–12:00 pm");
+    expect(slotTimes({ startTime: "00:00", endTime: "12:30" })).toBe("12:00 am–12:30 pm");
+  });
+
+  it("groups what each slot adds, and names the dates that run other times", () => {
+    const moved = shiftOn("2027-02-09", "Weekday evening");
+    const withMoved = shifts.map((s) => (s.id === moved.id ? { ...s, startLocal: "17:00", endLocal: "20:00" } : s));
+    const p = run([TUE_E, SAT_M], { shifts: withMoved });
+    const tue = p.bySlot.find((b) => b.slot === "Tue · Weekday evening")!;
+    expect(tue.times).toBe(EVENING);
+    expect(tue.count).toBe(p.toAdd.filter((a) => a.slotKey === tue.slotKey).length);
+    expect(tue.otherTimes).toEqual([{ localDate: "2027-02-09", times: "5:00 pm–8:00 pm" }]);
+    expect(p.bySlot.find((b) => b.slot === "Sat · Saturday morning")).toMatchObject({ times: "9:00 am–1:00 pm", otherTimes: [] });
+    expect(p.bySlot.reduce((n, b) => n + b.count, 0)).toBe(p.toAdd.length);
+
+    // The picker counts the moved date on Tuesday only, and skips cancelled shifts.
+    const slots = allSlots(templates, withMoved);
+    expect(slots.find((s) => s.name === "Tue · Weekday evening")!.otherTimes).toBe(1);
+    expect(slots.find((s) => s.name === "Thu · Weekday evening")!.otherTimes).toBe(0);
+    const cancelled = withMoved.map((s) => (s.id === moved.id ? { ...s, status: "CANCELLED" as const } : s));
+    expect(allSlots(templates, cancelled).find((s) => s.name === "Tue · Weekday evening")!.otherTimes).toBe(0);
+  });
+
+  it("lists a cancelled or dropped shift with its own times", () => {
+    const moved = shiftOn("2027-02-09", "Weekday evening");
+    const p = run([TUE_E], { shifts: shifts.map((s) => (s.id === moved.id ? { ...s, status: "CANCELLED" as const, startLocal: "17:00", endLocal: "20:00" } : s)) });
+    expect(p.notFilled).toContainEqual({ localDate: "2027-02-09", slot: "Tue · Weekday evening", times: "5:00 pm–8:00 pm", why: "CANCELLED" });
+  });
+
+  it("leaves out a slot that adds nothing", () => {
+    const first = run([TUE_E]);
+    const p = run([TUE_E, SAT_M], { mySignups: first.toAdd.map((a) => ({ shiftId: a.shiftId, status: "PLANNED" })) });
+    expect(p.bySlot.map((b) => b.slot)).toEqual(["Sat · Saturday morning"]);
   });
 });

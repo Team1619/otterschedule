@@ -432,7 +432,7 @@ async function repeatInputs(db: Tx | typeof prisma, personId: string, seasonId: 
   return {
     season,
     templates,
-    shifts: shifts.map((s) => ({ id: s.id, templateId: s.templateId, localDate: formatDateOnly(s.localDate), status: s.status, startsAt: s.startsAt })),
+    shifts: shifts.map((s) => ({ id: s.id, templateId: s.templateId, localDate: formatDateOnly(s.localDate), status: s.status, startsAt: s.startsAt, startLocal: s.startLocal, endLocal: s.endLocal })),
     specialDates: specialDates.map((s) => ({ date: formatDateOnly(s.date), type: s.type, label: s.label })),
     mySignups,
   };
