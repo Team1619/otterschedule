@@ -135,6 +135,7 @@ model Person {
   photo                  PersonPhoto?
   mealProvidersUpdated   MealProvider[]       @relation("MealProviderUpdatedBy")
   pushSubscriptions      PushSubscription[]
+  repeatRuns             RepeatRun[]
 
   /// Push notification topics the person turned off (Settings). Everything else they can
   /// get is on, on every device where they turned notifications on.
@@ -305,6 +306,7 @@ model Season {
   templates      ShiftTemplate[]
   specialDates   SpecialDate[]
   shifts         Shift[]
+  repeatRuns     RepeatRun[]
   qualifications QualificationGrant[]
   mealProviders  MealProvider[]
 
@@ -469,15 +471,37 @@ model Signup {
   createdBy   Person @relation("SignupCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   attendanceConfirmedById String?
-  attendanceConfirmedBy   Person?   @relation("SignupAttendanceConfirmedBy", fields: [attendanceConfirmedById], references: [id], onDelete: SetNull)
+  attendanceConfirmedBy   Person?    @relation("SignupAttendanceConfirmedBy", fields: [attendanceConfirmedById], references: [id], onDelete: SetNull)
   attendanceConfirmedAt   DateTime?
   droppedAt               DateTime?
+  /// The Repeat weekly run that added it, so the run can be undone.
+  repeatRunId             String?
+  repeatRun               RepeatRun? @relation(fields: [repeatRunId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([personId, shiftId])
   @@index([shiftId])
+  @@index([repeatRunId])
+}
+
+/// One Repeat weekly run: the signups it added point back here, so Undo removes exactly
+/// those (the ones still untouched and not yet started). No weekly pattern is stored.
+model RepeatRun {
+  id       String    @id @default(cuid())
+  personId String
+  person   Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  seasonId String
+  season   Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  /// How many signups the run added.
+  added    Int
+  undoneAt DateTime?
+  signups  Signup[]
+
+  createdAt DateTime @default(now())
+
+  @@index([personId, seasonId, createdAt])
 }
 
 /// Slack reminders already sent, so a restart or a second server never sends one

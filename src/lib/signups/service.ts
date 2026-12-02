@@ -14,15 +14,15 @@ import { warningsForEdit } from "@/lib/rules/edit-warnings";
 import type { RuleShift, RuleSignup, Warning } from "@/lib/rules/types";
 import { weekOf, type WeeklyPerson } from "@/lib/rules/weekly";
 import { addDays, formatDateOnly, isDateOnly, parseDateOnly } from "@/lib/dates";
-import { dropAlert, twoMentorAlert } from "@/lib/slack/messages";
+import { bulkDropAlert, dropAlert, twoMentorAlert } from "@/lib/slack/messages";
 import { plannersWebhook } from "@/lib/app-settings";
 import { appUrl, sendSlack, type SlackMessage } from "@/lib/slack/send";
-import { mentorShortPush, subteamDropPush, type PushMessage } from "@/lib/push/messages";
+import { mentorShortPush, subteamBulkDropPush, subteamDropPush, type PushMessage } from "@/lib/push/messages";
 import { sendPush, type Recipients } from "@/lib/push/send";
 import type { PushTopic } from "@/generated/prisma/enums";
 import { atCap, capMessage, targetsOf } from "@/lib/rules/targets";
 import { refuseShift, refuseSignup, type Reason } from "./policy";
-import { invalidSlots, planRepeat, type RepeatPlan, type Slot } from "./repeat";
+import { invalidSlots, planRepeat, planStop, stopCounts, type RepeatPlan, type Slot, type StopPlan } from "./repeat";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,7 +33,7 @@ export interface Actor {
 }
 
 export type ChangeResult =
-  | { ok: true; message: string; count?: number }
+  | { ok: true; message: string; count?: number; runId?: string }
   | { ok: false; message: string }
   | { ok: false; warnings: Warning[] };
 
@@ -63,7 +63,7 @@ interface PushJob {
 }
 type Notify = (m: SlackMessage | PushJob) => void;
 
-async function run(fn: (tx: Tx, notify: Notify) => Promise<string | { message: string; count: number }>): Promise<ChangeResult> {
+async function run(fn: (tx: Tx, notify: Notify) => Promise<string | { message: string; count: number; runId?: string }>): Promise<ChangeResult> {
   for (let attempt = 1; ; attempt++) {
     // Slack messages and pushes wait here until the change is saved; a retried attempt starts empty.
     const outbox: (SlackMessage | PushJob)[] = [];
@@ -238,18 +238,7 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
   if (!afterDeadline(shift.season, now)) return;
   const min = shift.season.minMentorsPerShift;
 
-  if (s.person.kind === "MENTOR" && s.person.active) {
-    const after = await tx.signup.count({
-      where: { shiftId: shift.id, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: "MENTOR", active: true } },
-    });
-    if (after < min) {
-      notify({
-        webhook: await plannersWebhook(),
-        text: twoMentorAlert({ shift, mentors: after, min, droppedBy: s.person.displayName, appUrl: appUrl(), shiftId: shift.id }),
-      });
-      notify({ topic: "MENTOR_SHORT", to: { planners: true }, message: mentorShortPush({ shift, mentors: after, min, droppedBy: s.person.displayName, shiftId: shift.id }) });
-    }
-  }
+  if (s.person.kind === "MENTOR" && s.person.active) await mentorShortAlert(tx, shift, min, s.person.displayName, notify);
 
   const hoursBefore = (shift.startsAt.getTime() - now.getTime()) / 3_600_000;
   {
@@ -277,6 +266,19 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
       }),
     });
   }
+}
+
+/**
+ * To planners, after a mentor left `shift` (dropped, or removed by an undo): an alert when it
+ * now has fewer than the minimum mentors. Call after the change, inside the transaction.
+ */
+async function mentorShortAlert(tx: Tx, shift: { id: string; name: string; localDate: Date; startLocal: string }, min: number, droppedBy: string, notify: Notify) {
+  const after = await tx.signup.count({
+    where: { shiftId: shift.id, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: "MENTOR", active: true } },
+  });
+  if (after >= min) return;
+  notify({ webhook: await plannersWebhook(), text: twoMentorAlert({ shift, mentors: after, min, droppedBy, appUrl: appUrl(), shiftId: shift.id }) });
+  notify({ topic: "MENTOR_SHORT", to: { planners: true }, message: mentorShortPush({ shift, mentors: after, min, droppedBy, shiftId: shift.id }) });
 }
 
 // --- Changes --------------------------------------------------------------------------------
@@ -313,7 +315,8 @@ export function addSignup(
       await capWarnings(tx, person, shift.id, input.subteamId),
     );
 
-    const data = { subteamId: input.subteamId, status: "PLANNED" as const, reason: null, reasonNote: null, droppedAt: null, createdById: actor.id };
+    // A re-signup is its own choice: an undo of the run that first added the row leaves it alone.
+    const data = { subteamId: input.subteamId, status: "PLANNED" as const, reason: null, reasonNote: null, droppedAt: null, createdById: actor.id, repeatRunId: null };
     const saved = existing
       ? await tx.signup.update({ where: { id: existing.id }, data })
       : await tx.signup.create({ data: { ...data, personId: person.id, shiftId: shift.id } });
@@ -427,7 +430,7 @@ async function repeatInputs(db: Tx | typeof prisma, personId: string, seasonId: 
   ]);
   const mySignups = await db.signup.findMany({
     where: { personId, shiftId: { in: shifts.map((s) => s.id) } },
-    select: { shiftId: true, status: true },
+    select: { id: true, shiftId: true, status: true, subteamId: true },
   });
   return {
     season,
@@ -549,12 +552,199 @@ export function applyRepeat(
       const refusal = refuseSignup(policyPerson, { ...s, seasonId: input.seasonId }, a.subteamId, null, now);
       if (refusal) throw new Refusal(refusal);
     }
+    // The run is kept so it can be undone: its signups point back at it.
+    const repeatRun = await tx.repeatRun.create({ data: { personId: person.id, seasonId: input.seasonId, added: plan.toAdd.length } });
     const created = await tx.signup.createManyAndReturn({
-      data: plan.toAdd.map((a) => ({ personId: person.id, shiftId: a.shiftId, subteamId: a.subteamId, createdById: actor.id })),
+      data: plan.toAdd.map((a) => ({ personId: person.id, shiftId: a.shiftId, subteamId: a.subteamId, createdById: actor.id, repeatRunId: repeatRun.id })),
     });
     for (const c of created) {
       await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: c.id, action: "signup-repeat", after: c });
     }
-    return { message: `Added ${created.length} shifts.`, count: created.length };
+    return { message: `Added ${created.length} shifts.`, count: created.length, runId: repeatRun.id };
+  });
+}
+
+// --- Undo and Stop repeating -----------------------------------------------------------------
+
+/** What an undo of this run would remove now: its signups still planned on shifts that have not started. */
+function undoableWhere(runId: string, now: Date) {
+  return { repeatRunId: runId, status: "PLANNED" as const, shift: { startsAt: { gt: now } } };
+}
+
+/**
+ * The person's latest Repeat weekly run that can still be undone, with how many signups an
+ * undo would remove. Null when there is none, or when it would remove nothing.
+ */
+export async function lastUndoableRun(personId: string, seasonId: string, now: Date = new Date()) {
+  const r = await prisma.repeatRun.findFirst({
+    where: { personId, seasonId, undoneAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, createdAt: true },
+  });
+  if (!r) return null;
+  const count = await prisma.signup.count({ where: undoableWhere(r.id, now) });
+  return count ? { id: r.id, createdAt: r.createdAt, count } : null;
+}
+
+/** How many signups an undo of this run would remove, or null when the run is not this person's or already undone. */
+export async function undoableCount(runId: string, personId: string, now: Date = new Date()): Promise<number | null> {
+  const r = await prisma.repeatRun.findUnique({ where: { id: runId }, select: { personId: true, undoneAt: true } });
+  if (!r || r.personId !== personId || r.undoneAt) return null;
+  return prisma.signup.count({ where: undoableWhere(runId, now) });
+}
+
+/**
+ * Undoes one Repeat weekly run: removes its signups as if they never happened, so no drop is
+ * recorded and nobody hears of a drop. Leaves alone the ones already dropped, re-signed or
+ * attended, and shifts that have started. For oneself only through the signup deadline (the
+ * same window as Repeat weekly); planners any time. After the deadline a mentor's undo can
+ * still leave a shift short, and planners hear of that as they would of a drop.
+ */
+export function undoRepeat(actor: Actor, input: { runId: string }, now: Date = new Date()): Promise<ChangeResult> {
+  return run(async (tx, notify) => {
+    const r = await tx.repeatRun.findUnique({ where: { id: input.runId }, include: { season: true } });
+    if (!r) throw new Refusal("That Repeat weekly no longer exists.");
+    guardOwner(actor, r);
+    if (r.undoneAt) throw new Refusal("Already undone.");
+    const late = afterDeadline(r.season, now);
+    if (!actor.asPlanner && late) throw new Refusal("Undo closed at the signup deadline. Stop repeating drops the shifts instead.");
+    const signups = await tx.signup.findMany({ where: undoableWhere(r.id, now), include: { shift: true } });
+    if (signups.length) {
+      const removed = await tx.signup.deleteMany({ where: { id: { in: signups.map((s) => s.id) }, status: "PLANNED" } });
+      if (removed.count !== signups.length) throw new Refusal("Someone changed these shifts at the same moment. Try again.");
+    }
+    for (const { shift: _s, ...before } of signups) {
+      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: before.id, action: "signup-repeat-undo", before });
+    }
+    await tx.repeatRun.update({ where: { id: r.id }, data: { undoneAt: now } });
+    if (late && signups.length) {
+      const person = await loadPerson(tx, r.personId);
+      if (person.kind === "MENTOR" && person.active) {
+        for (const s of signups) await mentorShortAlert(tx, s.shift, r.season.minMentorsPerShift, person.displayName, notify);
+      }
+    }
+    const n = signups.length;
+    return { message: n ? `Removed ${n} shift${n === 1 ? "" : "s"}.` : "Nothing to undo: those shifts were already changed.", count: n };
+  });
+}
+
+/** From the day before in UTC, so tonight's shifts in any time zone are in; planStop keeps only ones not started. */
+const stopFrom = (now: Date) => formatDateOnly(addDays(parseDateOnly(formatDateOnly(now)), -1));
+
+/** For Stop repeating's picker: how many upcoming planned signups the person has on each weekly slot. */
+export async function stopSlotCounts(personId: string, seasonId: string, now: Date = new Date()): Promise<Map<string, number>> {
+  const inp = await repeatInputs(prisma, personId, seasonId, stopFrom(now));
+  return stopCounts({ templates: inp.templates, shifts: inp.shifts, mySignups: inp.mySignups, now });
+}
+
+export interface StopPreview extends StopPlan {
+  /** After the signup deadline a reason is asked and leads hear of the drops. */
+  late: boolean;
+  /** Shifts the drops would leave with fewer than the minimum mentors (mentors only). */
+  short: { shiftId: string; localDate: string; slotKey: string; mentors: number; min: number }[];
+}
+
+/** Every planned signup on these slots, with the shifts each drop would leave short of mentors. Read-only. */
+export async function previewStop(
+  personId: string,
+  seasonId: string,
+  slots: { templateId: string; weekday: number }[],
+  now: Date = new Date(),
+): Promise<StopPreview> {
+  const inp = await repeatInputs(prisma, personId, seasonId, stopFrom(now));
+  const plan = planStop({ slots, templates: inp.templates, shifts: inp.shifts, mySignups: inp.mySignups, now });
+  const person = await prisma.person.findUniqueOrThrow({ where: { id: personId }, select: { kind: true, active: true } });
+  let short: StopPreview["short"] = [];
+  if (person.kind === "MENTOR" && person.active && plan.toDrop.length) {
+    const counts = await prisma.signup.groupBy({
+      by: ["shiftId"],
+      where: { shiftId: { in: plan.toDrop.map((d) => d.shiftId) }, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: "MENTOR", active: true } },
+      _count: { _all: true },
+    });
+    const min = inp.season.minMentorsPerShift;
+    short = plan.toDrop.flatMap((d) => {
+      // The count includes this mentor's own signup.
+      const mentors = (counts.find((c) => c.shiftId === d.shiftId)?._count._all ?? 1) - 1;
+      return mentors < min ? [{ shiftId: d.shiftId, localDate: d.localDate, slotKey: d.slotKey, mentors, min }] : [];
+    });
+  }
+  return { ...plan, late: afterDeadline(inp.season, now), short };
+}
+
+/**
+ * Stop repeating: drops every planned signup the person has on these weekly slots from now on,
+ * whoever added it. Open to the person even after the signup deadline, when, as for a single
+ * drop, a reason is required; then each subteam's channel and leads get one message for the
+ * batch, and planners an alert for each shift left short of mentors. Never the reason.
+ */
+export function stopRepeat(
+  actor: Actor,
+  input: { personId: string; seasonId: string; slots: { templateId: string; weekday: number }[]; reason: Reason | null; note?: string | null },
+  now: Date = new Date(),
+): Promise<ChangeResult> {
+  if (!actor.asPlanner && input.personId !== actor.id) return Promise.resolve({ ok: false, message: "You can only change your own signups." });
+  if (input.slots.length === 0) return Promise.resolve({ ok: false, message: "Pick at least one weekly shift." });
+  return run(async (tx, notify) => {
+    const person = await loadPerson(tx, input.personId);
+    const inp = await repeatInputs(tx, person.id, input.seasonId, stopFrom(now));
+    const late = afterDeadline(inp.season, now);
+    if (late && input.reason !== "SICK" && input.reason !== "CONFLICT") throw new Refusal("Pick a reason: sick or conflict.");
+    const reason = late ? input.reason : null;
+    const note = late ? (input.note ?? null) : null;
+    const plan = planStop({ slots: input.slots, templates: inp.templates, shifts: inp.shifts, mySignups: inp.mySignups, now });
+    if (plan.toDrop.length === 0) return "Nothing to drop: none of those shifts are coming up.";
+    const ids = plan.toDrop.map((d) => d.signupId);
+    const before = await tx.signup.findMany({ where: { id: { in: ids } } });
+    const changed = await tx.signup.updateMany({
+      where: { id: { in: ids }, status: "PLANNED" },
+      data: { status: "DROPPED", reason, reasonNote: note, droppedAt: now },
+    });
+    if (changed.count !== ids.length) throw new Refusal("Someone changed these shifts at the same moment. Try again.");
+    const after = new Map((await tx.signup.findMany({ where: { id: { in: ids } } })).map((s) => [s.id, s]));
+    for (const b of before) {
+      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: b.id, action: "drop-repeat", before: b, after: after.get(b.id) });
+    }
+
+    if (late) {
+      const shifts = new Map((await tx.shift.findMany({ where: { id: { in: plan.toDrop.map((d) => d.shiftId) } } })).map((s) => [s.id, s]));
+      if (person.kind === "MENTOR" && person.active) {
+        for (const d of plan.toDrop) await mentorShortAlert(tx, shifts.get(d.shiftId)!, inp.season.minMentorsPerShift, person.displayName, notify);
+      }
+      // One message per subteam for the whole batch, in date order.
+      const bySubteam = new Map<string, typeof plan.toDrop>();
+      for (const d of plan.toDrop) {
+        const subteamId = after.get(d.signupId)!.subteamId;
+        bySubteam.set(subteamId, [...(bySubteam.get(subteamId) ?? []), d]);
+      }
+      for (const [subteamId, drops] of bySubteam) {
+        const subteam = await tx.subteam.findUniqueOrThrow({ where: { id: subteamId }, select: { name: true, slackWebhookUrl: true } });
+        const leads = await tx.subteamMembership.findMany({
+          where: { subteamId, role: { in: ["LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] }, person: { active: true } },
+          select: { personId: true, person: { select: { displayName: true } } },
+          orderBy: { role: "asc" },
+        });
+        const list = drops.map((d) => shifts.get(d.shiftId)!);
+        const hoursBeforeFirst = (list[0].startsAt.getTime() - now.getTime()) / 3_600_000;
+        const lateWindow = hoursBeforeFirst <= inp.season.lateDropWindowHours ? hoursBeforeFirst : null;
+        notify({
+          topic: "SUBTEAM_DROP",
+          to: { personIds: leads.map((l) => l.personId), except: person.id },
+          message: subteamBulkDropPush({ shifts: list, personName: person.displayName, subteamName: subteam.name, late: lateWindow !== null, personId: person.id }),
+        });
+        notify({
+          webhook: subteam.slackWebhookUrl ?? (await plannersWebhook()),
+          text: bulkDropAlert({
+            shifts: list,
+            personName: person.displayName,
+            subteamName: subteam.name,
+            hoursBeforeFirst: lateWindow,
+            leadNames: leads.map((l) => l.person.displayName),
+            appUrl: appUrl(),
+          }),
+        });
+      }
+    }
+    const n = ids.length;
+    return { message: `Dropped ${n} shift${n === 1 ? "" : "s"}.`, count: n };
   });
 }

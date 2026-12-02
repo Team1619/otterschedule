@@ -6,6 +6,7 @@ import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
 import { NoSeason } from "@/components/no-season";
 import { PageHeader } from "@/components/page-header";
+import { LastRun, RepeatModeSwitch, StopRepeating } from "@/components/stop-repeating";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +26,20 @@ export default async function PlannerRepeatPage({
   const sp = await searchParams;
   // The whole season, from its first week.
   const from = mondayOf(season.startDate);
+  const basePath = `/planner/people/${person.id}/repeat`;
+  const stop = sp.action === "stop";
   return (
     <section className="space-y-4">
       <PageHeader title={`Repeat weekly for ${person.displayName}`} back={{ href: `/planner/people/${person.id}`, label: person.displayName }} />
-      <RepeatWeekly
-        person={person}
-        season={season}
-        from={from}
-        params={sp}
-        mode="planner"
-        basePath={`/planner/people/${person.id}/repeat`}
-        backHref={`/planner/people/${person.id}`}
-      />
+      <RepeatModeSwitch basePath={basePath} stop={stop} />
+      {stop ? (
+        <StopRepeating person={person} season={season} params={sp} mode="planner" basePath={basePath} backHref={`/planner/people/${person.id}`} />
+      ) : (
+        <>
+          <LastRun personId={person.id} seasonId={season.id} mode="planner" />
+          <RepeatWeekly person={person} season={season} from={from} params={sp} mode="planner" basePath={basePath} backHref={`/planner/people/${person.id}`} />
+        </>
+      )}
     </section>
   );
 }

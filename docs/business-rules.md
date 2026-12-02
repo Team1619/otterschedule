@@ -35,7 +35,7 @@ blocks a signup, a drop or a planner's edit.
 | Lead present | Signups by the subteam's lead or assistant lead on a meeting day | Neither signed up for any shift that day | Listed under Days without the lead on Coverage, for the subteams the viewer can open on My subteam |
 | Skill gap | Required skills held by people signed up | Nobody on the shift holds one | Listed on My subteam for subteams with required skills |
 | Not signed up | A member's signups this season | None | Listed under Not signed up yet on My subteam, for every subteam they are on |
-| Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; the subteam's channel gets a message, marked late within `lateDropWindowHours` (24) of the start |
+| Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; the subteam's channel gets a message, marked late within `lateDropWindowHours` (24) of the start. Stop repeating sends one message per subteam for its batch, marked late when its first shift is within the window |
 | Planner override | A planner's edit newly breaks a rule, or makes one worse | On save | A dialog names each rule; saving anyway records the edit in the audit log with the planner's name |
 
 Subteam targets count members only, never mentors. They go up in order: minimum ≤ goal ≤
@@ -54,6 +54,17 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
   optional. Running late is not a drop: the person keeps the shift.
 - After the deadline people can still add and change shifts until each shift starts. The
   deadline drives the chase lists, the reminder and the reasons.
+- Repeat weekly adds a weekly shift for the whole season, for oneself only through the
+  signup deadline (planners any time). Its run can be **undone**: the signups it added that
+  are still planned and have not started are removed as if never made, with no drop recorded
+  and no drop message. A signup dropped or signed up for again since stays. For oneself only
+  through the deadline; planners any time. After the deadline a mentor's undo that leaves a
+  shift below the mentor minimum still alerts planners.
+- **Stop repeating** drops every planned, upcoming signup the person has on the weekly shifts
+  they pick, however each was added. It is open after the deadline too, when one reason
+  (sick or conflict) covers the whole batch, each subteam's channel and leads get one
+  message listing the dates, and planners get the usual alert for each shift left short of
+  mentors. The preview warns about those shifts; it never blocks.
 
 ## Roles and permissions
 

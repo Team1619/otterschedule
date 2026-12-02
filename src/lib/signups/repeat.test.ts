@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { expandSpecialDates, SEASON, WORK_TEMPLATES } from "../../../prisma/seed-data";
 import { planSeason } from "@/lib/calendar/generate";
 import { parseDateOnly } from "@/lib/dates";
-import { allSlots, invalidSlots, planRepeat, slotLabel, slotTimes, type RepeatShift, type Slot } from "./repeat";
+import { allSlots, invalidSlots, planRepeat, planStop, slotLabel, slotTimes, stopCounts, type RepeatShift, type Slot } from "./repeat";
 
 const templates = WORK_TEMPLATES.map((t, i) => ({ ...t, id: `t${i}` }));
 const tid = (name: string) => templates.find((t) => t.name === name)!.id;
@@ -137,5 +137,45 @@ describe("repeat weekly", () => {
     const first = run([TUE_E]);
     const p = run([TUE_E, SAT_M], { mySignups: first.toAdd.map((a) => ({ shiftId: a.shiftId, status: "PLANNED" })) });
     expect(p.bySlot.map((b) => b.slot)).toEqual(["Sat · Saturday morning"]);
+  });
+});
+
+describe("stop repeating", () => {
+  // Every Tuesday and Saturday the plan adds, as planned signups, plus a Thursday by hand.
+  const tueSat = run([TUE_E, SAT_M]).toAdd;
+  const thu = shiftOn("2027-01-14", "Weekday evening");
+  const signups = [...tueSat.map((a, i) => ({ id: `g${i}`, shiftId: a.shiftId, status: "PLANNED" })), { id: "thu", shiftId: thu.id, status: "PLANNED" }];
+  const stop = (slots: Slot[], over: Partial<Parameters<typeof planStop>[0]> = {}) => planStop({ slots, templates, shifts, mySignups: signups, now, ...over });
+
+  it("drops every planned signup on the slot, by date, and nothing on other slots", () => {
+    const p = stop([TUE_E]);
+    const tuesdays = tueSat.filter((a) => parseDateOnly(a.localDate).getUTCDay() === 2);
+    expect(p.toDrop.map((d) => d.localDate)).toEqual(tuesdays.map((a) => a.localDate));
+    expect(p.toDrop.map((d) => d.localDate)).not.toContain("2027-01-14");
+    expect(p.bySlot).toEqual([{ slotKey: `${TUE_E.templateId}:2`, slot: "Tue · Weekday evening", times: EVENING, count: tuesdays.length }]);
+  });
+
+  it("leaves dropped and attended signups, cancelled shifts and shifts already under way", () => {
+    const [first, second, third] = tueSat.filter((a) => parseDateOnly(a.localDate).getUTCDay() === 2);
+    const mySignups = signups.map((s) =>
+      s.shiftId === first.shiftId ? { ...s, status: "DROPPED" } : s.shiftId === second.shiftId ? { ...s, status: "ATTENDED" } : s,
+    );
+    const cancelled = shifts.map((s) => (s.id === third.shiftId ? { ...s, status: "CANCELLED" as const } : s));
+    const p = stop([TUE_E], { mySignups, shifts: cancelled });
+    expect(p.toDrop.map((d) => d.shiftId)).not.toContain(first.shiftId);
+    expect(p.toDrop.map((d) => d.shiftId)).not.toContain(second.shiftId);
+    expect(p.toDrop.map((d) => d.shiftId)).not.toContain(third.shiftId);
+
+    const started = shifts.find((s) => s.id === first.shiftId)!.startsAt;
+    const later = stop([TUE_E], { now: new Date(started.getTime() + 60_000) });
+    expect(later.toDrop.every((d) => d.localDate > first.localDate)).toBe(true);
+  });
+
+  it("counts what it would drop on every slot, for the picker", () => {
+    const counts = stopCounts({ templates, shifts, mySignups: signups, now });
+    expect(counts.get(`${TUE_E.templateId}:2`)).toBe(stop([TUE_E]).toDrop.length);
+    expect(counts.get(`${SAT_M.templateId}:6`)).toBe(stop([SAT_M]).toDrop.length);
+    expect(counts.get(`${thu.templateId}:4`)).toBe(1);
+    expect(counts.has(`${MON_E.templateId}:1`)).toBe(false);
   });
 });

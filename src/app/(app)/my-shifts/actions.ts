@@ -8,8 +8,8 @@ import { requireAllowed } from "@/lib/session";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
-import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate } from "@/lib/signups/service";
-import { parseSlots } from "@/lib/signups/slot-params";
+import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate, stopRepeat, undoRepeat } from "@/lib/signups/service";
+import { parseSlotKeys, parseSlots } from "@/lib/signups/slot-params";
 import { toState } from "@/lib/signups/to-state";
 
 // Self-service: the person is always the signed-in viewer, never taken from the form.
@@ -98,5 +98,32 @@ export async function repeatWeekly(_prev: ActionState, form: FormData): Promise<
   const r = await applyRepeat(actor, { personId: actor.id, seasonId: season.id, slots, from });
   if (!r.ok || !r.count) return done(toState(r));
   revalidatePath("/", "layout");
-  redirect(`/my-shifts?week=${encodeURIComponent(from)}&added=${r.count}`);
+  redirect(`/my-shifts?week=${encodeURIComponent(from)}&added=${r.count}&run=${encodeURIComponent(r.runId ?? "")}`);
+}
+
+/** Undo a Repeat weekly run: its signups go away as if never made. */
+export async function undoRepeatRun(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const actor = await me();
+  const r = await undoRepeat(actor, { runId: String(form.get("runId") ?? "") });
+  if (!r.ok) return done(toState(r));
+  revalidatePath("/", "layout");
+  redirect(`/my-shifts?undone=${r.count ?? 0}`);
+}
+
+/** Stop repeating: drop every upcoming signup on the picked weekly shifts. */
+export async function stopRepeating(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const actor = await me();
+  const season = await getActiveSeason();
+  if (!season) return { ok: false, message: "No active season." };
+  const reason = parseReason(form.get("reason"));
+  const r = await stopRepeat(actor, {
+    personId: actor.id,
+    seasonId: season.id,
+    slots: parseSlotKeys(form.getAll("slot").map(String)),
+    reason: reason === "LATE" ? null : reason,
+    note: cleanNote(form.get("note")),
+  });
+  if (!r.ok || !r.count) return done(toState(r));
+  revalidatePath("/", "layout");
+  redirect(`/my-shifts?dropped=${r.count}`);
 }

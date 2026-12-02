@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { BackLink } from "@/components/back-link";
 import { Banner } from "@/components/m3";
+import { RepeatNotices } from "@/components/repeat-notices";
 import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
 import { Avatar, photoUrl } from "@/components/avatar";
 import { plannerRemovePhoto, plannerSubteamsToRoster } from "../actions";
@@ -23,7 +24,7 @@ export default async function PlannerPersonPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ week?: string; added?: string }>;
+  searchParams: Promise<{ week?: string; added?: string; run?: string; undone?: string; dropped?: string }>;
 }) {
   const viewer = await requirePlanner();
   const season = await getActiveSeason();
@@ -31,8 +32,8 @@ export default async function PlannerPersonPage({
   const { id } = await params;
   const person = await loadWeekPerson(id, season.id);
   if (!person || person.kind === "VOLUNTEER") notFound();
-  const { week, added } = await searchParams;
-  const addedCount = Number.parseInt(added ?? "", 10);
+  const sp = await searchParams;
+  const { week } = sp;
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
   const profile = await prisma.person.findUniqueOrThrow({
     where: { id: person.id },
@@ -65,11 +66,7 @@ export default async function PlannerPersonPage({
       <Banner tone="info">
         Your changes are recorded with your name. You will be warned before saving anything that breaks a rule.
       </Banner>
-      {addedCount > 0 && (
-        <Banner tone="success" testId="added-notice">
-          Added {addedCount} shifts.
-        </Banner>
-      )}
+      <RepeatNotices personId={person.id} season={season} mode="planner" params={sp} />
       {/* Only whether a link exists is read here, never the link itself. */}
       {(await prisma.person.count({ where: { id: person.id, calendarToken: { not: null } } })) > 0 && (
         <ActionForm
