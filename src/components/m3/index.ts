@@ -5,6 +5,7 @@ export { Icon, type IconName } from "./icon";
 export { TextField, TextArea, Select } from "./text-field";
 export { Checkbox, Radio, Switch } from "./selection";
 export { AssistChip, FilterChip, LinkChip } from "./chip";
+export { ChipRow } from "./chip-row";
 export { Card, CardLink, List, ListItem, ListItemLink, Divider, SectionHeader } from "./surfaces";
 export { Badge, Banner, CircularProgress, EmptyState, LinearProgress, Tooltip } from "./feedback";
 export { SegmentedButton } from "./segmented-button";

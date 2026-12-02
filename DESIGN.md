@@ -445,6 +445,7 @@ Common M3 buttons, quiet at rest and decisive when it matters.
 ### Chips
 - **Style:** 32px tall, 8px corners, outline-variant border, label-l on-surface-variant.
 - **State:** selected filter and link chips drop the border, fill with secondary-container and lead with a check mark. Assist chips carry a primary-colored leading icon. Filter chips are native checkboxes or radios.
+- **Rows:** a row of chips that may not fit (the subteam filter on Coverage, the subteam switcher on My subteam) is a `ChipRow`. It bleeds to the screen edge and scrolls sideways only, with no scrollbar; chips that don't fit fade out over 32px at the edge where more are hidden, and there is no fade when everything fits. Its 8px vertical padding holds the chips' 48px touch targets and focus ring. The selected chip scrolls into view on load; touch, trackpad, Shift+wheel and moving focus along the chips all scroll it.
 
 ### Segmented Buttons
 Two to five options in one outlined row of native radios (or checkboxes), 40px tall with full-round ends; the selected segment fills with secondary-container and shows a check mark in place of its icon.
