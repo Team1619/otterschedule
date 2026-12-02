@@ -362,7 +362,7 @@ A complete Material 3 tonal scheme grown from the team's brand color, with two c
 - **Mist Blue** (secondary-container): every selected or "on" state that is not a main action: tonal buttons, the active navigation indicator, selected chips and segments, info banners, the linear progress track.
 
 ### Tertiary
-- **Old Gold** (tertiary / tertiary-container): competitions on the season map (days in tertiary-container, the competition band in tertiary). Keep it for that kind of contrasting marker, not as decoration.
+- **Old Gold** (tertiary): competitions on the season map, as an outline on the day and the competition's name in tertiary on the day's surface, never as a fill. Keep it for that kind of contrasting marker, not as decoration.
 
 ### Semantic
 - **Alarm Red** (error / error-container): errors, destructive buttons, badges, and every short-of-minimum state, including Mentor Seats.
@@ -382,6 +382,8 @@ A complete Material 3 tonal scheme grown from the team's brand color, with two c
 **The One Seed Rule.** Every interface color is a role generated from the team's brand color by `scheme.ts`. Never hard-code a hex in a component; use the role (`bg-primary`, `text-on-surface-variant`). A screen that looks right only for Team 1619's seed is wrong.
 
 **The 7:1 On-Container Rule.** Text on primary, secondary, tertiary, error, success and warning containers is lifted to at least 7:1 where the palette allows, so a selected state never reads dimmer than an unselected one.
+
+**The One Fill Rule (season map).** Signed up is the map's only solid fill, in primary; every other day state is a surface, an outline or stripes. Primary and tertiary share a tone in the generated scheme, so two fills could not be told apart; signed-up blocks keep 3:1 against every day background.
 
 **The Calm Success Rule.** Success and warning containers stay low-chroma; "goal met" never outshouts an error.
 
@@ -437,7 +439,7 @@ Material 3's shape scale, applied by component family: full-round (9999px) for b
 Common M3 buttons, quiet at rest and decisive when it matters.
 - **Shape:** fully rounded (9999px), 40px tall with a 48px touch target; large (48px, title-s label) for the main phone action.
 - **Filled:** primary on on-primary, for the one main action of a view.
-- **Tonal:** secondary-container, for secondary actions that still matter. **Outlined:** outline stroke, primary label, for alternatives. **Text:** primary label, 12px padding, least emphasis. **Elevated:** surface-container-low with elevation 1. **Danger:** error on on-error, for destructive actions.
+- **Tonal:** secondary-container, for secondary actions that still matter. **Outlined:** outline stroke, primary label, for alternatives. **Text:** primary label, 12px padding, least emphasis; on a filled container (Home's next-shift card) it takes the container's on-color instead, since primary sits too close to a container of the same hue. **Elevated:** surface-container-low with elevation 1. **Danger:** error on on-error, for destructive actions.
 - **Hover / Focus:** state layer plus elevation 1 on filled, tonal and danger; secondary focus ring. Disabled is on-surface at 12% fill and 38% text.
 - **Pending:** a spinner replaces the leading icon, the label stays, repeat presses are blocked.
 - **Icon buttons:** 40px circles in standard, filled, tonal and outlined variants; a toggle fills its icon when pressed. **FAB:** 56px, primary-container, 16px corners, elevation 3; the one primary action of a screen.
