@@ -50,12 +50,15 @@ export async function PersonWeek({
   week,
   mode,
   basePath,
+  focusShiftId,
 }: {
   person: WeekPerson;
   season: Season;
   week: Date;
   mode: "self" | "planner";
   basePath: string;
+  /** A shift to scroll to and mark, when arriving from a link to it (the Calendar). */
+  focusShiftId?: string;
 }) {
   const days = weekDays(week);
   const markers = dayMarkers(
@@ -250,11 +253,14 @@ export async function PersonWeek({
                     return (
                       <li
                         key={s.id}
+                        id={`shift-${s.id}`}
                         data-testid="shift"
                         data-shift-id={s.id}
                         data-state={cancelled ? "cancelled" : active ? "signed-up" : "open"}
+                        data-focused={focusShiftId === s.id ? "true" : undefined}
                         className={cn(
-                          "space-y-3 rounded-shape-md p-4 [--field-bg:var(--md-sys-color-surface)]",
+                          "scroll-mt-24 space-y-3 rounded-shape-md p-4 [--field-bg:var(--md-sys-color-surface)]",
+                          focusShiftId === s.id && "ring-2 ring-primary ring-offset-2 ring-offset-surface",
                           cancelled
                             ? "border border-outline-variant text-on-surface-variant"
                             : active

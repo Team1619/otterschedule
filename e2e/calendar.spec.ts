@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { applyChanges, signInAs, withDb } from "./helpers";
+import { applyChanges, clearSignups, signInAs, withDb } from "./helpers";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -229,4 +229,67 @@ test("a No meeting marker cancels a signed-up shift (listed in the preview); it 
       await db.query(`update "Shift" set status = 'OPEN', "manualOverride" = false where id = $1`, [shiftId]);
     });
   }
+});
+
+/** The quick sign-in's person, from the login page. */
+async function quickPerson(page: import("@playwright/test").Page, quick: string) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  return page.locator("form", { has: page.getByTestId(`quick-${quick}`) }).locator('input[name="personId"]').inputValue();
+}
+
+test("a member goes from a Calendar shift straight to it on Sign up, and then sees Change or drop", async ({ page }) => {
+  const id = await quickPerson(page, "member");
+  await clearSignups([id]);
+  const cancelled = await withDb(async (db) => {
+    const { rows } = await db.query(`update "Shift" set status = 'CANCELLED' where "localDate" = '2027-02-04' and status = 'OPEN' returning id`);
+    return rows.map((r) => r.id as string);
+  });
+  try {
+    await signInAs(page, "member");
+    await page.goto("/calendar?view=week&date=2027-02-01");
+    await expect(page.getByTestId("sign-up-week")).toHaveAttribute("href", "/my-shifts?week=2027-02-01");
+    await expect(page.getByTestId("edit-shift")).toHaveCount(0); // planners only
+
+    // A cancelled shift offers nothing.
+    const thu = page.locator('[data-date="2027-02-04"]').getByTestId("shift").first();
+    await expect(thu).toContainText("Cancelled");
+    await expect(thu.getByRole("link")).toHaveCount(0);
+
+    const tue = page.locator('[data-date="2027-02-02"]').getByTestId("shift").first();
+    await tue.getByTestId("sign-up-shift").click();
+    await expect(page).toHaveURL(/\/my-shifts\?week=2027-02-01&shift=[^#]+#shift-/);
+    const target = page.locator('[data-focused="true"]');
+    await expect(target).toHaveCount(1);
+    await expect(target).toBeInViewport();
+    await expect(target).toHaveAttribute("data-state", "open");
+    await target.getByTestId("sign-up").getByRole("button").click();
+    await expect(target).toHaveAttribute("data-state", "signed-up");
+
+    await page.goto("/calendar?view=week&date=2027-02-01");
+    await expect(tue.getByTestId("change-shift")).toHaveText("Change or drop");
+    await expect(tue.getByTestId("sign-up-shift")).toHaveCount(0);
+  } finally {
+    await withDb((db) => db.query(`update "Shift" set status = 'OPEN' where id = any($1)`, [cancelled]));
+    await clearSignups([id]);
+  }
+});
+
+test("a planner sees Sign up with Edit beside it; someone who can't sign up sees neither", async ({ page }) => {
+  await signInAs(page, "planner");
+  await page.goto("/calendar?view=week&date=2027-02-01");
+  const tue = page.locator('[data-date="2027-02-02"]').getByTestId("shift").first();
+  await expect(tue.getByTestId("edit-shift")).toBeVisible();
+  await expect(tue.getByTestId("sign-up-shift").or(tue.getByTestId("change-shift"))).toBeVisible();
+
+  // The quick admin is a volunteer: the Calendar, but nothing to sign up for.
+  const admin = await quickPerson(page, "admin");
+  const kind = await withDb(async (db) => (await db.query(`select kind from "Person" where id = $1`, [admin])).rows[0].kind as string);
+  expect(kind).toBe("VOLUNTEER");
+  await signInAs(page, "admin");
+  await page.goto("/calendar?view=week&date=2027-02-01");
+  await expect(page.getByTestId("shift").first()).toBeVisible();
+  await expect(page.getByTestId("sign-up-shift")).toHaveCount(0);
+  await expect(page.getByTestId("change-shift")).toHaveCount(0);
+  await expect(page.getByTestId("sign-up-week")).toHaveCount(0);
 });

@@ -11,13 +11,13 @@ import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
-export default async function MyShiftsPage({ searchParams }: { searchParams: Promise<{ week?: string; added?: string }> }) {
+export default async function MyShiftsPage({ searchParams }: { searchParams: Promise<{ week?: string; added?: string; shift?: string }> }) {
   const viewer = await requireAllowed(canSignUp);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const person = await loadWeekPerson(viewer.id, season.id);
   if (!person) notFound();
-  const { week, added } = await searchParams;
+  const { week, added, shift } = await searchParams;
   const addedCount = Number.parseInt(added ?? "", 10);
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
 
@@ -39,7 +39,7 @@ export default async function MyShiftsPage({ searchParams }: { searchParams: Pro
           Ask a planner to add you to a subteam for this season.
         </EmptyState>
       ) : (
-        <PersonWeek person={person} season={season} week={monday} mode="self" basePath="/my-shifts" />
+        <PersonWeek person={person} season={season} week={monday} mode="self" basePath="/my-shifts" focusShiftId={shift} />
       )}
     </section>
   );
