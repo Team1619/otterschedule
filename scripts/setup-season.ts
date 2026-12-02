@@ -9,6 +9,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { databaseUrl } from "../src/lib/database-url";
 import { parseSeasonConfig } from "../src/lib/season-config";
 import { setupSeason } from "../prisma/season-setup";
 
@@ -30,7 +31,7 @@ if (!parsed.ok) {
   process.exit(2);
 }
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl() }) });
 setupSeason(db, parsed.config)
   .then((r) =>
     console.log(
