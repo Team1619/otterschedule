@@ -9,8 +9,8 @@ import { requirePlanner } from "@/lib/session";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
-import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate } from "@/lib/signups/service";
-import { parseSlots } from "@/lib/signups/slot-params";
+import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate, stopRepeat, undoRepeat } from "@/lib/signups/service";
+import { parseSlotKeys, parseSlots } from "@/lib/signups/slot-params";
 import { toState } from "@/lib/signups/to-state";
 
 // Planner edits to anyone's signups. Each checks planner rights first, shows a warning that
@@ -87,7 +87,34 @@ export async function plannerRepeat(_prev: ActionState, form: FormData): Promise
   const r = await applyRepeat(actor, { personId, seasonId: season.id, slots, from });
   if (!r.ok || !r.count) return done(toState(r));
   revalidatePath("/", "layout");
-  redirect(`/planner/people/${encodeURIComponent(personId)}?week=${encodeURIComponent(from)}&added=${r.count}`);
+  redirect(`/planner/people/${encodeURIComponent(personId)}?week=${encodeURIComponent(from)}&added=${r.count}&run=${encodeURIComponent(r.runId ?? "")}`);
+}
+
+export async function plannerUndoRepeat(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const actor = await planner();
+  const personId = String(form.get("personId") ?? "");
+  const r = await undoRepeat(actor, { runId: String(form.get("runId") ?? "") });
+  if (!r.ok) return done(toState(r));
+  revalidatePath("/", "layout");
+  redirect(`/planner/people/${encodeURIComponent(personId)}?undone=${r.count ?? 0}`);
+}
+
+export async function plannerStopRepeat(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const actor = await planner();
+  const season = await getActiveSeason();
+  if (!season) return { ok: false, message: "No active season." };
+  const personId = String(form.get("personId") ?? "");
+  const reason = parseReason(form.get("reason"));
+  const r = await stopRepeat(actor, {
+    personId,
+    seasonId: season.id,
+    slots: parseSlotKeys(form.getAll("slot").map(String)),
+    reason: reason === "LATE" ? null : reason,
+    note: cleanNote(form.get("note")),
+  });
+  if (!r.ok || !r.count) return done(toState(r));
+  revalidatePath("/", "layout");
+  redirect(`/planner/people/${encodeURIComponent(personId)}?dropped=${r.count}`);
 }
 
 /** A planner removes someone's picture (it is not imported again from their sign-in). */

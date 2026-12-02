@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { Banner, EmptyState } from "@/components/m3";
+import { EmptyState } from "@/components/m3";
+import { RepeatNotices } from "@/components/repeat-notices";
 import { PersonWeek } from "@/components/person-week";
 import { mondayOf, pickDate } from "@/lib/calendar/weeks";
 import { zonedDate } from "@/lib/dates";
@@ -11,14 +12,18 @@ import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
-export default async function MyShiftsPage({ searchParams }: { searchParams: Promise<{ week?: string; added?: string; shift?: string }> }) {
+export default async function MyShiftsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string; added?: string; run?: string; undone?: string; dropped?: string; shift?: string }>;
+}) {
   const viewer = await requireAllowed(canSignUp);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const person = await loadWeekPerson(viewer.id, season.id);
   if (!person) notFound();
-  const { week, added, shift } = await searchParams;
-  const addedCount = Number.parseInt(added ?? "", 10);
+  const sp = await searchParams;
+  const { week, shift } = sp;
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
 
   return (
@@ -29,11 +34,7 @@ export default async function MyShiftsPage({ searchParams }: { searchParams: Pro
           Sign up for each shift you will come to, week by week. Each signup is a commitment.
         </p>
       </div>
-      {addedCount > 0 && (
-        <Banner tone="success" testId="added-notice">
-          Added {addedCount} shifts. Adjust single dates below.
-        </Banner>
-      )}
+      <RepeatNotices personId={person.id} season={season} mode="self" params={sp} />
       {person.memberships.length === 0 ? (
         <EmptyState icon="groups" title="You are not on a subteam yet">
           Ask a planner to add you to a subteam for this season.

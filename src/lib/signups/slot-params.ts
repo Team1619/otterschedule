@@ -17,3 +17,8 @@ export function parseSlots(get: (key: string) => string | null, slotValues: stri
   }
   return out;
 }
+
+/** Slots without subteams (Stop repeating): each `slot` is "templateId:weekday". */
+export function parseSlotKeys(slotValues: string[]): { templateId: string; weekday: number }[] {
+  return parseSlots(() => null, slotValues).map(({ templateId, weekday }) => ({ templateId, weekday }));
+}

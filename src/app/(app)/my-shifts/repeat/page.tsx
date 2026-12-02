@@ -9,6 +9,7 @@ import { afterDeadline } from "@/lib/signups/service";
 import { NoSeason } from "@/components/no-season";
 import { EmptyState } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
+import { LastRun, RepeatModeSwitch, StopRepeating } from "@/components/stop-repeating";
 
 export const dynamic = "force-dynamic";
 
@@ -19,18 +20,34 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
   const person = await loadWeekPerson(viewer.id, season.id);
   if (!person || person.memberships.length === 0) notFound();
   const params = await searchParams;
-  // For oneself only through the signup deadline; planners keep it.
+  const stop = params.action === "stop";
+  const header = (
+    <>
+      <PageHeader title="Repeat weekly" back={{ href: "/my-shifts", label: "Sign up" }} />
+      <RepeatModeSwitch basePath="/my-shifts/repeat" stop={stop} />
+    </>
+  );
+  // Stop repeating stays open after the signup deadline: it drops, with a reason, like single drops.
+  if (stop) {
+    return (
+      <section className="space-y-4">
+        {header}
+        <StopRepeating person={person} season={season} params={params} mode="self" basePath="/my-shifts/repeat" backHref="/my-shifts" />
+      </section>
+    );
+  }
+  // Adding is for oneself only through the signup deadline; planners keep it.
   if (afterDeadline(season, new Date())) {
     return (
       <section className="space-y-4">
-        <PageHeader title="Repeat weekly" back={{ href: "/my-shifts", label: "Sign up" }} />
+        {header}
         <EmptyState icon="event_busy" title="Repeat weekly is closed">
           <p data-testid="repeat-closed">
             Repeat weekly closed at the signup deadline. Add or change single shifts on{" "}
             <a href="/my-shifts" className="text-primary underline">
               Sign up
             </a>
-            .
+            , or stop a weekly shift with Stop repeating.
           </p>
         </EmptyState>
       </section>
@@ -40,7 +57,8 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
   const from = mondayOf(season.startDate);
   return (
     <section className="space-y-4">
-      <PageHeader title="Repeat weekly" back={{ href: "/my-shifts", label: "Sign up" }} />
+      {header}
+      <LastRun personId={person.id} seasonId={season.id} mode="self" />
       <RepeatWeekly person={person} season={season} from={from} params={params} mode="self" basePath="/my-shifts/repeat" backHref="/my-shifts" />
     </section>
   );

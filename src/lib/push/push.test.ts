@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isPushEndpoint } from "./endpoint";
-import { joinRequestPush, mentorShortPush, roleRequestPush, rosterShortPush, subteamDropPush } from "./messages";
+import { joinRequestPush, mentorShortPush, roleRequestPush, rosterShortPush, subteamBulkDropPush, subteamDropPush } from "./messages";
 import { topicsFor } from "./topics";
 
 const shift = { name: "Saturday morning", localDate: new Date("2027-01-09T00:00:00Z"), startLocal: "09:00" };
@@ -32,6 +32,18 @@ describe("push messages", () => {
     expect(late.title).toBe("Late drop: Fabrication");
     expect(late.body).toBe("Sam dropped Saturday morning, Sat, Jan 9, 2027, 9:00 am, 5 hours before it starts.");
     expect(subteamDropPush({ shift, personName: "Sam", subteamName: "Fabrication", hoursBefore: null, shiftId: "s1" }).title).toBe("Drop: Fabrication");
+  });
+});
+
+describe("bulk drop push (Stop repeating)", () => {
+  it("is one notification for the batch, from the first shift", () => {
+    expect(subteamBulkDropPush({ shifts: [shift, shift], personName: "Sam", subteamName: "Fabrication", late: false, personId: "p1" })).toEqual({
+      title: "Drops: Fabrication",
+      body: "Sam dropped 2 shifts, starting Saturday morning, Sat, Jan 9, 2027, 9:00 am.",
+      url: "/coverage",
+      tag: "drops-p1",
+    });
+    expect(subteamBulkDropPush({ shifts: [shift], personName: "Sam", subteamName: "Fabrication", late: true, personId: "p1" }).title).toBe("Late drops: Fabrication");
   });
 });
 

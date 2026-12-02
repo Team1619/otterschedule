@@ -209,3 +209,53 @@ export function planRepeat(input: {
 export function weeksTouched(plan: RepeatPlan): string[] {
   return [...new Set(plan.toAdd.map((a) => weekOf(a.localDate)))].sort();
 }
+
+export interface StopPlan {
+  /** The signups to drop, by date. */
+  toDrop: { signupId: string; shiftId: string; localDate: string; slotKey: string }[];
+  /** In slot order; slots with nothing to drop are left out. */
+  bySlot: { slotKey: string; slot: string; times: string; count: number }[];
+}
+
+/**
+ * Stop repeating: the reverse of planRepeat. Every planned signup the person has on one of the
+ * slots' shifts that has not started, whoever added it. Leaves everything else alone:
+ * dropped and attended signups, cancelled shifts, and shifts already under way.
+ */
+export function planStop(input: {
+  slots: { templateId: string; weekday: number }[];
+  templates: RepeatTemplate[];
+  shifts: RepeatShift[];
+  /** The person's signup rows on these shifts. */
+  mySignups: { id: string; shiftId: string; status: string }[];
+  now: Date;
+}): StopPlan {
+  const { slots, templates, shifts, mySignups, now } = input;
+  const tById = new Map(templates.map((t) => [t.id, t]));
+  const wanted = new Set(slots.map(slotKey));
+  const shiftById = new Map(shifts.map((s) => [s.id, s]));
+  const plan: StopPlan = { toDrop: [], bySlot: [] };
+  const counts = new Map<string, number>();
+  for (const signup of mySignups) {
+    if (signup.status !== "PLANNED") continue;
+    const shift = shiftById.get(signup.shiftId);
+    if (!shift?.templateId || shift.status !== "OPEN" || shift.startsAt.getTime() <= now.getTime()) continue;
+    const key = slotKey({ templateId: shift.templateId, weekday: weekdayOf(parseDateOnly(shift.localDate)) });
+    if (!wanted.has(key)) continue;
+    plan.toDrop.push({ signupId: signup.id, shiftId: shift.id, localDate: shift.localDate, slotKey: key });
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  plan.toDrop.sort((a, b) => a.localDate.localeCompare(b.localDate));
+  for (const s of slots) {
+    const t = tById.get(s.templateId);
+    const count = counts.get(slotKey(s)) ?? 0;
+    if (t && count > 0) plan.bySlot.push({ slotKey: slotKey(s), slot: slotName(t, s.weekday), times: slotTimes(t), count });
+  }
+  return plan;
+}
+
+/** How many planned, upcoming signups the person has on each slot: what Stop repeating would drop. */
+export function stopCounts(input: Omit<Parameters<typeof planStop>[0], "slots">): Map<string, number> {
+  const all = input.templates.flatMap((t) => t.weekdays.map((weekday) => ({ templateId: t.id, weekday })));
+  return new Map(planStop({ ...input, slots: all }).bySlot.map((b) => [b.slotKey, b.count]));
+}

@@ -67,3 +67,15 @@ export function subteamDropPush(a: { shift: AlertShift; personName: string; subt
     tag: `drop-${a.shiftId}`,
   };
 }
+
+/** To a subteam's leads: one notification for a batch of drops (Stop repeating). Never the reason. */
+export function subteamBulkDropPush(a: { shifts: AlertShift[]; personName: string; subteamName: string; late: boolean; personId: string }): PushMessage {
+  const n = a.shifts.length;
+  const first = a.shifts[0];
+  return {
+    title: a.late ? `Late drops: ${a.subteamName}` : `Drops: ${a.subteamName}`,
+    body: `${a.personName} dropped ${n} shift${n === 1 ? "" : "s"}${first ? `, starting ${first.name}, ${when(first)}` : ""}.`,
+    url: "/coverage",
+    tag: `drops-${a.personId}`,
+  };
+}

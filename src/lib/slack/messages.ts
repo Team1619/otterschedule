@@ -44,6 +44,38 @@ export function dropAlert(a: {
   return `:warning: *Late drop:* ${dropped}, ${hours} before it starts.${leads}${link}`;
 }
 
+/** How many shifts a bulk drop lists by date before it says "and N more". */
+export const BULK_LISTED = 6;
+
+const listShifts = (shifts: AlertShift[], fmt: (s: string) => string) => {
+  const shown = shifts.slice(0, BULK_LISTED).map((s) => fmt(`${s.name}, ${when(s)}`));
+  const more = shifts.length - shown.length;
+  return shown.join("; ") + (more > 0 ? `; and ${more} more` : "");
+};
+
+/**
+ * To the subteam's channel: someone stopped a weekly shift after the signup deadline and
+ * dropped several shifts at once. One message for the batch instead of one per shift; marked
+ * as a late drop when the first shift is within the late-drop window. Never the reason.
+ */
+export function bulkDropAlert(a: {
+  shifts: AlertShift[];
+  personName: string;
+  subteamName: string;
+  hoursBeforeFirst: number | null;
+  leadNames: string[];
+  appUrl: string;
+}) {
+  const n = a.shifts.length;
+  const leads = a.leadNames.length ? ` Leads: ${a.leadNames.map(escape).join(", ")}.` : "";
+  const dropped = `${escape(a.personName)} (${escape(a.subteamName)}) dropped ${n} shift${n === 1 ? "" : "s"}: ${listShifts(a.shifts, (t) => `*${escape(t)}*`)}`;
+  const link = ` <${a.appUrl}/coverage|See coverage>`;
+  if (a.hoursBeforeFirst === null) return `:information_source: ${dropped}.${leads}${link}`;
+  const whole = Math.floor(a.hoursBeforeFirst);
+  const hours = whole < 1 ? "less than an hour" : `${whole} ${whole === 1 ? "hour" : "hours"}`;
+  return `:warning: *Late drop:* ${dropped}. The first starts in ${hours}.${leads}${link}`;
+}
+
 /** To planners: someone with a team email signed in for the first time and waits for approval. Name only. */
 export function newPersonAlert(a: { name: string; appUrl: string }) {
   return `:wave: ${a.name} signed in for the first time and is waiting for approval. <${a.appUrl}/planner/requests|Requests>`;

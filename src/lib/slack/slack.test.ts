@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { dropAlert, rosterShortAlert, twoMentorAlert } from "./messages";
+import { BULK_LISTED, bulkDropAlert, dropAlert, rosterShortAlert, twoMentorAlert } from "./messages";
 import { isAllowedWebhook } from "./send";
 
 const shift = { name: "Weekday evening", localDate: new Date("2027-02-16T00:00:00Z"), startLocal: "18:00" };
@@ -33,6 +33,25 @@ describe("Slack messages", () => {
     expect(dropAlert({ ...base, hoursBefore: 5.7 })).toContain(":warning: *Late drop:* A (B) dropped *Weekday evening, Tue, Feb 16, 2027, 6:00 pm*, 5 hours before it starts.");
     expect(dropAlert({ ...base, hoursBefore: 0.4 })).toContain("less than an hour before");
     expect(dropAlert({ ...base, hoursBefore: 1.5 })).toContain(", 1 hour before it starts.");
+  });
+});
+
+describe("bulk drop message (Stop repeating)", () => {
+  const week = (i: number) => ({ ...shift, localDate: new Date(Date.UTC(2027, 1, 16 + 7 * i)) });
+  const base = { personName: "Avery", subteamName: "Fabrication", leadNames: ["Blake Lead"], appUrl: "https://x" };
+
+  it("is one message listing the shifts, with no reason", () => {
+    expect(bulkDropAlert({ ...base, shifts: [week(0), week(1)], hoursBeforeFirst: null })).toBe(
+      ":information_source: Avery (Fabrication) dropped 2 shifts: *Weekday evening, Tue, Feb 16, 2027, 6:00 pm*; *Weekday evening, Tue, Feb 23, 2027, 6:00 pm*. Leads: Blake Lead. <https://x/coverage|See coverage>",
+    );
+  });
+
+  it("lists the first few and counts the rest, and marks a late first drop", () => {
+    const many = Array.from({ length: BULK_LISTED + 3 }, (_, i) => week(i));
+    const t = bulkDropAlert({ ...base, shifts: many, hoursBeforeFirst: 5.5 });
+    expect(t).toMatch(/^:warning: \*Late drop:\* Avery \(Fabrication\) dropped 9 shifts: /);
+    expect(t).toContain("; and 3 more. The first starts in 5 hours.");
+    expect(t.match(/Weekday evening/g)).toHaveLength(BULK_LISTED);
   });
 });
 

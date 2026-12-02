@@ -65,12 +65,14 @@ in). That is why they can be unit-tested against a real season calendar.
 | `ShiftTemplate` | A weekly shift: weekdays, times, code (M, A, E), meals |
 | `SpecialDate` | No meeting, full day (with meals on or off) or exception (a one-off shift with its own times) |
 | `Shift` | A generated shift: date, UTC start and end, code, meals, open or cancelled, and whether a planner overrode it |
-| `Signup` | One person on one shift under one subteam: planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it |
+| `Signup` | One person on one shift under one subteam: planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it, and the Repeat weekly run that added it |
+| `RepeatRun` | One Repeat weekly application: whose, how many it added, and when it was undone |
 | `QualificationGrant` | A skill sign-off from the latest skills CSV import |
 | `SentReminder` | Which Slack reminders went out, so a restart never repeats one |
 | `AuditLog` | Who did what to which record, and when |
 
-Signups are never deleted: a drop sets the status, so the history stays. Shifts with signups
+Signups are never deleted, except by undoing a Repeat weekly run: a drop sets the status, so
+the history stays. Shifts with signups
 are never deleted either (the foreign key is `ON DELETE RESTRICT`); they are cancelled.
 Hand-written CHECK constraints at the end of the `init` migration cover what Prisma cannot
 express, such as "only mentors can be planners" and "an exception always has its times".
@@ -112,7 +114,18 @@ rule. Slots show the template's times (`slotLabel`); the picker counts upcoming 
 shift runs other times (a calendar change or a special date moved it), and the preview names
 those dates with their own times. Applying recomputes the plan on the server, checks each
 signup against the policy, and writes them in one transaction with an audit row each. No
-pattern is stored.
+pattern is stored, but each application is: a `RepeatRun` row, which the signups it created
+point to (`Signup.repeatRunId`), so the run can be undone.
+
+`undoRepeat` deletes the run's signups that are still planned on shifts that have not started
+(an undo is not a drop, so there is no history to keep) and stamps `undoneAt`. A re-signup
+clears `repeatRunId`, so an undo never removes a shift the person chose again by hand.
+
+Stop repeating is the reverse plan: `planStop` takes the person's planned signups on the
+picked slots' open, not-started shifts, whatever added them. `stopRepeat` drops them in one
+transaction like single drops (status, reason, `droppedAt`, an audit row each). After the
+deadline it sends one Slack message and one push per subteam (`bulkDropAlert`,
+`subteamBulkDropPush`) instead of one per shift, and the mentor-short alert for each shift.
 
 ## Sign-in providers
 

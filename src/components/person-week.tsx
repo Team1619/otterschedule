@@ -195,9 +195,14 @@ export async function PersonWeek({
             <span className="size-10" />
           )}
         </nav>
-        {showRepeat && (
+        {showRepeat ? (
           <LinkButton href={`${basePath}/repeat`} variant="tonal" icon="repeat" data-testid="repeat-link">
             Repeat weekly
+          </LinkButton>
+        ) : (
+          // After the deadline adding is closed for oneself, but stopping a weekly shift is not.
+          <LinkButton href={`${basePath}/repeat?action=stop`} variant="tonal" icon="repeat" data-testid="stop-link">
+            Stop repeating
           </LinkButton>
         )}
       </div>
