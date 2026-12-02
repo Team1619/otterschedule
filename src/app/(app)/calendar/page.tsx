@@ -5,7 +5,7 @@ import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { addMonths, iso, mondayOf, monthGrid, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { SeasonMap } from "@/components/season-map";
 import { prisma } from "@/lib/db";
-import { canViewCalendar, isPlanner } from "@/lib/permissions";
+import { canSignUp, canViewCalendar, isPlanner } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ type Search = Promise<{ view?: string; date?: string }>;
 export default async function CalendarPage({ searchParams }: { searchParams: Search }) {
   const viewer = await requireAllowed(canViewCalendar);
   const planner = isPlanner(viewer);
+  const signsUp = canSignUp(viewer);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const sp = await searchParams;
@@ -39,6 +40,21 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
       select: { date: true, type: true, label: true },
     }),
   );
+  // The viewer's own signups this week, for "Change or drop" in place of "Sign up".
+  const mine = new Set(
+    signsUp && view === "week"
+      ? (
+          await prisma.signup.findMany({
+            where: { personId: viewer.id, status: { in: ["PLANNED", "ATTENDED"] }, shiftId: { in: shifts.map((s) => s.id) } },
+            select: { shiftId: true },
+          })
+        ).map((s) => s.shiftId)
+      : [],
+  );
+  // Sign up opens at the shift's week, scrolled to the shift and marked there.
+  const signUpHref = (s?: { id: string }) =>
+    `/my-shifts?week=${iso(mondayOf(date))}${s ? `&shift=${s.id}#shift-${s.id}` : ""}`;
+  const canTake = (s: (typeof shifts)[number]) => signsUp && s.status === "OPEN" && !hasStarted(s.startsAt);
   const byDay = new Map<string, typeof shifts>();
   for (const s of shifts) byDay.set(iso(s.localDate), [...(byDay.get(iso(s.localDate)) ?? []), s]);
 
@@ -86,6 +102,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
           </LinkButton>
           <IconLink href={href(view, next)} icon="chevron_right" label={view === "week" ? "Next week" : "Next month"} />
         </nav>
+        {view === "week" && shifts.some(canTake) && (
+          <LinkButton href={signUpHref()} variant="tonal" icon="event_available" data-testid="sign-up-week">
+            Sign up for this week
+          </LinkButton>
+        )}
 
         {view === "week" ? (
           <ol className="space-y-5" data-testid="week">
@@ -107,7 +128,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
                   ) : (
                     <ul className="divide-y divide-outline-variant overflow-hidden rounded-shape-md border border-outline-variant">
                       {list.map((s) => (
-                        <li key={s.id} data-testid="shift" className="flex items-center justify-between gap-3 px-4 py-3">
+                        <li key={s.id} data-testid="shift" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
                           <span className={cn("min-w-0", s.status === "CANCELLED" && "text-on-surface-variant line-through")}>
                             <time className="block text-title-s text-on-surface" data-numeric>
                               {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
@@ -118,17 +139,28 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
                               {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
                             </span>
                           </span>
-                          <span data-slot="flags" className="flex shrink-0 items-center gap-2">
+                          <span data-slot="flags" className="flex shrink-0 flex-wrap items-center gap-2">
                             {s.status === "CANCELLED" && (
                               <span className="rounded-shape-sm bg-error-container px-2 py-0.5 text-label-l text-on-error-container">
                                 Cancelled
                               </span>
                             )}
+                            {/* Planners keep Edit, as the secondary action next to Sign up. */}
                             {planner && !hasStarted(s.startsAt) && (
-                              <LinkButton href={`/planner/shifts/${s.id}`} variant="text" icon="edit">
+                              <LinkButton href={`/planner/shifts/${s.id}`} variant="text" icon="edit" data-testid="edit-shift">
                                 Edit
                               </LinkButton>
                             )}
+                            {canTake(s) &&
+                              (mine.has(s.id) ? (
+                                <LinkButton href={signUpHref(s)} variant="outlined" icon="edit" data-testid="change-shift">
+                                  Change or drop
+                                </LinkButton>
+                              ) : (
+                                <LinkButton href={signUpHref(s)} variant="tonal" icon="event_available" data-testid="sign-up-shift">
+                                  Sign up
+                                </LinkButton>
+                              ))}
                           </span>
                         </li>
                       ))}
