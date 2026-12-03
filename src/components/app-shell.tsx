@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { AccountMenu } from "@/components/account-menu";
+import { SnackbarHost } from "@/components/snackbar-host";
 import { photoUrl } from "@/components/avatar";
 import { TeamLogo } from "@/components/team-logo";
 import { prisma } from "@/lib/db";
@@ -71,6 +72,7 @@ export async function AppShell({ viewer, children }: { viewer: Viewer; children:
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-2 pb-28 medium:px-6 medium:pb-12">{children}</main>
+      <SnackbarHost />
     </div>
   );
 }

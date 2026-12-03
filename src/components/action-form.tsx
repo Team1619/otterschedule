@@ -21,6 +21,8 @@ export type ActionState = {
   /** Overrides for that box, e.g. a member at a subteam's cap: "Sign up anyway". */
   warningTitle?: string;
   confirmLabel?: string;
+  /** The signup a sign-up just made, for an Undo. */
+  signupId?: string;
 } | null;
 
 /** Ask before submitting: a short question, the detail, and the action's own name. */

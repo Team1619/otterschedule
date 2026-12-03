@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ShiftSignUp } from "@/components/shift-sign-up";
+import { quickSignUps, type ShiftSignUpProps } from "@/lib/signups/quick";
 import { runningLate } from "@/app/(app)/my-shifts/actions";
 import { ActionForm } from "@/components/action-form";
 import { Card, EmptyState, Icon, type IconName, LinkButton, MentorSeats } from "@/components/m3";
@@ -331,6 +333,8 @@ interface Attention {
   href: string;
   tone?: "error" | "warning";
   seats?: { mentors: number; min: number };
+  /** A mentor's one-tap sign-up for a shift short of mentors. */
+  signUp?: ShiftSignUpProps;
 }
 
 /** What needs this person, from what their roles already see elsewhere. Nothing at all says so. */
@@ -368,9 +372,12 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
     // Before the season, look from its first day; the soonest three are named, the rest counted.
     const { shifts, coverage } = await loadCoverage(season.id, parseDateOnly(from), season.endDate, season.minMentorsPerShift);
     const short = shifts.filter((s) => s.status === "OPEN" && s.endsAt > new Date() && coverage.get(s.id)?.shortOfMentors);
+    const offerFor = viewer.kind === "MENTOR" && canSignUp(viewer) ? await quickSignUps(viewer.id, season.id, short.slice(0, 3)) : null;
     for (const s of short.slice(0, 3)) {
       const c = coverage.get(s.id)!;
+      const offer = offerFor?.(s);
       items.push({
+        signUp: offer && !offer.signedUp ? offer : undefined,
         key: `short-${s.id}`,
         icon: "warning",
         text: `${dayWord(formatDateOnly(s.localDate), today)}, ${formatTime(s.startLocal)}: ${s.name}`,
@@ -417,16 +424,21 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
         <Card variant="outlined" className="p-0">
           <ul className="divide-y divide-outline-variant" data-testid="home-attention">
             {items.map((i) => (
-              <li key={i.key}>
-                <Link href={i.href} className="state-layer focus-ring flex min-h-14 items-center gap-3 px-4 py-2" data-testid={`attention-${i.key}`}>
+              <li key={i.key} className="flex flex-wrap items-center">
+                <Link
+                  href={i.href}
+                  className="state-layer focus-ring flex min-h-14 min-w-0 flex-1 basis-64 items-center gap-3 px-4 py-2"
+                  data-testid={`attention-${i.key}`}
+                >
                   <Icon
                     name={i.icon}
                     className={cn("shrink-0", i.tone === "error" ? "text-error" : i.tone === "warning" ? "text-warning" : "text-on-surface-variant")}
                   />
                   <span className="min-w-0 flex-1 text-body-l text-on-surface">{i.text}</span>
                   {i.seats && <MentorSeats mentors={i.seats.mentors} min={i.seats.min} variant="compact" testId="attention-seats" />}
-                  <Icon name="chevron_right" className="shrink-0 text-on-surface-variant" />
+                  {!i.signUp && <Icon name="chevron_right" className="shrink-0 text-on-surface-variant" />}
                 </Link>
+                {i.signUp && <ShiftSignUp {...i.signUp} className="px-4 pb-2 medium:pb-0" />}
               </li>
             ))}
           </ul>

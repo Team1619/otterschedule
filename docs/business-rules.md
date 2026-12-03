@@ -60,6 +60,16 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
   and no drop message. A signup dropped or signed up for again since stays. For oneself only
   through the deadline; planners any time. After the deadline a mentor's undo that leaves a
   shift below the mentor minimum still alerts planners.
+- People can also sign up **where they find a shift**, through the same service and rules:
+  the button on a shift's page on Coverage (anyone who can sign up), on Coverage's week for
+  shifts short of mentors and in Home's Needs attention (mentors). It signs up under the
+  subteam Sign up would start on; the shift's page lets someone on two or more subteams pick.
+  Already on the shift, the button is Change or drop, which opens Sign up at that shift.
+  Coverage's **Needs mentors** filter shows only the open shifts short of mentors.
+- A sign-up made this way can be **undone** from its snackbar for 10 minutes, by the person
+  who made it and only while nothing else changed it: the signup goes back to how it was (gone,
+  or dropped as before), with no drop recorded and no reason asked. After the deadline a
+  mentor's undo that leaves a shift below the mentor minimum still alerts planners.
 - **Stop repeating** drops every planned, upcoming signup the person has on the weekly shifts
   they pick, however each was added. It is open after the deadline too, when one reason
   (sick or conflict) covers the whole batch, each subteam's channel and leads get one

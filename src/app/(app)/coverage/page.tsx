@@ -9,7 +9,9 @@ import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";
 import { addDays, formatLongDate, formatTime, hasStarted, parseDateOnly, zonedDate } from "@/lib/dates";
-import { canSeeMentorFlag, canViewCoverage, canViewSubteam, type Viewer } from "@/lib/permissions";
+import { canSeeMentorFlag, canSignUp, canViewCoverage, canViewSubteam, type Viewer } from "@/lib/permissions";
+import { ShiftSignUp } from "@/components/shift-sign-up";
+import { quickSignUps } from "@/lib/signups/quick";
 import { daysWithoutLead } from "@/lib/rules/subteam-checks";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
@@ -29,7 +31,7 @@ const loadSeasonCoverage = cache((seasonId: string, start: string, end: string, 
  * members without a lead role; Days without the lead show for the subteams the viewer may see
  * on My subteam.
  */
-export default async function CoveragePage({ searchParams }: { searchParams: Promise<{ week?: string; subteam?: string }> }) {
+export default async function CoveragePage({ searchParams }: { searchParams: Promise<{ week?: string; subteam?: string; needs?: string }> }) {
   const viewer = await requireAllowed(canViewCoverage);
   const showFlag = canSeeMentorFlag(viewer);
   const season = await getActiveSeason();
@@ -47,8 +49,16 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const core = subteams.filter((s): s is { id: string; name: string; targets: MemberTargets } => s.targets !== null);
   const subteam = subteams.find((s) => s.id === sp.subteam) ?? null;
   const { shifts, coverage } = await loadCoverage(season.id, days[0], days[6], season.minMentorsPerShift);
-  const work = shifts;
-  const href = (week: Date) => `/coverage?week=${iso(week)}${subteam ? `&subteam=${subteam.id}` : ""}`;
+  // "Needs mentors": only the open shifts short of mentors, for those who see the mentor flag.
+  const needsMentors = showFlag && sp.needs === "mentors";
+  const work = needsMentors ? shifts.filter((s) => s.status === "OPEN" && coverage.get(s.id)?.shortOfMentors) : shifts;
+  const href = (week: Date, o: { subteam?: string | null; needs?: boolean } = {}) => {
+    const t = o.subteam === undefined ? subteam?.id : o.subteam;
+    const n = o.needs ?? needsMentors;
+    return `/coverage?week=${iso(week)}${t ? `&subteam=${t}` : ""}${n ? "&needs=mentors" : ""}`;
+  };
+  // A mentor can sign up for a short shift right here; members and everyone else open the shift.
+  const offerFor = viewer.kind === "MENTOR" && canSignUp(viewer) ? await quickSignUps(viewer.id, season.id, shifts) : null;
 
   return (
     <section className="space-y-4">
@@ -58,12 +68,19 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
         <MemberGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} core={core} />
         <DaysWithoutLead viewer={viewer} season={season} />
       </div>
+      {showFlag && (
+        <ChipRow label="Filter by mentors" className="-my-2">
+          <LinkChip href={href(days[0], { needs: !needsMentors })} selected={needsMentors} icon="supervisor_account" data-testid="needs-mentors">
+            Needs mentors
+          </LinkChip>
+        </ChipRow>
+      )}
       <ChipRow label="Filter by subteam" className="-my-2">
-        <LinkChip href={`/coverage?week=${iso(days[0])}`} selected={!subteam}>
+        <LinkChip href={href(days[0], { subteam: null })} selected={!subteam}>
           All subteams
         </LinkChip>
         {subteams.map((t) => (
-          <LinkChip key={t.id} href={`/coverage?week=${iso(days[0])}&subteam=${t.id}`} selected={subteam?.id === t.id}>
+          <LinkChip key={t.id} href={href(days[0], { subteam: t.id })} selected={subteam?.id === t.id}>
             {t.name}
           </LinkChip>
         ))}
@@ -90,16 +107,21 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                   const c = coverage.get(s.id)!;
                   const part = subteam ? c.bySubteam[subteam.id] ?? { mentors: 0, members: 0 } : null;
                   const cancelled = s.status === "CANCELLED";
+                  const offer = c.shortOfMentors ? offerFor?.(s) : null;
                   return (
-                    <li key={s.id}>
+                    <li
+                      key={s.id}
+                      data-testid="coverage-shift-card"
+                      data-shift-id={s.id}
+                      className={cn(
+                        "overflow-hidden rounded-shape-md border",
+                        showFlag && !cancelled && c.shortOfMentors ? "border-error" : "border-outline-variant",
+                      )}
+                    >
                       <Link
                         href={`/coverage/shift/${s.id}`}
                         data-testid="coverage-shift"
-                        className={cn(
-                          "state-layer focus-ring block space-y-2 rounded-shape-md border p-4",
-                          showFlag && !cancelled && c.shortOfMentors ? "border-error" : "border-outline-variant",
-                          cancelled && "text-on-surface-variant",
-                        )}
+                        className={cn("state-layer focus-ring block space-y-2 p-4", cancelled && "text-on-surface-variant")}
                       >
                         <span className="flex items-start justify-between gap-3">
                           <span className={cn("min-w-0 space-y-0.5", cancelled && "line-through")}>
@@ -132,6 +154,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                           </span>
                         )}
                       </Link>
+                      {offer && <ShiftSignUp {...offer} className="px-4 pb-4" />}
                     </li>
                   );
                 })}
@@ -140,11 +163,16 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           );
         })}
       </ol>
-      {work.length === 0 && (
-        <EmptyState icon="event_busy" title="No shifts this week">
-          Use the arrows to look at another week.
-        </EmptyState>
-      )}
+      {work.length === 0 &&
+        (needsMentors ? (
+          <EmptyState icon="check_circle" title="No shifts short of mentors this week">
+            Use the arrows to look at another week.
+          </EmptyState>
+        ) : (
+          <EmptyState icon="event_busy" title="No shifts this week">
+            Use the arrows to look at another week.
+          </EmptyState>
+        ))}
     </section>
   );
 }

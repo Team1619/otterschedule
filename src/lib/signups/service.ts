@@ -33,7 +33,7 @@ export interface Actor {
 }
 
 export type ChangeResult =
-  | { ok: true; message: string; count?: number; runId?: string }
+  | { ok: true; message: string; count?: number; runId?: string; signupId?: string }
   | { ok: false; message: string }
   | { ok: false; warnings: Warning[] };
 
@@ -63,7 +63,9 @@ interface PushJob {
 }
 type Notify = (m: SlackMessage | PushJob) => void;
 
-async function run(fn: (tx: Tx, notify: Notify) => Promise<string | { message: string; count: number; runId?: string }>): Promise<ChangeResult> {
+async function run(
+  fn: (tx: Tx, notify: Notify) => Promise<string | { message: string; count?: number; runId?: string; signupId?: string }>,
+): Promise<ChangeResult> {
   for (let attempt = 1; ; attempt++) {
     // Slack messages and pushes wait here until the change is saved; a retried attempt starts empty.
     const outbox: (SlackMessage | PushJob)[] = [];
@@ -328,7 +330,60 @@ export function addSignup(
       before: existing ?? undefined,
       after: saved,
     });
-    return "Signed up.";
+    return { message: "Signed up.", signupId: saved.id };
+  });
+}
+
+/** How long after signing up oneself the snackbar's Undo still takes it back. */
+export const UNDO_SIGNUP_MINUTES = 10;
+
+/**
+ * Undo a signup just made (the snackbar after a one-tap sign-up): puts the row back as it
+ * was, as if the sign-up never happened, so no drop is recorded and no reason is asked. Only
+ * the person who signed up, within UNDO_SIGNUP_MINUTES, before the shift starts, and only
+ * when nothing else changed the signup since. A mentor's undo after the deadline that leaves
+ * the shift short tells planners, as a drop would.
+ */
+export function undoSignup(actor: Actor, input: { signupId: string }, now: Date = new Date()): Promise<ChangeResult> {
+  return run(async (tx, notify) => {
+    const signup = await loadOwnSignup(tx, actor, input.signupId);
+    const last = await tx.auditLog.findFirst({
+      where: { entityType: "Signup", entityId: signup.id },
+      orderBy: { createdAt: "desc" },
+      select: { action: true, actorId: true, before: true, createdAt: true },
+    });
+    const fresh = last && (last.action === "signup" || last.action === "re-signup") && last.actorId === actor.id;
+    if (!fresh || signup.status !== "PLANNED") throw new Refusal("This signup changed since; use Drop instead.");
+    if (now.getTime() - last.createdAt.getTime() > UNDO_SIGNUP_MINUTES * 60_000) throw new Refusal("Too late to undo; use Drop instead.");
+    if (signup.shift.startsAt.getTime() <= now.getTime()) throw new Refusal("This shift has already started.");
+
+    const { shift, ...current } = signup;
+    if (last.action === "signup") {
+      const removed = await tx.signup.deleteMany({ where: { id: signup.id, status: "PLANNED", updatedAt: signup.updatedAt } });
+      if (removed.count !== 1) throw new Refusal("Someone changed this signup at the same moment. Try again.");
+    } else {
+      // A re-signup: back to the dropped row it replaced.
+      const b = last.before as { subteamId: string; status: "DROPPED"; reason: Reason | null; reasonNote: string | null; droppedAt: string | null; createdById: string; repeatRunId: string | null };
+      const restored = await tx.signup.updateMany({
+        where: { id: signup.id, status: "PLANNED", updatedAt: signup.updatedAt },
+        data: {
+          subteamId: b.subteamId,
+          status: b.status,
+          reason: b.reason,
+          reasonNote: b.reasonNote,
+          droppedAt: b.droppedAt ? new Date(b.droppedAt) : null,
+          createdById: b.createdById,
+          repeatRunId: b.repeatRunId,
+        },
+      });
+      if (restored.count !== 1) throw new Refusal("Someone changed this signup at the same moment. Try again.");
+    }
+    await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: signup.id, action: "signup-undo", before: current });
+    if (afterDeadline(shift.season, now)) {
+      const person = await loadPerson(tx, signup.personId);
+      if (person.kind === "MENTOR" && person.active) await mentorShortAlert(tx, shift, shift.season.minMentorsPerShift, person.displayName, notify);
+    }
+    return "Sign-up undone.";
   });
 }
 
