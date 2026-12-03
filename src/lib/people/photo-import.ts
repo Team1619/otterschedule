@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { MAX_PHOTO_BYTES, validatePhoto } from "./profile";
+import { reencodePhoto } from "@/lib/images/reencode";
+import { MAX_PHOTO_BYTES } from "./profile";
 
 export type ImportSkip =
   | "no-address" // the provider sent no picture
@@ -80,13 +81,14 @@ async function tryImport(userId: string, url: string): Promise<ImportResult> {
     return skip("unreachable", true, e instanceof Error ? e.name : "error");
   }
   if (bytes.length > MAX_PHOTO_BYTES) return skip("too-large", false, `${bytes.length} bytes`);
-  const r = validatePhoto(bytes);
+  // Re-encoded like an upload: small, upright, and without the file's metadata.
+  const r = await reencodePhoto(bytes);
   if (!r.ok) return skip("wrong-type", false, `${type}, ${bytes.length} bytes`);
 
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const hash = createHash("sha256").update(r.bytes).digest("hex").slice(0, 16);
   // A picture saved meanwhile (another sign-in, or an upload) wins.
   const saved = await prisma.personPhoto
-    .create({ data: { personId: person.id, contentType: r.contentType, data: bytes, hash, source: "PROVIDER" } })
+    .create({ data: { personId: person.id, contentType: r.contentType, data: r.bytes, hash, source: "PROVIDER" } })
     .then(() => true)
     .catch(() => false);
   return saved ? { imported: true } : skip("has-picture");

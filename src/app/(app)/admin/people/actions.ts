@@ -6,7 +6,8 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { setKind } from "@/lib/people/kind";
-import { cleanPronouns, MAX_PHOTO_BYTES, planAdminSubteams, planRoleRequest, validatePhoto } from "@/lib/people/profile";
+import { cleanPronouns, planAdminSubteams, planRoleRequest } from "@/lib/people/profile";
+import { reencodePhoto } from "@/lib/images/reencode";
 import { domainList, onTeamDomain, rosterEmailDomains } from "@/lib/roster/config";
 import { getActiveSeason } from "@/lib/season";
 import { requireAdmin } from "@/lib/session";
@@ -188,10 +189,9 @@ export async function adminUploadPhoto(_prev: ActionState, form: FormData): Prom
   const personId = personOf(form);
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose a picture." };
-  if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "The picture is larger than 1 MB. Use a smaller one." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const r = validatePhoto(bytes);
+  const r = await reencodePhoto(new Uint8Array(await file.arrayBuffer()));
   if (!r.ok) return { ok: false, message: r.message };
+  const bytes = r.bytes;
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
   await prisma.$transaction(async (tx) => {
     const data = { contentType: r.contentType, data: bytes, hash, source: "UPLOAD" as const };

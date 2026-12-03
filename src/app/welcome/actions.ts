@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planRoleRequest, planSubteams, validatePhoto } from "@/lib/people/profile";
+import { cleanPreferredName, cleanPronouns, planRoleRequest, planSubteams } from "@/lib/people/profile";
+import { reencodePhoto } from "@/lib/images/reencode";
 import { notifyRoleRequest, recordRoleRequest } from "@/lib/people/requests";
 import { applyOwnSubteams } from "@/lib/people/subteams";
 import { getActiveSeason } from "@/lib/season";
@@ -44,13 +45,9 @@ export async function finishOnboarding(_prev: ActionState, form: FormData): Prom
   const file = form.get("photo");
   let photo: { bytes: Uint8Array<ArrayBuffer>; contentType: string } | null = null;
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_PHOTO_BYTES) errors.push("The picture is larger than 1 MB. Use a smaller one.");
-    else {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const r = validatePhoto(bytes);
-      if (r.ok) photo = { bytes, contentType: r.contentType };
-      else errors.push(r.message);
-    }
+    const r = await reencodePhoto(new Uint8Array(await file.arrayBuffer()));
+    if (r.ok) photo = { bytes: r.bytes, contentType: r.contentType };
+    else errors.push(r.message);
   }
   if (errors.length || !name.ok || !pronouns.ok || !role.ok) return { ok: false, errors };
 

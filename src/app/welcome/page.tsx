@@ -14,6 +14,7 @@ import { requireViewer } from "@/lib/session";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { finishOnboarding } from "./actions";
+import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
 
@@ -109,13 +110,13 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
           <ActionForm action={finishOnboarding} submitLabel={me.pending ? "Send to a planner" : "Done"} testId="onboarding">
             <div className="flex flex-col items-start gap-4 medium:flex-row medium:items-center">
               <Avatar name={me.displayName} src={photoUrl(viewer.id, me.photo?.hash)} size={96} />
-              <TextField
+              <ImageFileField
+                kind="photo"
                 label="Picture (optional)"
                 name="photo"
-                type="file"
                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                 className="w-full min-w-0 flex-1"
-                supportingText="PNG, JPEG or WebP, up to 1 MB."
+                supportingText="PNG, JPEG or WebP. Large pictures are made smaller."
               />
             </div>
             <TextField
