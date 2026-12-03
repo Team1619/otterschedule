@@ -74,3 +74,19 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [390, 1280]) {
+    test(`the open week picker meets WCAG 2.2 AA (${theme}, ${width}px)`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signInAs(page, "member");
+      await context.addCookies([{ name: "theme", value: theme, url: "http://localhost:3000" }]);
+      await page.goto("/my-shifts?week=2027-02-01");
+      await page.getByTestId("week-picker").click();
+      await expect(page.getByTestId("week-picker-dialog")).toBeVisible();
+      await settle(page);
+      const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  }
+}

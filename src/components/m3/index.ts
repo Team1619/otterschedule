@@ -17,3 +17,4 @@ export { Snackbar } from "./snackbar";
 export { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
 export { MentorSeats, seatsOf, seatsText } from "./mentor-seats";
 export { Disclosure } from "./disclosure";
+export { WeekPicker } from "./week-picker";
