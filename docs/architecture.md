@@ -146,7 +146,7 @@ then refuse unverified accounts and anyone not active on the roster.
 ## Calendar feeds
 
 `/cal/<token>.ics` serves iCal. A token is 32 random bytes (43 URL-safe characters) on a
-person (the parent link) or a subteam (the subteam feed). Resetting replaces the token, so
+person (My calendar) or a subteam (the subteam feed). Resetting replaces the token, so
 the old address stops working. Unknown tokens and inactive people get a 404. Cancelled and
 dropped shifts leave the feed.
 

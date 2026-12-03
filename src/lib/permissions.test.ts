@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canViewSubteam,
-  canHaveParentLink,
+  canHaveCalendarLink,
   canSeeDroppedList,
   canSeeEmails,
   canSeeMentorFlag,
@@ -135,9 +135,10 @@ describe("permissions", () => {
     for (const v of [member, coordinator]) expect(canSeeDroppedList(v)).toBe(false);
   });
 
-  it("the parent calendar link is for members only", () => {
-    for (const v of [member, memberLead, assistant]) expect(canHaveParentLink(v)).toBe(true);
-    for (const v of [mentor, leadMentor, planner, coordinator]) expect(canHaveParentLink(v)).toBe(false);
+  it("a personal calendar link: everyone who signs up, members and mentors; not volunteers or people waiting", () => {
+    for (const v of [member, memberLead, assistant, mentor, leadMentor]) expect(canHaveCalendarLink(v)).toBe(true);
+    expect(canHaveCalendarLink({ kind: "VOLUNTEER" })).toBe(false);
+    expect(canHaveCalendarLink({ kind: "MEMBER", pending: true })).toBe(false);
   });
 
   it("emails: planners only", () => {

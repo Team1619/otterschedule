@@ -76,7 +76,7 @@ export default async function PlannerPersonPage({
           submitIcon="link"
           confirm={{
             title: "Turn off their calendar link?",
-            body: "Their parent calendar link stops working. They can make a new one.",
+            body: "Their calendar link stops working, wherever it was added. They can make a new one.",
             confirmLabel: "Turn off",
           }}
           testId="planner-reset-link"

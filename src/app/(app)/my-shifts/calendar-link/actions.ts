@@ -5,12 +5,12 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { newCalendarToken } from "@/lib/calendar/feed";
 import { prisma } from "@/lib/db";
-import { canHaveParentLink } from "@/lib/permissions";
+import { canHaveCalendarLink } from "@/lib/permissions";
 import { requireAllowed, requirePlanner } from "@/lib/session";
 
 /** Creates the signed-in person's calendar link, or replaces it (the old link stops working). */
 export async function makeCalendarLink(_prev: ActionState, _form: FormData): Promise<ActionState> {
-  const viewer = await requireAllowed(canHaveParentLink);
+  const viewer = await requireAllowed(canHaveCalendarLink);
   const before = await prisma.person.findUniqueOrThrow({ where: { id: viewer.id }, select: { calendarToken: true } });
   await prisma.$transaction(async (tx) => {
     await tx.person.update({ where: { id: viewer.id }, data: { calendarToken: newCalendarToken(), calendarTokenAt: new Date() } });

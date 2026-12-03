@@ -37,7 +37,7 @@ test("a member with no signups is told so, with the deadline, Sign up, Repeat we
   await page.getByTestId("home-sign-up").click();
   await expect(page).toHaveURL(/\/my-shifts/);
   await page.goto("/");
-  await page.getByTestId("parent-calendar-link").click();
+  await page.getByTestId("my-calendar-link").click();
   await expect(page).toHaveURL(/\/my-shifts\/calendar-link/);
 });
 

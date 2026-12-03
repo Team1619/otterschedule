@@ -48,6 +48,10 @@ test("subteam calendar feed lists names; CSV export for leads; counts on the sig
     await page.goto("/subteam");
     await page.getByTestId("subteam-make-link").getByRole("button").click();
     const url = await page.getByTestId("subteam-calendar-url").inputValue();
+    // The same one-tap buttons as My calendar.
+    const card = page.getByTestId("subteam-calendar");
+    await expect(card.getByTestId("add-to-device")).toHaveAttribute("href", url.replace(/^https?:\/\//, "webcal://"));
+    await expect(card.getByTestId("add-to-google")).toHaveAttribute("href", /^https:\/\/calendar\.google\.com\/calendar\/render\?cid=webcal:\/\//);
     const ctx = await playwrightRequest.newContext();
     const feed = await (await ctx.get(url.replace(/^https?:\/\/[^/]+/, BASE))).text();
     await ctx.dispose();
