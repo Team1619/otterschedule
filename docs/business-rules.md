@@ -162,8 +162,9 @@ Everyone signed in has Settings, from the account menu, and changes only their o
 - A preferred name, shown everywhere in the app. The roster name stays the official one:
   imports keep updating it, planners see it, and it never replaces the preferred name. Blank
   goes back to the roster name.
-- Pronouns and a picture (PNG, JPEG or WebP, up to 10 MB). The browser shrinks it before
-  upload and the server stores it as a WebP at most 512 px across.
+- Pronouns and a picture (PNG, JPEG or WebP, up to 10 MB). With JavaScript on, the person
+  crops and straightens it first and the browser uploads a 512 px square; either way the
+  server stores it as a WebP at most 512 px across.
 - Members and mentors: their primary and secondary subteams. From then on roster imports
   leave their subteams alone, until a planner hands them back to the roster. Nobody leaves a
   subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they

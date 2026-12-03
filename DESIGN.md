@@ -466,6 +466,7 @@ Two to five options in one outlined row of native radios (or checkboxes), 40px t
 - **Focus:** the outline turns primary and thickens to 2px with an inset shadow; the floated label turns primary.
 - **Error / Disabled:** error turns the outline, label, icon and support text error-red and announces the message; disabled drops to on-surface at 12% stroke and 38% text.
 - **Selection controls:** native checkbox, radio and switch restyled; the whole row is the 48px target, with a 40px round state layer behind the control.
+- **Profile picture editor:** choosing a profile picture opens a crop and straighten dialog (full screen under 600px): a square frame on surface-container-highest with the round avatar cut out of a 50% scrim. Drag, the arrow keys, pinch or the wheel move and zoom; native range sliders in primary set zoom (100–400%) and rotation (±45°, 1° steps), with the value beside each label; icon buttons turn by 90° and Reset goes back. The picture always covers the frame. It uploads a 512 px square; a small round preview with "Crop again" stays by the field.
 
 ### Navigation
 - **Navigation bar** under 600px: fixed to the bottom on surface-container, 3 to 5 equal destinations, each a 56 by 32px indicator over a label-m label.

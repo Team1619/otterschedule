@@ -43,6 +43,7 @@ test("Admin → People: a picture over 1 MB is shrunk before upload, saved and s
     const form = pictureForm(page);
     const input = form.locator('input[type="file"]');
     await input.setInputFiles({ name: "IMG_0042.jpg", mimeType: "image/jpeg", buffer: await phonePhoto() });
+    await page.getByTestId("photo-save").click();
     // The browser replaces the file with a small one before it is sent.
     await expect.poll(() => input.evaluate((el: HTMLInputElement) => el.files?.[0]?.size ?? 0)).toBeLessThan(300 * 1024);
     await form.getByRole("button", { name: "Upload a picture" }).click();
@@ -75,6 +76,74 @@ test("Settings: a picture over 1 MB that the browser does not shrink is re-encod
     await expect(profile.getByRole("status")).toHaveText("Picture saved.");
     await expect(page.getByTestId("viewer-name").getByTestId("avatar-photo")).toBeVisible();
     expect(await stored(p.id)).toMatchObject({ contentType: "image/webp", make: 0 });
+  } finally {
+    await withDb((db) => db.query(`delete from "PersonPhoto" where "personId" = $1`, [p.id]));
+  }
+});
+
+const storedSize = async (personId: string) => {
+  const row = (await withDb((db) => db.query(`select data from "PersonPhoto" where "personId" = $1`, [personId]))).rows[0] as { data: Buffer } | undefined;
+  if (!row) return undefined;
+  const { width, height } = await sharp(row.data).metadata();
+  return { width, height };
+};
+
+test("Settings: crop, turn, straighten and zoom a picture before upload; the stored picture is a 512 px square", async ({ page }) => {
+  const p = await aMember(5);
+  try {
+    await signInAsId(page, p.id);
+    await page.goto("/settings");
+    const profile = page.getByTestId("settings-profile");
+    const input = profile.locator('input[type="file"]');
+    await input.setInputFiles({ name: "IMG_0043.jpg", mimeType: "image/jpeg", buffer: await phonePhoto() });
+
+    const editor = page.getByTestId("photo-editor");
+    await expect(editor).toBeVisible();
+    await editor.getByTestId("photo-turn-right").click();
+    await editor.getByRole("slider", { name: "Rotation" }).fill("12");
+    await expect(editor.getByRole("slider", { name: "Rotation" })).toHaveAttribute("aria-valuetext", "12 degrees");
+    await editor.getByRole("slider", { name: "Zoom" }).fill("180");
+    await expect(editor.getByRole("slider", { name: "Zoom" })).toHaveAttribute("aria-valuetext", "180 percent");
+    // The keyboard moves the picture and zooms too.
+    await editor.getByTestId("photo-frame").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("+");
+    await expect(editor.getByRole("slider", { name: "Zoom" })).toHaveAttribute("aria-valuetext", "190 percent");
+    await page.getByTestId("photo-save").click();
+    await expect(editor).toHaveCount(0);
+
+    await expect(profile.getByTestId("photo-preview")).toBeVisible();
+    const chosen = await input.evaluate((el: HTMLInputElement) => ({ type: el.files?.[0]?.type, size: el.files?.[0]?.size ?? 0 }));
+    expect(["image/webp", "image/jpeg"]).toContain(chosen.type);
+    await profile.getByRole("button", { name: "Upload a picture" }).click();
+    await expect(profile.getByRole("status")).toHaveText("Picture saved.");
+    expect(await storedSize(p.id)).toEqual({ width: 512, height: 512 });
+  } finally {
+    await withDb((db) => db.query(`delete from "PersonPhoto" where "personId" = $1`, [p.id]));
+  }
+});
+
+test("Settings: Cancel in the picture editor keeps the current picture", async ({ page }) => {
+  const p = await aMember(6);
+  try {
+    await signInAsId(page, p.id);
+    await page.goto("/settings");
+    const profile = page.getByTestId("settings-profile");
+    const input = profile.locator('input[type="file"]');
+    await input.setInputFiles({ name: "first.jpg", mimeType: "image/jpeg", buffer: await phonePhoto() });
+    await page.getByTestId("photo-save").click();
+    await profile.getByRole("button", { name: "Upload a picture" }).click();
+    await expect(profile.getByRole("status")).toHaveText("Picture saved.");
+    const before = (await withDb((db) => db.query(`select md5(data) as sum from "PersonPhoto" where "personId" = $1`, [p.id]))).rows[0];
+
+    await input.setInputFiles({ name: "second.jpg", mimeType: "image/jpeg", buffer: await phonePhoto() });
+    await page.getByTestId("photo-cancel").click();
+    await expect(page.getByTestId("photo-editor")).toHaveCount(0);
+    expect(await input.evaluate((el: HTMLInputElement) => el.files?.length ?? 0)).toBe(0);
+    await page.reload();
+    await expect(page.getByTestId("viewer-name").getByTestId("avatar-photo")).toBeVisible();
+    const after = (await withDb((db) => db.query(`select md5(data) as sum from "PersonPhoto" where "personId" = $1`, [p.id]))).rows[0];
+    expect(after).toEqual(before);
   } finally {
     await withDb((db) => db.query(`delete from "PersonPhoto" where "personId" = $1`, [p.id]));
   }

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { AppNavigation, Button, ConfirmButton, Dialog, Snackbar } from "@/components/m3";
+import { PhotoEditor } from "@/components/photo-editor";
 
 /** The gallery's interactive pieces: they need client state, so they live apart. */
 export function Interactive() {
   const [dialog, setDialog] = useState(false);
   const [snack, setSnack] = useState(false);
   const [nav, setNav] = useState(false);
+  const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-3">
@@ -16,6 +18,9 @@ export function Interactive() {
         </Button>
         <Button variant="tonal" onClick={() => setSnack(true)}>
           Show snackbar
+        </Button>
+        <Button variant="tonal" icon="photo_camera" onClick={async () => setPhoto(await samplePicture())}>
+          Crop a picture
         </Button>
         <form action={() => setSnack(true)}>
           <ConfirmButton
@@ -48,6 +53,7 @@ export function Interactive() {
       >
         You are one of 2 mentors on this shift. Dropping leaves it short, and planners are told at once.
       </Dialog>
+      {photo && <PhotoEditor image={photo} onCancel={() => setPhoto(null)} onSave={() => setPhoto(null)} />}
       <Snackbar
         open={snack}
         onClose={() => setSnack(false)}
@@ -69,4 +75,23 @@ export function Interactive() {
       )}
     </div>
   );
+}
+
+/** A made-up 800 × 500 picture for the photo editor: bands and a circle, so moves and turns show. */
+async function samplePicture(): Promise<ImageBitmap> {
+  const c = document.createElement("canvas");
+  c.width = 800;
+  c.height = 500;
+  const ctx = c.getContext("2d")!;
+  const css = getComputedStyle(document.documentElement);
+  const role = (name: string) => css.getPropertyValue(`--md-sys-color-${name}`).trim();
+  ["primary-container", "secondary-container", "tertiary-container", "surface-container-highest"].forEach((r, i) => {
+    ctx.fillStyle = role(r);
+    ctx.fillRect(0, i * 125, 800, 125);
+  });
+  ctx.fillStyle = role("primary");
+  ctx.beginPath();
+  ctx.arc(400, 250, 120, 0, Math.PI * 2);
+  ctx.fill();
+  return createImageBitmap(c);
 }
