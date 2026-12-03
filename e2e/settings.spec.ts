@@ -60,6 +60,7 @@ test("a picture is uploaded, shown only to signed-in people, and removed for goo
     await page.goto("/settings");
     const profile = page.getByTestId("settings-profile");
     await profile.locator('input[type="file"]').setInputFiles(fixture("example-icon.png"));
+    await page.getByTestId("photo-save").click();
     await profile.getByRole("button", { name: "Upload a picture" }).click();
     await expect(profile.getByRole("status")).toHaveText("Picture saved.");
 

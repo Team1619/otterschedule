@@ -13,7 +13,7 @@ const ICONS = [
   "arrow_back", "chevron_left", "chevron_right", "keyboard_arrow_down", "keyboard_arrow_up", "arrow_drop_down", "more_vert", "more_horiz", "logout",
   // Actions
   "add", "edit", "delete", "close", "check", "search", "content_copy", "upload", "download", "link",
-  "refresh", "repeat", "undo", "send", "event_busy",
+  "refresh", "repeat", "undo", "send", "event_busy", "rotate_left", "rotate_right", "zoom_in", "zoom_out",
   // People and roles
   "person", "supervisor_account", "badge", "person_add", "person_remove",
   // Sign-in buttons
