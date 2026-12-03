@@ -105,6 +105,51 @@ test("the parent calendar feed shows only the member's own shifts, follows drops
   }
 });
 
+test("a mentor makes their own calendar link: Google and webcal buttons carry it, and the feed has only their shifts", async ({ page }) => {
+  const { a, m } = await people();
+  await clearSignups([a.id, m.id]);
+  await withDb((db) => db.query(`update "Person" set "calendarToken" = null where id = $1`, [m.id]));
+  try {
+    await insert(m.id, "2027-02-09", "E", m.subteam);
+    await insert(m.id, "2027-02-11", "E", m.subteam, { status: "DROPPED", reason: "CONFLICT", note: "SECRETNOTE" });
+    await insert(a.id, "2027-02-16", "E", a.subteam);
+
+    await signInAsId(page, m.id);
+    await page.goto("/");
+    await page.getByTestId("my-calendar-link").click();
+    await expect(page.getByRole("heading", { name: "My calendar" })).toBeVisible();
+    await expect(page.getByTestId("parents-note")).toHaveCount(0); // that note is for members
+    const url = await makeLink(page);
+    expect(url).toMatch(/^https?:\/\/[^/]+\/cal\/[A-Za-z0-9_-]{43}\.ics$/);
+    const webcal = url.replace(/^https?:\/\//, "webcal://");
+    await expect(page.getByTestId("add-to-device")).toHaveAttribute("href", webcal);
+    await expect(page.getByTestId("add-to-google")).toHaveAttribute("href", `https://calendar.google.com/calendar/render?cid=${webcal}`);
+    await expect(page.getByTestId("add-to-google")).toHaveAttribute("target", "_blank");
+
+    const feed = await fetchFeed(url);
+    expect(feed.status).toBe(200);
+    expect(feed.body).toContain(`SUMMARY:Team 1619: Weekday evening\\, ${m.subteamName}`);
+    expect(feed.body).toContain("DTSTART:20270210T010000Z"); // their Tuesday
+    expect(feed.body).not.toContain("20270212T010000Z"); // dropped
+    expect(feed.body).not.toContain("20270217T010000Z"); // a member's shift
+    for (const secret of ["SECRETNOTE", "CONFLICT", m.name, a.name]) expect(feed.body.includes(secret), secret).toBe(false);
+  } finally {
+    await clearSignups([a.id, m.id]);
+    await withDb((db) => db.query(`update "Person" set "calendarToken" = null where id = $1`, [m.id]));
+  }
+});
+
+test("a member's calendar page says they can share it with parents; a volunteer has none", async ({ page }) => {
+  await signInAs(page, "member");
+  await page.goto("/my-shifts/calendar-link");
+  await expect(page.getByTestId("parents-note")).toContainText("share this link with your parents");
+
+  await signInAs(page, "admin"); // the quick admin is a volunteer
+  await expect(page.getByTestId("my-calendar-link")).toHaveCount(0);
+  const res = await page.goto("/my-shifts/calendar-link");
+  expect(res?.status()).toBe(404);
+});
+
 test("meal headcounts: right counts for the coordinator, no names anywhere in the page, not for members", async ({ page }) => {
   const { a, b, m } = await people();
   await clearSignups([a.id, b.id, m.id]);

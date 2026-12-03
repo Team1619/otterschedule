@@ -9,7 +9,7 @@ import { topicsFor } from "@/lib/push/topics";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { roleLine } from "@/lib/home";
-import { canHaveParentLink, canSignUp, kindLabel, roleLabel } from "@/lib/permissions";
+import { canHaveCalendarLink, canSignUp, kindLabel, roleLabel } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
@@ -249,11 +249,11 @@ export default async function SettingsPage() {
         <p className="text-body-m text-on-surface-variant">Something wrong here? Ask a planner to fix the roster.</p>
       </Card>
 
-      {canHaveParentLink(viewer) && (
+      {canHaveCalendarLink(viewer) && (
         <Card variant="outlined" className="p-4">
           <Link href="/my-shifts/calendar-link" className="focus-ring inline-flex items-center gap-2 rounded-shape-sm text-title-m text-primary">
             <Icon name="calendar_month" size={20} />
-            Calendar link for your parents
+            My calendar: your shifts in Google Calendar or your phone
             <Icon name="chevron_right" size={20} />
           </Link>
         </Card>

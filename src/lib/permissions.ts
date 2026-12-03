@@ -31,9 +31,9 @@ export function canSignUp(v: Pick<Viewer, "kind"> & Who): boolean {
   return (v.kind === "MEMBER" || v.kind === "MENTOR") && !v.pending;
 }
 
-/** The private calendar link for parents: members only. */
-export function canHaveParentLink(v: Pick<Viewer, "kind">): boolean {
-  return v.kind === "MEMBER";
+/** A private calendar link to one's own shifts: everyone who signs up. Members may share it with parents. */
+export function canHaveCalendarLink(v: Pick<Viewer, "kind"> & Who): boolean {
+  return canSignUp(v);
 }
 
 /** Only approved mentors count toward the two-mentor rule; volunteers never do. */

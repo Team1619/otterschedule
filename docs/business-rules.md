@@ -88,7 +88,7 @@ what the others allow.
 | Emails | no | no | no | yes | no | no | yes |
 | Planner screens and actions, Requests | no | no | no | yes | no | no | yes |
 | Admin screens | no | no | no | no | no | no | yes |
-| Parent calendar link | yes | yes | no | no | if member | no | if member |
+| My calendar (personal feed) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
 
 - Planners are always mentors. The database refuses the planner flag on anyone else.
 - **Admins see and do everything**: every page, everyone's reasons, notes and emails, every
@@ -194,8 +194,11 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
 - **Meals:** counts only; the page never loads the names of people signed up. "Provided by" is
   free text a meal coordinator or planner types for each meal (a family, a restaurant), never
   linked to anyone on the roster, and shown only on the Meals page.
-- **Calendar feeds:** the parent feed carries only that member's shift times and subteam. The
-  subteam feed lists names, never reasons or emails. Feed requests are not logged.
+- **Calendar feeds:** a personal feed (My calendar, for members and mentors; a member may share
+  it with parents) carries only that person's own shift times and subteam. The subteam feed
+  lists names, never reasons or emails. Feed requests are not logged. Both pages offer Add to
+  Google Calendar and a `webcal://` link besides the link to copy; those only open the
+  person's own calendar app or Google Calendar with the same feed address.
 - **Pictures:** copied from the sign-in provider (Google, or an OpenID Connect
   `picture`) when the person has none, or uploaded by them. The provider's address is kept
   only until the copy succeeds or fails for good; a timeout or server error tries again at

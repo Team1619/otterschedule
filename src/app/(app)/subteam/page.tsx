@@ -3,7 +3,9 @@ import { withPronouns } from "@/lib/people/profile";
 import { ActionForm } from "@/components/action-form";
 import { buttonVariants, Card, ChipRow, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
-import { CopyField } from "@/components/copy-field";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { feedLinks } from "@/lib/calendar/subscribe";
+import { appUrl } from "@/lib/slack/send";
 import { importStarChart, makeSubteamCalendarLink } from "./actions";
 import { skillGaps } from "@/lib/rules/skills";
 import { skillHolders } from "@/lib/skills/load";
@@ -154,7 +156,6 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
 
 async function SubteamCalendarLink({ subteamId }: { subteamId: string }) {
   const s = await prisma.subteam.findUniqueOrThrow({ where: { id: subteamId }, select: { calendarToken: true } });
-  const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return (
     <Card variant="outlined" className="space-y-3" data-testid="subteam-calendar">
       <h2 className="text-title-m text-on-surface">Subteam calendar link</h2>
@@ -165,7 +166,7 @@ async function SubteamCalendarLink({ subteamId }: { subteamId: string }) {
       </p>
       {s.calendarToken ? (
         <>
-          <CopyField value={`${base}/cal/${s.calendarToken}.ics`} testId="subteam-calendar-url" />
+          <CalendarSubscribe links={feedLinks(appUrl(), s.calendarToken)} testId="subteam-calendar-url" />
           <ActionForm
             action={makeSubteamCalendarLink}
             submitLabel="Make a new link"

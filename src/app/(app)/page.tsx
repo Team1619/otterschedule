@@ -9,7 +9,7 @@ import { prisma } from "@/lib/db";
 import { formatDateOnly, formatLongDate, formatTime, parseDateOnly, zonedDate } from "@/lib/dates";
 import { dayWord, mondayOfDate, seasonLine, weekOfLabel, weekStrip } from "@/lib/home";
 import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
-import { canHaveParentLink, canSeeMentorFlag, canSignUp, canViewMeals, isAdmin, isPlanner, viewableSubteamIds, type Viewer } from "@/lib/permissions";
+import { canHaveCalendarLink, canSeeMentorFlag, canSignUp, canViewMeals, isAdmin, isPlanner, viewableSubteamIds, type Viewer } from "@/lib/permissions";
 import { mealCounts, type Meal } from "@/lib/rules/meals";
 import { checkWeek } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
@@ -74,16 +74,20 @@ export default async function HomePage() {
           )}
           <div className={cn("space-y-6", signs ? "expanded:[grid-area:more]" : "expanded:col-span-2")}>
             {viewer.isMealCoordinator && canViewMeals(viewer) && <NextMeals season={season} today={today} />}
-            {canHaveParentLink(viewer) && (
+            {canHaveCalendarLink(viewer) && (
               <Link
                 href="/my-shifts/calendar-link"
                 className="state-layer focus-ring flex items-center gap-3 rounded-shape-md px-2 py-2 text-body-l text-on-surface"
-                data-testid="parent-calendar-link"
+                data-testid="my-calendar-link"
               >
-                <Icon name="link" className="text-primary" />
+                <Icon name="calendar_month" className="text-primary" />
                 <span className="min-w-0 flex-1">
-                  Calendar link for parents
-                  <span className="block text-body-m text-on-surface-variant">Your shifts in their Google Calendar or phone</span>
+                  My calendar
+                  <span className="block text-body-m text-on-surface-variant">
+                    {viewer.kind === "MEMBER"
+                      ? "Your shifts in Google Calendar or your phone, and your parents' too"
+                      : "Your shifts in Google Calendar or your phone"}
+                  </span>
                 </span>
                 <Icon name="chevron_right" className="text-on-surface-variant" />
               </Link>
