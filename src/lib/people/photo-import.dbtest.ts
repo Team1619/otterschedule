@@ -53,7 +53,7 @@ describe("importing the sign-in provider's picture", () => {
     fetchMock.mockResolvedValueOnce(png());
     expect(await importProviderPhoto(userId)).toEqual({ imported: true });
     expect(await photos()).toBe(1);
-    expect(await prisma.personPhoto.findUniqueOrThrow({ where: { personId } })).toMatchObject({ contentType: "image/png", source: "PROVIDER" });
+    expect(await prisma.personPhoto.findUniqueOrThrow({ where: { personId } })).toMatchObject({ contentType: "image/webp", source: "PROVIDER" }); // re-encoded like an upload
     expect(await image()).toBeNull();
     expect(logs).toEqual(["info: Picture import: copied the sign-in provider's picture."]);
   });
