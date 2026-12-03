@@ -8,6 +8,7 @@ import { getBrand, type AssetKind } from "@/lib/brand/assets";
 import { darkSchemeCss } from "@/lib/theme/scheme";
 import { cn } from "@/lib/utils";
 import { removeTeamAsset, updateTeam, uploadTeamAsset } from "./actions";
+import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export default async function TeamSettingsPage() {
         <style dangerouslySetInnerHTML={{ __html: darkSchemeCss(team.brandColor, ".dark-preview") }} />
         <h2 className="text-title-l text-on-surface">Logo and icon</h2>
         <p className="max-w-prose text-body-m text-on-surface-variant">
-          PNG, WebP or SVG, up to 1 MB. An SVG must be a plain drawing: no scripts or links to other files.
+          PNG, WebP or SVG. Very large PNG and WebP images are scaled down; an SVG must be a plain drawing, with no scripts or links to other files.
         </p>
         <div className="grid gap-3 expanded:grid-cols-3">
           {images.map((img) => (
@@ -78,7 +79,7 @@ export default async function TeamSettingsPage() {
               </div>
               <ActionForm action={uploadTeamAsset} submitLabel={img.url ? "Replace" : "Upload"} submitVariant="tonal" submitIcon="upload">
                 <input type="hidden" name="kind" value={img.kind} />
-                <TextField label={`${img.title} file`} name="file" type="file" accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml" required />
+                <ImageFileField kind="logo" label={`${img.title} file`} name="file" accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml" required />
               </ActionForm>
               {img.url && (
                 <ActionForm

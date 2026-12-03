@@ -25,7 +25,9 @@ LABEL org.opencontainers.image.title="OtterSchedule" \
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 # Only what running, migrating and the two admin scripts need.
-COPY --from=build --chown=node:node /app/package.json /app/prisma.config.ts /app/tsconfig.json ./
+# next.config.ts too: `next start` reads it at runtime (the upload size limit, logging), and
+# without it the server silently runs on Next's defaults.
+COPY --from=build --chown=node:node /app/package.json /app/prisma.config.ts /app/tsconfig.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/public ./public

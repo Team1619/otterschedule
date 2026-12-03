@@ -12,6 +12,7 @@ import { KIND_WORD, LEAD_WORD, withPronouns } from "@/lib/people/profile";
 import { getActiveSeason } from "@/lib/season";
 import { requireAdmin } from "@/lib/session";
 import { adminSetActive, adminSignOutEverywhere, adminUpdateProfile, adminUpdateRoles, adminUpdateSubteams, adminUploadPhoto } from "../actions";
+import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
           <div className="w-full min-w-0 flex-1 space-y-2">
             <ActionForm action={adminUploadPhoto} submitLabel={p.photo ? "Replace picture" : "Upload a picture"} submitVariant="tonal" submitIcon="photo_camera">
               <input type="hidden" name="personId" value={p.id} />
-              <TextField label="Picture" name="photo" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required />
+              <ImageFileField kind="photo" label="Picture" name="photo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required supportingText="PNG, JPEG or WebP. Large pictures are made smaller." />
             </ActionForm>
             {p.photo && (
               <ActionForm action={plannerRemovePhoto} submitLabel="Remove picture" submitVariant="text" submitIcon="delete" confirm={{ title: "Remove their picture?", confirmLabel: "Remove" }}>

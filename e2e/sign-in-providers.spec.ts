@@ -96,7 +96,8 @@ test("a roster member signs in through the provider when it says the address is 
       // The provider's address is not kept once the picture is copied.
       image: (await db.query(`select u.image from "user" u join "Person" p on p."userId" = u.id where p.id = $1`, [person.id])).rows[0].image,
     }));
-    expect(stored).toEqual({ photo: [{ source: "PROVIDER", contentType: "image/png" }], image: null });
+    // Re-encoded like an upload.
+    expect(stored).toEqual({ photo: [{ source: "PROVIDER", contentType: "image/webp" }], image: null });
     await page.reload();
     await expect(page.getByTestId("viewer-name").getByTestId("avatar-photo")).toBeVisible();
   } finally {

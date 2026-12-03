@@ -152,7 +152,8 @@ Everyone signed in has Settings, from the account menu, and changes only their o
 - A preferred name, shown everywhere in the app. The roster name stays the official one:
   imports keep updating it, planners see it, and it never replaces the preferred name. Blank
   goes back to the roster name.
-- Pronouns and a picture (PNG, JPEG or WebP, 1 MB at most).
+- Pronouns and a picture (PNG, JPEG or WebP, up to 10 MB). The browser shrinks it before
+  upload and the server stores it as a WebP at most 512 px across.
 - Members and mentors: their primary and secondary subteams. From then on roster imports
   leave their subteams alone, until a planner hands them back to the roster. Nobody leaves a
   subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they
@@ -198,7 +199,9 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
 - **Pictures:** copied from the sign-in provider (Google, or an OpenID Connect
   `picture`) when the person has none, or uploaded by them. The provider's address is kept
   only until the copy succeeds or fails for good; a timeout or server error tries again at
-  the next sign-in. The server logs why a picture was skipped, never the address or who. Shown only to signed-in people; never in calendar feeds, Slack, exports or the meals
+  the next sign-in. The server logs why a picture was skipped, never the address or who.
+  Every picture, uploaded or copied, is decoded and saved again on the server, so EXIF data
+  (camera, GPS location) is never stored. Shown only to signed-in people; never in calendar feeds, Slack, exports or the meals
   page. Removing a picture stops the import for good; a planner can remove anyone's.
 - **Pronouns:** shown next to the person's name to signed-in people only; never in feeds,
   Slack or exports.

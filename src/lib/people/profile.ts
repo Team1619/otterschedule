@@ -53,14 +53,11 @@ export function planSubteams(input: {
 export const MAX_PHOTO_BYTES = 1024 * 1024;
 export type PhotoType = "image/png" | "image/jpeg" | "image/webp";
 
-/** A picture: PNG, JPEG or WebP by its bytes (never SVG), 1 MB at most. */
-export function validatePhoto(bytes: Uint8Array): { ok: true; contentType: PhotoType } | { ok: false; message: string } {
-  if (bytes.length === 0) return { ok: false, message: "Choose a picture." };
-  if (bytes.length > MAX_PHOTO_BYTES) return { ok: false, message: "The picture is larger than 1 MB. Use a smaller one." };
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { ok: true, contentType: "image/jpeg" };
+/** A picture's type by its bytes: PNG, JPEG or WebP, never SVG; null for anything else. */
+export function photoTypeOf(bytes: Uint8Array): PhotoType | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   const t = detectImageType(bytes);
-  if (t === "image/png" || t === "image/webp") return { ok: true, contentType: t };
-  return { ok: false, message: "Use a PNG, JPEG or WebP picture." };
+  return t === "image/png" || t === "image/webp" ? t : null;
 }
 
 /** Two letters for someone without a picture. */

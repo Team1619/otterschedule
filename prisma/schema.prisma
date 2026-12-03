@@ -175,8 +175,9 @@ enum PhotoSource {
   UPLOAD
 }
 
-/// A person's picture: copied from their sign-in provider, or uploaded in Settings. PNG, JPEG
-/// or WebP, 1 MB at most. Seen only by signed-in people; never in feeds, Slack or exports.
+/// A person's picture: copied from their sign-in provider, or uploaded in Settings. Stored as
+/// re-encoded on the server (a WebP of 512 px at most, without the file's metadata). Seen only
+/// by signed-in people; never in feeds, Slack or exports.
 model PersonPhoto {
   personId    String      @id
   person      Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
@@ -196,7 +197,7 @@ enum TeamAssetKind {
 }
 
 /// The team's uploaded logo (and an optional dark-mode logo and square icon). Public images:
-/// the login page shows them before anyone signs in. PNG, WebP or a checked SVG, 1 MB at most.
+/// the login page shows them before anyone signs in. PNG, WebP or a checked SVG, 1 MB at most (large PNG and WebP are scaled down).
 model TeamAsset {
   kind        TeamAssetKind @id
   contentType String

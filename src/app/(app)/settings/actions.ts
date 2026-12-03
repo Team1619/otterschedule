@@ -6,7 +6,8 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { canSignUp } from "@/lib/permissions";
-import { cleanPreferredName, cleanPronouns, MAX_PHOTO_BYTES, planRoleRequest, planSubteams, validatePhoto } from "@/lib/people/profile";
+import { cleanPreferredName, cleanPronouns, planRoleRequest, planSubteams } from "@/lib/people/profile";
+import { reencodePhoto } from "@/lib/images/reencode";
 import { notifyRoleRequest, recordRoleRequest } from "@/lib/people/requests";
 import { applyOwnSubteams } from "@/lib/people/subteams";
 import { getActiveSeason } from "@/lib/season";
@@ -39,10 +40,9 @@ export async function uploadPhoto(_prev: ActionState, form: FormData): Promise<A
   const viewer = await requireViewer();
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choose a picture." };
-  if (file.size > MAX_PHOTO_BYTES) return { ok: false, message: "The picture is larger than 1 MB. Use a smaller one." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const r = validatePhoto(bytes);
+  const r = await reencodePhoto(new Uint8Array(await file.arrayBuffer()));
   if (!r.ok) return { ok: false, message: r.message };
+  const bytes = r.bytes;
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
   await prisma.$transaction(async (tx) => {
     await tx.personPhoto.upsert({

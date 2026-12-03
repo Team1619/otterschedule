@@ -16,6 +16,7 @@ import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
 import { savePushTopics, turnOffPushEverywhere } from "./push-actions";
 import { allowProviderPhoto, removePhoto, requestRole, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
+import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,7 @@ export default async function SettingsPage() {
           <Avatar name={me.displayName} src={photo} size={96} />
           <div className="w-full min-w-0 flex-1 space-y-2">
             <ActionForm action={uploadPhoto} submitLabel={photo ? "Replace picture" : "Upload a picture"} submitVariant="tonal" submitIcon="photo_camera">
-              <TextField label="Picture" name="photo" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required supportingText="PNG, JPEG or WebP, up to 1 MB. Only people signed in to the app see it." />
+              <ImageFileField kind="photo" label="Picture" name="photo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required supportingText="PNG, JPEG or WebP; large pictures are made smaller. Only people signed in to the app see it." />
             </ActionForm>
             {photo && (
               <ActionForm
