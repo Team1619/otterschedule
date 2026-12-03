@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/action-form";
 import { prisma } from "@/lib/db";
 import { isPushEndpoint } from "@/lib/push/endpoint";
-import { deliver } from "@/lib/push/send";
+import { deliverEach } from "@/lib/push/send";
+import { testResult } from "@/lib/push/test-result";
 import { topicsFor } from "@/lib/push/topics";
 import { requireViewer } from "@/lib/session";
 
@@ -41,15 +42,25 @@ export async function turnOffPushEverywhere(): Promise<ActionState> {
   return { ok: true, message: `Turned off on ${count} ${count === 1 ? "device" : "devices"}.` };
 }
 
-export async function sendTestPush(): Promise<{ ok: boolean; message: string }> {
+/** Whether the server has this browser's subscription for the signed-in person. */
+export async function isPushDeviceOn(endpoint: string): Promise<boolean> {
   const viewer = await requireViewer();
-  const subs = await prisma.pushSubscription.findMany({ where: { personId: viewer.id } });
-  const sent = await deliver(subs, { title: "Notifications are on", body: "This is how OtterSchedule will let you know.", url: "/settings", tag: "test" });
-  return sent
-    ? { ok: true, message: `Sent to ${sent} ${sent === 1 ? "device" : "devices"}.` }
-    : { ok: false, message: "Not sent: no device took it. Turn notifications off and on again here." };
+  return (await prisma.pushSubscription.count({ where: { endpoint: String(endpoint), personId: viewer.id } })) > 0;
 }
 
+/**
+ * Sends a test to every device of the signed-in person and says how it went. `thisDevice` is
+ * false when the browser in hand turns out not to be on (the server forgot it): it should
+ * show as off so it can be turned on again.
+ */
+export async function sendTestPush(endpoint?: string): Promise<{ ok: boolean; message: string; thisDevice?: boolean }> {
+  const viewer = await requireViewer();
+  const subs = await prisma.pushSubscription.findMany({ where: { personId: viewer.id } });
+  const results = await deliverEach(subs, { title: "Notifications are on", body: "This is how OtterSchedule will let you know.", url: "/settings", tag: "test" });
+  // A device the push service said was gone is forgotten: the count on the page changes.
+  if (results.some((r) => r.result === "gone")) revalidatePath("/settings");
+  return testResult(results, endpoint);
+}
 /** Which topics the person gets; the rest go to pushOff. */
 export async function savePushTopics(_prev: ActionState, form: FormData): Promise<ActionState> {
   const viewer = await requireViewer();

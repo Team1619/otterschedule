@@ -57,6 +57,16 @@ type Sender = (sub: Subscription, payload: string, keys: { publicKey: string; pr
 /** A push service's "this subscription is gone" (expired, or turned off on the device). */
 export class GoneError extends Error {}
 
+/** A push service turned the message down, with its HTTP status and what it said. */
+export class RefusedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly answer: string,
+  ) {
+    super(`the push service answered ${status}${answer ? `: ${answer}` : ""}`);
+  }
+}
+
 const httpSender: Sender = async (sub, payload, keys, urgency) => {
   // The push service may contact this address about problems; it must be https or mailto.
   const url = appUrl();
@@ -69,8 +79,11 @@ const httpSender: Sender = async (sub, payload, keys, urgency) => {
       timeout: 5000,
     });
   } catch (e) {
-    const status = (e as { statusCode?: number }).statusCode;
+    const { statusCode: status, body } = e as { statusCode?: number; body?: unknown };
     if (status === 404 || status === 410) throw new GoneError(String(status));
+    // web-push's own message says only "Received unexpected response code"; the push
+    // service's status and answer say why.
+    if (status) throw new RefusedError(status, String(body ?? "").trim().slice(0, 300));
     throw e;
   }
 };
@@ -108,23 +121,40 @@ export async function sendPush(topic: PushTopic, to: Recipients, message: PushMe
   }
 }
 
+/** What happened to each device a push went to. */
+export interface Delivery {
+  endpoint: string;
+  result: "sent" | "gone" | "failed";
+  /** For "failed": the push service's HTTP status, when it answered. */
+  status?: number;
+}
+
 /** Pushes to the given devices; forgets those that are gone. Returns how many got it. */
 export async function deliver(subs: (Subscription & { id: string })[], message: PushMessage, urgency: "normal" | "high" = "normal"): Promise<number> {
-  if (!subs.length) return 0;
+  return (await deliverEach(subs, message, urgency)).filter((d) => d.result === "sent").length;
+}
+
+/** Pushes to the given devices and says how each one went; forgets those that are gone. */
+export async function deliverEach(subs: (Subscription & { id: string })[], message: PushMessage, urgency: "normal" | "high" = "normal"): Promise<Delivery[]> {
+  if (!subs.length) return [];
   const [keys, brand] = await Promise.all([vapidKeys(), getBrand()]);
   const payload = JSON.stringify({ ...message, icon: brand.icon });
-  const results = await Promise.all(
-    subs.map(async (s) => {
+  return Promise.all(
+    subs.map(async (s): Promise<Delivery> => {
       try {
         await sender(s, payload, keys, urgency);
         await prisma.pushSubscription.update({ where: { id: s.id }, data: { lastSentAt: new Date() } });
-        return true;
+        return { endpoint: s.endpoint, result: "sent" };
       } catch (e) {
-        if (e instanceof GoneError) await prisma.pushSubscription.deleteMany({ where: { id: s.id } });
-        else console.warn("Push: delivery failed:", e instanceof Error ? e.message : e);
-        return false;
+        if (e instanceof GoneError) {
+          await prisma.pushSubscription.deleteMany({ where: { id: s.id } });
+          return { endpoint: s.endpoint, result: "gone" };
+        }
+        // The service's host says which one (Google, Mozilla, Apple, Microsoft); the rest of
+        // the address identifies the device, so it stays out of the log.
+        console.warn(`Push: delivery to ${new URL(s.endpoint).hostname} failed:`, e instanceof Error ? e.message : e);
+        return { endpoint: s.endpoint, result: "failed", status: e instanceof RefusedError ? e.status : undefined };
       }
     }),
   );
-  return results.filter(Boolean).length;
 }

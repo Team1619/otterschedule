@@ -160,7 +160,11 @@ sign-in providers' secrets; if it can no longer be unsealed, a new pair is made 
 and saves the browser's subscription. The server posts only to the browsers' push services
 (`src/lib/push/endpoint.ts`), never to an address a client supplies. Pushes go out after the
 change commits, alongside the Slack messages, and a push service's 404 or 410 deletes the
-subscription. iPhones and iPads need the app added to the Home Screen first; `manifest.ts`
+subscription. Any other refusal is logged with the service's host, status and answer (never
+the device's address), and "Send a test" shows the status. A browser keeps its subscription
+when the server forgets it (turned off everywhere, a new key, gone), so Settings shows a
+device as on only when the server still has its subscription for the person signed in
+(`isPushDeviceOn`) and it was made with the current key. iPhones and iPads need the app added to the Home Screen first; `manifest.ts`
 makes that possible.
 
 ## Reminders

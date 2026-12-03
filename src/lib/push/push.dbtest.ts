@@ -8,11 +8,12 @@ vi.mock("server-only", () => ({}));
 
 import { prisma } from "@/lib/db";
 import { addSignup, dropSignup } from "@/lib/signups/service";
-import { GoneError, sendPush, setPushSender, vapidKeys } from "./send";
+import { deliverEach, GoneError, RefusedError, sendPush, setPushSender, vapidKeys } from "./send";
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-push-";
 const pushed: { endpoint: string; payload: { title: string; body: string; url: string } }[] = [];
 let gone = new Set<string>();
+let refused = new Set<string>();
 
 let plannerA: string;
 let plannerB: string;
@@ -29,12 +30,14 @@ beforeAll(async () => {
   member = (await prisma.person.findFirstOrThrow({ where: { kind: "MEMBER", active: true, isAdmin: false }, orderBy: { id: "asc" } })).id;
   setPushSender(async (sub, payload) => {
     if (gone.has(sub.endpoint)) throw new GoneError("410");
+    if (refused.has(sub.endpoint)) throw new RefusedError(403, "the key in the authorization header does not correspond to the sender ID used to subscribe this user.");
     pushed.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) });
   });
 });
 beforeEach(async () => {
   pushed.length = 0;
   gone = new Set();
+  refused = new Set();
   await prisma.pushSubscription.deleteMany({ where: { endpoint: { startsWith: ENDPOINT } } });
 });
 afterAll(async () => {
@@ -81,6 +84,35 @@ describe("push notifications", () => {
     gone.add(ENDPOINT + "gone");
     expect(await sendPush("JOIN_REQUEST", { planners: true }, { title: "T", body: "B", url: "/", tag: "x" })).toBe(0);
     expect(await prisma.pushSubscription.count({ where: { endpoint: ENDPOINT + "gone" } })).toBe(0);
+  });
+
+  it("says how each device went: a refused one is kept, with the push service's status; a gone one is forgotten", async () => {
+    await subscribe(plannerA, "ok");
+    await subscribe(plannerA, "refused");
+    await subscribe(plannerA, "gone");
+    refused.add(ENDPOINT + "refused");
+    gone.add(ENDPOINT + "gone");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const subs = await prisma.pushSubscription.findMany({ where: { personId: plannerA, endpoint: { startsWith: ENDPOINT } }, orderBy: { endpoint: "asc" } });
+      const results = await deliverEach(subs, { title: "T", body: "B", url: "/", tag: "x" });
+      expect(results).toEqual([
+        { endpoint: ENDPOINT + "gone", result: "gone" },
+        { endpoint: ENDPOINT + "ok", result: "sent" },
+        { endpoint: ENDPOINT + "refused", result: "failed", status: 403 },
+      ]);
+      expect((await prisma.pushSubscription.findMany({ where: { endpoint: { startsWith: ENDPOINT } }, orderBy: { endpoint: "asc" } })).map((s) => s.endpoint)).toEqual([
+        ENDPOINT + "ok",
+        ENDPOINT + "refused",
+      ]);
+      // The log says which service and what it answered, never the device's address.
+      const logged = warn.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logged).toContain("fcm.googleapis.com");
+      expect(logged).toContain("403: the key in the authorization header does not correspond");
+      expect(logged).not.toContain("e2e-push-refused");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("a new server key after BETTER_AUTH_SECRET changes; the old devices are forgotten", async () => {
