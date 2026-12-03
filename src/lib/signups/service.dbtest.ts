@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 
 import { prisma } from "@/lib/db";
 import { setSlackSender } from "@/lib/slack/send";
-import { addSignup, changeSubteam, dropSignup, markLate } from "./service";
+import { addSignup, changeSubteam, dropSignup, markLate, undoSignup, UNDO_SIGNUP_MINUTES } from "./service";
 
 const self = (id: string) => ({ id, asPlanner: false });
 const planner = (id: string) => ({ id, asPlanner: true });
@@ -268,5 +268,72 @@ describe("the subteam member cap", () => {
     const row = await signupOf(c);
     expect(row.createdById).toBe(plannerId);
     expect(await prisma.auditLog.count({ where: { entityId: row.id, actorId: plannerId, action: "signup" } })).toBe(1);
+  });
+});
+
+describe("undo a sign-up (the snackbar after a one-tap sign-up)", () => {
+  const posted: string[] = [];
+  beforeEach(() => {
+    posted.length = 0;
+    process.env.SLACK_WEBHOOK_PLANNERS = "https://hooks.slack.com/services/T/PLANNERS/x";
+    setSlackSender(async (_w, text) => {
+      posted.push(text);
+    });
+  });
+  afterAll(() => {
+    setSlackSender(null);
+    delete process.env.SLACK_WEBHOOK_PLANNERS;
+  });
+  const undo = (p: P, signupId: string, now?: Date) => undoSignup(self(p.id), { signupId }, now);
+
+  it("returns the new signup's id, and an undo removes it as if it never happened", async () => {
+    const [a] = members;
+    const r = await signUp(a);
+    expect(r).toMatchObject({ ok: true, signupId: expect.any(String) });
+    const id = (r as { signupId: string }).signupId;
+    expect(await undo(a, id)).toMatchObject({ ok: true });
+    expect(await prisma.signup.findUnique({ where: { id } })).toBeNull();
+    const log = await prisma.auditLog.findFirst({ where: { entityId: id }, orderBy: { createdAt: "desc" } });
+    expect(log?.action).toBe("signup-undo");
+  });
+
+  it("undoing a re-signup puts the dropped row back as it was, reason included", async () => {
+    const [a] = members;
+    await signUp(a);
+    const id = (await signupOf(a)).id;
+    await dropSignup(self(a.id), { signupId: id, reason: "CONFLICT", note: "a note" }, new Date("2027-01-15T19:00:00Z"));
+    const dropped = await signupOf(a);
+    await signUp(a);
+    expect((await undo(a, id)).ok).toBe(true);
+    expect(await signupOf(a)).toMatchObject({ status: "DROPPED", reason: "CONFLICT", reasonNote: "a note", droppedAt: dropped.droppedAt });
+  });
+
+  it("only the person, only right after, and only while nothing else changed it", async () => {
+    const [a, b] = members;
+    await signUp(a);
+    const id = (await signupOf(a)).id;
+    expect(await undoSignup(self(b.id), { signupId: id })).toMatchObject({ ok: false });
+    const later = new Date(Date.now() + (UNDO_SIGNUP_MINUTES + 1) * 60_000);
+    expect(await undo(a, id, later)).toMatchObject({ ok: false, message: expect.stringMatching(/Too late/) });
+    await markLate(self(a.id), { signupId: id, note: null });
+    expect(await undo(a, id)).toMatchObject({ ok: false, message: expect.stringMatching(/changed/) });
+    expect((await signupOf(a)).status).toBe("PLANNED");
+    // A planner's sign-up for someone is not theirs to undo from a snackbar either.
+    const [, , c] = members;
+    await addSignup(planner(plannerId), { personId: c.id, shiftId: shiftA, subteamId: c.subteamId, confirmed: true });
+    expect(await undo(c, (await signupOf(c)).id)).toMatchObject({ ok: false });
+  });
+
+  it("through the deadline nobody is told; after it, a mentor's undo that leaves the shift short alerts planners", async () => {
+    const [m1, m2] = mentors;
+    await signUp(m1);
+    const r = await signUp(m2);
+    const id = (r as { signupId: string }).signupId;
+    // The test shifts are after the Dec 31, 2026 deadline: pretend the sign-up happened just
+    // before an undo on Jan 15.
+    const at = new Date("2027-01-15T19:00:00Z");
+    await prisma.auditLog.updateMany({ where: { entityId: id, action: "signup" }, data: { createdAt: new Date(at.getTime() - 60_000) } });
+    expect((await undo(m2, id, at)).ok).toBe(true);
+    expect(posted.filter((t) => t.includes("now has 1 mentor (needs 2)"))).toHaveLength(1);
   });
 });

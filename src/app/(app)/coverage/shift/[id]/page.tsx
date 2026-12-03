@@ -6,7 +6,9 @@ import { PageHeader } from "@/components/page-header";
 import { MentorFlag } from "@/components/mentor-flag";
 import { formatDateOnly, formatLongDate, formatTime } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { canSeeDroppedList, canSeeMentorFlag, canSeeReasonsAndNotes, canViewCoverage } from "@/lib/permissions";
+import { canSeeDroppedList, canSeeMentorFlag, canSeeReasonsAndNotes, canSignUp, canViewCoverage } from "@/lib/permissions";
+import { ShiftSignUp } from "@/components/shift-sign-up";
+import { quickSignUps } from "@/lib/signups/quick";
 import { coverageOf } from "@/lib/rules/coverage";
 import { requireAllowed } from "@/lib/session";
 import { REASON_LABEL } from "@/lib/signups/policy";
@@ -55,6 +57,8 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
   const coming = signups.filter((s) => s.person.active && (s.status === "PLANNED" || s.status === "ATTENDED"));
   const dropped = signups.filter((s) => s.status === "DROPPED");
   const groups = [...new Set(coming.map((s) => s.subteam.name))].sort();
+  // Sign up right here, for anyone who can (not volunteers, nor people waiting for approval).
+  const offer = canSignUp(viewer) ? (await quickSignUps(viewer.id, shift.seasonId, [shift]))?.(shift) : null;
 
   return (
     <section className="space-y-6">
@@ -71,6 +75,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
         </span>
         {showFlag && shift.status === "OPEN" && <MentorFlag mentors={c.mentors} min={shift.season.minMentorsPerShift} />}
       </div>
+      {offer && <ShiftSignUp {...offer} variant="full" />}
 
       {coming.length === 0 ? (
         <EmptyState icon="groups" title="Nobody is signed up yet" />

@@ -8,7 +8,7 @@ import { requireAllowed } from "@/lib/session";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
-import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate, stopRepeat, undoRepeat } from "@/lib/signups/service";
+import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate, stopRepeat, undoRepeat, undoSignup } from "@/lib/signups/service";
 import { parseSlotKeys, parseSlots } from "@/lib/signups/slot-params";
 import { toState } from "@/lib/signups/to-state";
 
@@ -47,6 +47,12 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
       "Sign up anyway",
     ),
   );
+}
+
+/** The snackbar's Undo right after signing up: takes the sign-up back, no reason asked. */
+export async function undoSignUp(signupId: string): Promise<ActionState> {
+  const actor = await me();
+  return done(toState(await undoSignup(actor, { signupId: String(signupId) })));
 }
 
 export async function drop(_prev: ActionState, form: FormData): Promise<ActionState> {
