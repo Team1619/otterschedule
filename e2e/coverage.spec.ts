@@ -98,8 +98,8 @@ test("coverage lives on the Coverage tab only; the flag and Mentor gaps are hidd
       await signInAsId(page, who);
       await page.goto(`/coverage?week=${TUE}`);
       await expect(counts(page, c.tue).getByTestId("mentor-flag")).toContainText("1 of 2 mentors");
-      await page.getByTestId("mentor-gaps").locator("summary").click();
-      await expect(page.getByTestId("mentor-gaps")).toContainText("Tue, Feb 16, 2027, 6:00 pm");
+      await page.getByTestId("mentor-gaps").locator(":scope > summary").click();
+      await expect(page.locator('[data-testid="mentor-gap-week"][data-week="2027-02-15"]')).toContainText("Tue 16, 6:00 pm");
       await page.goto(`/coverage/shift/${c.tue}`);
       await expect(page.getByTestId("mentor-flag")).toContainText("1 of 2 mentors");
     }

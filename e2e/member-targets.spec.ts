@@ -86,11 +86,11 @@ test("Coverage colours the core subteams' member counts and lists Member gaps, f
 
     await page.getByTestId("member-gaps").locator("summary").first().click();
     const fabGaps = page.locator('[data-testid="member-gap-subteam"][data-subteam="Fabrication"]');
-    await fabGaps.locator("summary").click();
-    await expect(fabGaps).not.toContainText("Tue, Feb 16, 2027, 6:00 pm");
+    await fabGaps.locator("details > summary").first().click();
+    await expect(fabGaps.locator('[data-week="2027-02-15"]')).not.toContainText("Tue 16, 6:00 pm");
     const swGaps = page.locator('[data-testid="member-gap-subteam"][data-subteam="Robot Software"]');
-    await swGaps.locator("summary").click();
-    await expect(swGaps).toContainText("Tue, Feb 16, 2027, 6:00 pm");
+    await swGaps.locator("details > summary").first().click();
+    await expect(swGaps.locator('[data-week="2027-02-15"]')).toContainText("Tue 16, 6:00 pm");
 
     // Filtered to one subteam, only its count shows.
     await page.goto(`/coverage?week=${TUE}&subteam=${f.subteam}`);
