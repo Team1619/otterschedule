@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Icon, type IconName } from "@/components/m3";
-import { sendTestPush, subscribePush, unsubscribePush } from "@/app/(app)/settings/push-actions";
+import { isPushDeviceOn, sendTestPush, subscribePush, unsubscribePush } from "@/app/(app)/settings/push-actions";
 
 type State = "checking" | "unsupported" | "install" | "blocked" | "off" | "on";
 
@@ -22,6 +22,21 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
 async function currentSubscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.getRegistration("/");
   return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+/**
+ * On only when the browser has a subscription for the server's current key and the server has
+ * it too. The browser keeps its subscription when the server forgets it (turned off
+ * everywhere, a new server key, or the push service said it was gone), and a test would then
+ * find no device.
+ */
+async function isOn(publicKey: string): Promise<boolean> {
+  if (Notification.permission !== "granted") return false;
+  const sub = await currentSubscription();
+  if (!sub) return false;
+  const key = sub.options.applicationServerKey;
+  if (key && !sameBytes(new Uint8Array(key), keyBytes(publicKey))) return false;
+  return isPushDeviceOn(sub.endpoint).catch(() => true);
 }
 
 const STATUS: Record<Exclude<State, "checking">, { icon: IconName; text: string }> = {
@@ -45,13 +60,13 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         next = isAppleMobile() && !installed() ? "install" : "unsupported";
       } else if (Notification.permission === "denied") next = "blocked";
-      else next = (await currentSubscription()) && Notification.permission === "granted" ? "on" : "off";
+      else next = (await isOn(publicKey)) ? "on" : "off";
       if (live) setState(next);
     })();
     return () => {
       live = false;
     };
-  }, []);
+  }, [publicKey]);
 
   async function turnOn() {
     setBusy(true);
@@ -104,9 +119,16 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
 
   async function test() {
     setBusy(true);
-    const r = await sendTestPush();
-    setNote({ ok: r.ok, text: r.message });
-    setBusy(false);
+    try {
+      const sub = await currentSubscription();
+      const r = await sendTestPush(sub?.endpoint);
+      setNote({ ok: r.ok, text: r.message });
+      if (r.thisDevice === false || !sub) setState("off");
+    } catch {
+      setNote({ ok: false, text: "Not sent: the server couldn't be reached." });
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (state === "checking") return <p className="text-body-m text-on-surface-variant">Checking this device…</p>;

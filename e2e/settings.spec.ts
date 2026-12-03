@@ -220,3 +220,32 @@ test("notifications: planners choose topics and can turn them off on every devic
     });
   }
 });
+
+test("a browser whose subscription the server forgot shows as off, so a test never says no device took it (#48)", async ({ page }) => {
+  const endpoint = "https://fcm.googleapis.com/fcm/send/e2e-push-forgotten";
+  // A stand-in for a browser that subscribed earlier: headless Chromium can't subscribe for real.
+  await page.addInitScript((endpoint) => {
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    const sub = { endpoint, options: { applicationServerKey: null }, unsubscribe: async () => true, toJSON: () => ({ endpoint }) };
+    navigator.serviceWorker.getRegistration = async () => ({ pushManager: { getSubscription: async () => sub } }) as unknown as ServiceWorkerRegistration;
+  }, endpoint);
+  await page.goto("/login");
+  const me = await page.locator("form", { has: page.getByTestId("quick-planner") }).locator('input[name="personId"]').inputValue();
+  await signInAs(page, "planner");
+  try {
+    await page.goto("/settings");
+    const device = page.getByTestId("settings-notifications").getByTestId("push-device");
+    // The server has nothing for this browser (turned off everywhere, say): off, ready to turn on.
+    await expect(device).toHaveAttribute("data-state", "off");
+    await expect(device.getByRole("button", { name: "Turn on for this device" })).toBeVisible();
+
+    await withDb((db) =>
+      db.query(`insert into "PushSubscription" (id, "personId", endpoint, p256dh, auth) values ('e2e-push-forgotten', $1, $2, $3, $4)`, [me, endpoint, "p".repeat(65), "a".repeat(16)]),
+    );
+    await page.reload();
+    await expect(device).toHaveAttribute("data-state", "on");
+    await expect(device.getByRole("button", { name: "Send a test" })).toBeVisible();
+  } finally {
+    await withDb((db) => db.query(`delete from "PushSubscription" where id = 'e2e-push-forgotten'`));
+  }
+});
