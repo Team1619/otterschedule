@@ -1,11 +1,11 @@
 import { ActionForm, type Confirm } from "@/components/action-form";
-import { buttonVariants, Icon, IconLink, LinkButton, Radio, Select, TextField } from "@/components/m3";
+import { buttonVariants, Icon, IconLink, LinkButton, Radio, Select, TextField, WeekPicker } from "@/components/m3";
 import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/my-shifts/actions";
 import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/app/(app)/planner/people/actions";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { iso, weekDays } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";
-import { addDays, formatTime, hasStarted, weekdayOf } from "@/lib/dates";
+import { addDays, formatTime, hasStarted, weekdayOf, zonedDate } from "@/lib/dates";
 import { mentorCount } from "@/lib/rules/two-mentors";
 import { atCap, targetsOf } from "@/lib/rules/targets";
 import { checkWeek } from "@/lib/rules/weekly";
@@ -36,6 +36,7 @@ interface Season {
   requiredWeekdays: number[];
   minCalendarShiftsForWeeklyCheck: number;
   signupDeadline: Date;
+  timeZone: string;
 }
 
 const MEAL = { LUNCH: "Lunch", DINNER: "Dinner" } as const;
@@ -169,6 +170,18 @@ export async function PersonWeek({
   // Repeat weekly: for oneself only through the signup deadline; planners keep it.
   const showRepeat = planner || !reasonNeeded;
 
+  // For the week picker: the days this person is signed up for, across the season.
+  const signedUpDays = [
+    ...new Set(
+      (
+        await prisma.signup.findMany({
+          where: { personId: person.id, status: { in: ["PLANNED", "ATTENDED"] }, shift: { seasonId: season.id, status: "OPEN" } },
+          select: { shift: { select: { localDate: true } } },
+        })
+      ).map((x) => iso(x.shift.localDate)),
+    ),
+  ];
+
   const prev = addDays(days[0], -7);
   const next = addDays(days[0], 7);
   const inSeason = (d: Date) => d <= season.endDate && addDays(d, 6) >= season.startDate;
@@ -185,10 +198,14 @@ export async function PersonWeek({
           ) : (
             <span className="size-10" />
           )}
-          <span className="text-title-m text-on-surface" data-testid="week-label">
-            {days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} –{" "}
-            {days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}
-          </span>
+          <WeekPicker
+            label={`${days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} – ${days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}`}
+            week={iso(days[0])}
+            bounds={{ min: iso(season.startDate), max: iso(season.endDate) }}
+            today={zonedDate(new Date(), season.timeZone)}
+            marked={signedUpDays}
+            hrefPrefix={`${basePath}?week=`}
+          />
           {inSeason(next) ? (
             <IconLink href={weekHref(next)} icon="chevron_right" label="Next week" />
           ) : (

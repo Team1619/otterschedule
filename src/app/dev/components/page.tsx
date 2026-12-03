@@ -30,6 +30,7 @@ import {
   ThemeToggle,
   Tooltip,
   TopAppBar,
+  WeekPicker,
 } from "@/components/m3";
 import { isDevLoginEnabled } from "@/lib/dev-login-guard";
 import { getTeam } from "@/lib/team";
@@ -396,6 +397,22 @@ export default async function ComponentGallery() {
               <CircularProgress label="Loading" size={24} /> Loading shifts…
             </div>
           </div>
+        </Section>
+
+        <Section id="week-picker" title="Week picker">
+          <p className="max-w-prose text-body-m text-on-surface-variant">
+            The week label on Sign up. Opens a month grid, modal under 600px and docked from 600px; any day goes to its
+            week. Days outside the season are disabled; today is outlined, the week shown is a band, and a dot marks the
+            days signed up for.
+          </p>
+          <WeekPicker
+            label="Feb 15 – Feb 21"
+            week="2027-02-15"
+            bounds={{ min: "2027-01-09", max: "2027-04-25" }}
+            today="2027-02-16"
+            marked={["2027-02-02", "2027-02-06", "2027-02-16", "2027-02-20", "2027-03-02"]}
+            hrefPrefix="/dev/components?week="
+          />
         </Section>
 
         <Section id="interactive" title="Dialog, snackbar, navigation">
