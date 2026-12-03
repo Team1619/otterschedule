@@ -8,7 +8,7 @@ import type { ThemeMode } from "@/lib/theme/mode";
 
 /**
  * The account button at the end of the top app bar: the person's picture or initials, opening
- * a menu with who is signed in, Settings, the color theme and Sign out. A native popover, so it opens, closes
+ * a menu with who is signed in, the color theme, Settings and Sign out. A native popover, so it opens, closes
  * on Escape or a click outside, and sits in the top layer without any script of its own.
  */
 export function AccountMenu({
@@ -57,6 +57,12 @@ export function AccountMenu({
             <p className="text-body-m text-on-surface-variant">{roles}</p>
           </div>
         </div>
+        <div className="border-t border-outline-variant px-4 py-3">
+          <p className="mb-2 text-label-l text-on-surface-variant" id="account-theme">
+            Theme
+          </p>
+          <ThemeToggle mode={theme} />
+        </div>
         <div className="border-t border-outline-variant py-2">
           <Link
             href="/settings"
@@ -66,22 +72,16 @@ export function AccountMenu({
             <Icon name="settings" size={20} className="text-on-surface-variant" />
             Settings
           </Link>
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="state-layer focus-ring flex h-12 w-full items-center gap-3 px-4 text-left text-label-l text-on-surface"
+            >
+              <Icon name="logout" size={20} className="text-on-surface-variant" />
+              Sign out
+            </button>
+          </form>
         </div>
-        <div className="border-t border-outline-variant px-4 py-3">
-          <p className="mb-2 text-label-l text-on-surface-variant" id="account-theme">
-            Theme
-          </p>
-          <ThemeToggle mode={theme} />
-        </div>
-        <form action={signOut} className="border-t border-outline-variant py-2">
-          <button
-            type="submit"
-            className="state-layer focus-ring flex h-12 w-full items-center gap-3 px-4 text-left text-label-l text-on-surface"
-          >
-            <Icon name="logout" size={20} className="text-on-surface-variant" />
-            Sign out
-          </button>
-        </form>
       </div>
     </>
   );
