@@ -130,6 +130,15 @@ what the others allow.
   subteam they are removed from move to their primary one. Admins cannot remove their own
   admin rights or deactivate themselves. The next roster CSV import sets the roster fields
   again.
+- Admins can also delete someone for good (an account that should never have been there,
+  such as a service account that signed in by mistake): the person, their sign-in account
+  and sessions, picture, subteams, push devices and calendar link go. Only someone with no
+  shift history can be deleted: no signups of their own in any state, and none they made for
+  others. Nobody deletes themselves, nor an admin named in `ADMIN_EMAILS`. Everyone else is
+  deactivated instead, which keeps the history. The audit records the deletion with their
+  name and kind, never their email. If they sign in again with a team email, they are added
+  as someone new (waiting for approval unless joining is open), so deactivating is how to
+  keep someone out.
 
 ## Joining and asking for a role
 

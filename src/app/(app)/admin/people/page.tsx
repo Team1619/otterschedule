@@ -1,5 +1,5 @@
 import { Avatar, photoUrl } from "@/components/avatar";
-import { Button, Card, EmptyState, ListItemLink, Select, TextField } from "@/components/m3";
+import { Banner, Button, Card, EmptyState, ListItemLink, Select, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { KIND_WORD, withPronouns } from "@/lib/people/profile";
@@ -11,7 +11,7 @@ const SHOW = { active: "On the team", pending: "Waiting for approval", inactive:
 type Show = keyof typeof SHOW;
 
 /** Everyone in the app, for admins: members, mentors, volunteers, people waiting and people deactivated. */
-export default async function AdminPeoplePage({ searchParams }: { searchParams: Promise<{ q?: string; show?: string }> }) {
+export default async function AdminPeoplePage({ searchParams }: { searchParams: Promise<{ q?: string; show?: string; deleted?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 50);
@@ -32,6 +32,11 @@ export default async function AdminPeoplePage({ searchParams }: { searchParams: 
       <PageHeader title="People" back={{ href: "/admin", label: "Admin" }}>
         Everyone in the app. Open someone to change anything about them: names, email, roles, subteams, picture, access.
       </PageHeader>
+      {sp.deleted === "1" && (
+        <Banner tone="success" testId="admin-deleted" role="status">
+          Deleted for good.
+        </Banner>
+      )}
       <form className="flex flex-wrap items-start gap-2" role="search">
         <TextField label="Search" name="q" defaultValue={q} leadingIcon="search" className="min-w-60 flex-1" supportingText="A name or an email" />
         <Select label="Show" name="show" defaultValue={show} className="w-56">
