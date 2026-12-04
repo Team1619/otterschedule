@@ -27,7 +27,8 @@ export function CalendarSubscribe({ links, testId = "calendar-url" }: { links: F
         </a>
       </div>
       <p className="text-body-m text-on-surface-variant" data-testid="google-phone-note">
-        Add it to Google Calendar on a computer: Google&apos;s phone app shows the calendar but doesn&apos;t add it. Then, to
+        Add it to Google Calendar on a computer: Google&apos;s phone app shows the calendar but doesn&apos;t add it. Google
+        names it after its link; to give it a better name, open its settings in Google Calendar and rename it. Then, to
         see it on your phone, open the Google Calendar app → Settings → the calendar&apos;s name → turn on Sync.
       </p>
       <CopyField value={links.url} testId={testId} />

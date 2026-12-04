@@ -8,7 +8,7 @@ describe("feedLinks", () => {
     expect(feedLinks("https://shifts.example.org/", token)).toEqual({
       url: `https://shifts.example.org/cal/${token}.ics`,
       webcal: `webcal://shifts.example.org/cal/${token}.ics`,
-      google: `https://calendar.google.com/calendar/render?cid=https%3A%2F%2Fshifts.example.org%2Fcal%2F${token}.ics`,
+      google: `https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fshifts.example.org%2Fcal%2F${token}.ics`,
     });
   });
 

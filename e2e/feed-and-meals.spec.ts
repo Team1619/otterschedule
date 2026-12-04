@@ -123,7 +123,7 @@ test("a mentor makes their own calendar link: Google and webcal buttons carry it
     expect(url).toMatch(/^https?:\/\/[^/]+\/cal\/[A-Za-z0-9_-]{43}\.ics$/);
     const webcal = url.replace(/^https?:\/\//, "webcal://");
     await expect(page.getByTestId("add-to-device")).toHaveAttribute("href", webcal);
-    await expect(page.getByTestId("add-to-google")).toHaveAttribute("href", `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(url)}`);
+    await expect(page.getByTestId("add-to-google")).toHaveAttribute("href", `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(url.replace(/^https?:\/\//, "webcal://"))}`);
     await expect(page.getByTestId("add-to-google")).toHaveAttribute("target", "_blank");
 
     const feed = await fetchFeed(url);

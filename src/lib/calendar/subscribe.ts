@@ -3,12 +3,17 @@
  * device's calendar app (Apple Calendar, Outlook and most others) and subscribes, and Google
  * Calendar's "Add this calendar?" page. Pure.
  *
- * Google's `cid` parameter is not documented but widely used. It gets the https:// link,
- * percent-encoded: Google's Android app reads a bare `cid=webcal://…` as a base64 calendar ID
- * and shows junk for its name, and with webcal:// Google fetches over plain http, follows the
- * redirect and then names the calendar after its link instead of the feed's name. Adding by
- * link works only in Google Calendar on a computer; the phone app shows the prompt but never
- * subscribes. If Google ever drops `cid`, the copied link still works through "From URL".
+ * Google's `cid` parameter is not documented but widely used. It gets the webcal:// link,
+ * percent-encoded:
+ * - Google Calendar on the web refuses an https:// link there ("Unable to add calendar").
+ * - Google's Android app reads a bare `cid=webcal://…` as a base64 calendar ID and shows junk
+ *   for its name; encoded, it shows the link.
+ * - Google fetches a webcal:// link over plain http, and a server that redirects to https
+ *   (which it should: the link is the key) makes Google name the calendar after its link
+ *   instead of the feed's name. The page says to rename it.
+ * Adding by link works only in Google Calendar on a computer; the phone app shows the prompt
+ * but never subscribes. If Google ever drops `cid`, the copied link still works through
+ * "From URL".
  */
 export interface FeedLinks {
   /** The feed itself, to copy: https://host/cal/<token>.ics */
@@ -22,5 +27,5 @@ export interface FeedLinks {
 export function feedLinks(base: string, token: string): FeedLinks {
   const url = `${base.replace(/\/$/, "")}/cal/${token}.ics`;
   const webcal = url.replace(/^https?:\/\//, "webcal://");
-  return { url, webcal, google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(url)}` };
+  return { url, webcal, google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}` };
 }
