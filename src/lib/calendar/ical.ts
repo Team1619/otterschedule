@@ -16,7 +16,7 @@ export interface FeedEvent {
 
 /** Escape TEXT values: backslash, semicolon, comma and newlines. */
 export function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** Fold lines longer than 75 octets (UTF-8), continuing with a leading space. */
@@ -45,6 +45,8 @@ export function buildFeed(name: string, events: FeedEvent[]): string {
     "PRODID:-//OtterSchedule//OtterSchedule//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    // NAME is the standard one (RFC 7986); Google, Apple and Outlook read X-WR-CALNAME.
+    `NAME:${escapeText(name)}`,
     `X-WR-CALNAME:${escapeText(name)}`,
     "X-PUBLISHED-TTL:PT1H",
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
