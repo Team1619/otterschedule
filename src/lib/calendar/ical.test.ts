@@ -3,7 +3,7 @@ import { buildFeed, escapeText, foldLine } from "./ical";
 
 describe("iCal feed", () => {
   it("escapes text values", () => {
-    expect(escapeText("Fab; CAD, and\\more\nnext")).toBe("Fab\; CAD\\, and\\\\more\\nnext");
+    expect(escapeText("Fab; CAD, and\\more\nnext")).toBe("Fab\\; CAD\\, and\\\\more\\nnext");
   });
 
   it("folds long lines at 75 octets, counting multi-byte characters", () => {
@@ -37,7 +37,7 @@ describe("iCal feed", () => {
 
   it("an empty feed is still a valid calendar", () => {
     expect(buildFeed("x", [])).toBe(
-      "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OtterSchedule//OtterSchedule//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:x\r\nX-PUBLISHED-TTL:PT1H\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\nEND:VCALENDAR\r\n",
+      "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OtterSchedule//OtterSchedule//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nNAME:x\r\nX-WR-CALNAME:x\r\nX-PUBLISHED-TTL:PT1H\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\nEND:VCALENDAR\r\n",
     );
   });
 });

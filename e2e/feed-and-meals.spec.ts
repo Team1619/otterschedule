@@ -123,12 +123,14 @@ test("a mentor makes their own calendar link: Google and webcal buttons carry it
     expect(url).toMatch(/^https?:\/\/[^/]+\/cal\/[A-Za-z0-9_-]{43}\.ics$/);
     const webcal = url.replace(/^https?:\/\//, "webcal://");
     await expect(page.getByTestId("add-to-device")).toHaveAttribute("href", webcal);
-    await expect(page.getByTestId("add-to-google")).toHaveAttribute("href", `https://calendar.google.com/calendar/render?cid=${webcal}`);
+    await expect(page.getByTestId("add-to-google")).toHaveAttribute("href", `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(url)}`);
     await expect(page.getByTestId("add-to-google")).toHaveAttribute("target", "_blank");
 
     const feed = await fetchFeed(url);
     expect(feed.status).toBe(200);
     expect(feed.body).toContain(`SUMMARY:Team 1619: Weekday evening\\, ${m.subteamName}`);
+    expect(feed.body).toContain("NAME:Team 1619 shifts\r\n");
+    expect(feed.body).toContain("X-WR-CALNAME:Team 1619 shifts\r\n");
     expect(feed.body).toContain("DTSTART:20270210T010000Z"); // their Tuesday
     expect(feed.body).not.toContain("20270212T010000Z"); // dropped
     expect(feed.body).not.toContain("20270217T010000Z"); // a member's shift

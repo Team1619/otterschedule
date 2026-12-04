@@ -26,14 +26,17 @@ export function CalendarSubscribe({ links, testId = "calendar-url" }: { links: F
           Apple Calendar, Outlook or other app
         </a>
       </div>
-      <p className="text-body-m text-on-surface-variant">
-        Google Calendar&apos;s phone app can&apos;t add a calendar from a link: on a phone, the button opens Google Calendar
-        on the web. It&apos;s easiest on a computer. Once added, it shows in the phone app too.
+      <p className="text-body-m text-on-surface-variant" data-testid="google-phone-note">
+        Add it to Google Calendar on a computer: Google&apos;s phone app shows the calendar but doesn&apos;t add it. Then, to
+        see it on your phone, open the Google Calendar app → Settings → the calendar&apos;s name → turn on Sync.
       </p>
       <CopyField value={links.url} testId={testId} />
       <Disclosure summary="Add it by hand" icon="info">
         <ul className="list-disc space-y-1 pl-5 text-body-m">
-          <li>Google Calendar (on a computer): Other calendars → + → From URL → paste the link.</li>
+          <li>
+            Google Calendar (on a computer): Other calendars → + → From URL → paste the link. On your phone, turn on Sync for
+            it in the app&apos;s Settings.
+          </li>
           <li>iPhone: Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar.</li>
           <li>Outlook: Add calendar → Subscribe from web → paste the link.</li>
         </ul>

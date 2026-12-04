@@ -3,9 +3,12 @@
  * device's calendar app (Apple Calendar, Outlook and most others) and subscribes, and Google
  * Calendar's "Add this calendar?" page. Pure.
  *
- * Google's `cid` parameter is not documented but widely used: it takes the feed with
- * webcal:// in front, and Google fetches it over HTTPS. If Google ever drops it, the copied
- * link still works through "From URL".
+ * Google's `cid` parameter is not documented but widely used. It gets the https:// link,
+ * percent-encoded: Google's Android app reads a bare `cid=webcal://…` as a base64 calendar ID
+ * and shows junk for its name, and with webcal:// Google fetches over plain http, follows the
+ * redirect and then names the calendar after its link instead of the feed's name. Adding by
+ * link works only in Google Calendar on a computer; the phone app shows the prompt but never
+ * subscribes. If Google ever drops `cid`, the copied link still works through "From URL".
  */
 export interface FeedLinks {
   /** The feed itself, to copy: https://host/cal/<token>.ics */
@@ -19,5 +22,5 @@ export interface FeedLinks {
 export function feedLinks(base: string, token: string): FeedLinks {
   const url = `${base.replace(/\/$/, "")}/cal/${token}.ics`;
   const webcal = url.replace(/^https?:\/\//, "webcal://");
-  return { url, webcal, google: `https://calendar.google.com/calendar/render?cid=${webcal}` };
+  return { url, webcal, google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(url)}` };
 }
