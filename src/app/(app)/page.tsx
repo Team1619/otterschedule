@@ -426,12 +426,14 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
         </p>
       ) : (
         <Card variant="outlined" className="p-0">
-          <ul className="divide-y divide-outline-variant" data-testid="home-attention">
+          {/* Sign up sits beside the shift when the card is wide enough, under it otherwise: by
+              the card's own width, as Home puts this list in a narrow column on wide screens. */}
+          <ul className="@container divide-y divide-outline-variant" data-testid="home-attention">
             {items.map((i) => (
-              <li key={i.key} className="flex flex-wrap items-center">
+              <li key={i.key} className="flex flex-col @md:flex-row @md:items-center">
                 <Link
                   href={i.href}
-                  className="state-layer focus-ring flex min-h-14 min-w-0 flex-1 basis-64 items-center gap-3 px-4 py-2"
+                  className="state-layer focus-ring flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2"
                   data-testid={`attention-${i.key}`}
                 >
                   <Icon
@@ -442,7 +444,7 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
                   {i.seats && <MentorSeats mentors={i.seats.mentors} min={i.seats.min} variant="compact" testId="attention-seats" />}
                   {!i.signUp && <Icon name="chevron_right" className="shrink-0 text-on-surface-variant" />}
                 </Link>
-                {i.signUp && <ShiftSignUp {...i.signUp} className="px-4 pb-2 medium:pb-0" />}
+                {i.signUp && <ShiftSignUp {...i.signUp} className="px-4 pb-3 @md:pb-0" />}
               </li>
             ))}
           </ul>
