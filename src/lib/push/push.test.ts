@@ -64,6 +64,7 @@ describe("push endpoints", () => {
   it("only the browsers' push services", () => {
     for (const ok of [
       "https://fcm.googleapis.com/fcm/send/abc",
+      "https://jmt17.google.com/fcm/send/abc", // Chromium builds without Google's API keys, e.g. Thorium
       "https://updates.push.services.mozilla.com/wpush/v2/abc",
       "https://web.push.apple.com/abc",
       "https://wns2-par02p.notify.windows.com/w/?token=abc",
@@ -73,6 +74,10 @@ describe("push endpoints", () => {
       "https://fcm.googleapis.com:8443/x",
       "https://evil.example/fcm.googleapis.com",
       "https://fcm.googleapis.com.evil.example/x",
+      "https://jmt17.google.com.evil.example/fcm/send/abc",
+      "https://jmt.google.com/fcm/send/abc",
+      "https://jmtx.google.com/fcm/send/abc",
+      "https://evil.google.com/fcm/send/abc",
       "https://localhost/x",
       "https://169.254.169.254/latest",
       "not a url",
