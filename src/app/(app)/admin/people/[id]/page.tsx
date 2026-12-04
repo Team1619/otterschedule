@@ -8,10 +8,11 @@ import { Banner, Card, Checkbox, Icon, Radio, Select, TextField } from "@/compon
 import { PageHeader } from "@/components/page-header";
 import { adminEmailsFromEnv } from "@/lib/admin-config";
 import { prisma } from "@/lib/db";
+import { deleteBlockers } from "@/lib/people/delete";
 import { KIND_WORD, LEAD_WORD, withPronouns } from "@/lib/people/profile";
 import { getActiveSeason } from "@/lib/season";
 import { requireAdmin } from "@/lib/session";
-import { adminSetActive, adminSignOutEverywhere, adminUpdateProfile, adminUpdateRoles, adminUpdateSubteams, adminUploadPhoto } from "../actions";
+import { adminDeletePerson, adminSetActive, adminSignOutEverywhere, adminUpdateProfile, adminUpdateRoles, adminUpdateSubteams, adminUploadPhoto } from "../actions";
 import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
       photo: { select: { hash: true, source: true } },
       memberships: { where: { subteam: { seasonId: season?.id ?? "" } }, include: { subteam: { select: { name: true } } }, orderBy: [{ isPrimary: "desc" }, { subteam: { name: "asc" } }] },
       user: { select: { _count: { select: { sessions: true } }, accounts: { select: { providerId: true } } } },
+      _count: { select: { signups: true } },
     },
   });
   if (!p) notFound();
@@ -34,6 +36,12 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
   const notOn = subteams.filter((s) => !p.memberships.some((m) => m.subteamId === s.id));
   const viaServer = adminEmailsFromEnv().has(p.email.toLowerCase());
   const self = p.id === admin.id;
+  const cantDelete = deleteBlockers({
+    self,
+    adminViaServer: viaServer,
+    signups: p._count.signups,
+    signupsForOthers: await prisma.signup.count({ where: { createdById: p.id, personId: { not: p.id } } }),
+  });
 
   return (
     <section className="space-y-6">
@@ -194,7 +202,28 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
                 <input type="hidden" name="active" value="yes" />
               </ActionForm>
             ))}
+          {cantDelete.length === 0 && (
+            <ActionForm
+              action={adminDeletePerson}
+              submitLabel="Delete for good"
+              submitVariant="text"
+              submitIcon="delete"
+              testId="admin-delete"
+              confirm={{
+                title: `Delete ${p.displayName} for good?`,
+                body: "Their account, sign-in, picture, subteams, notifications and calendar link are removed, and this can't be undone. If they sign in again with a team email, they're added back as someone new. To keep them out, deactivate them instead.",
+                confirmLabel: "Delete",
+              }}
+            >
+              <input type="hidden" name="personId" value={p.id} />
+            </ActionForm>
+          )}
         </div>
+        {!self && cantDelete.length > 0 && (
+          <p className="text-body-s text-on-surface-variant" data-testid="admin-cant-delete">
+            Can&apos;t be deleted: {cantDelete.join(" ")} Deactivating keeps that history.
+          </p>
+        )}
       </Card>
     </section>
   );

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInAs, withDb } from "./helpers";
+import { signInAs, signInAsId, withDb } from "./helpers";
 
 const ADMIN_PAGES = ["/admin", "/admin/team", "/admin/notifications", "/admin/admins"];
 
@@ -88,4 +88,73 @@ test("an admin makes a mentor an admin, then removes them; nobody removes themse
   await expect(admins.getByRole("listitem").filter({ hasText: mentor })).toHaveCount(0);
   const rows = (await withDb((db) => db.query(`select action from "AuditLog" where action like 'admin-%' order by "createdAt"`))).rows.map((r) => r.action);
   expect(rows.slice(-2)).toEqual(["admin-grant", "admin-revoke"]);
+});
+
+test("an admin deletes a mistaken account for good; someone with shift history can only be deactivated", async ({ page, browser }) => {
+  const email = "svc-calendar-sync@team1619.test";
+  let withHistory = "";
+  await withDb((db) =>
+    db.query(`insert into "Person" (id, email, "displayName", "rosterName", kind, pending, "updatedAt") values ('e2e-service', $1, 'Calendar Sync Bot', 'Calendar Sync Bot', 'MEMBER', true, now())`, [email]),
+  );
+  try {
+    // It signed in once, by mistake: it has a sign-in account and a session.
+    const other = await browser.newContext();
+    await signInAsId(await other.newPage(), "e2e-service", { onboarded: false });
+    await other.close();
+    const userId = (await withDb((db) => db.query(`select "userId" from "Person" where id = 'e2e-service'`))).rows[0].userId as string;
+    expect(userId).toBeTruthy();
+
+    await signInAs(page, "admin");
+    await page.goto("/admin/people/e2e-service");
+    const access = page.getByTestId("admin-access");
+    await expect(access.getByTestId("admin-cant-delete")).toHaveCount(0);
+    await access.getByTestId("admin-delete").getByRole("button", { name: "Delete for good" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete Calendar Sync Bot for good?" });
+    await expect(dialog).toContainText("can't be undone");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(page).toHaveURL(/\/admin\/people\?deleted=1$/);
+    await expect(page.getByTestId("admin-deleted")).toHaveText("Deleted for good.");
+
+    const left = (
+      await withDb((db) =>
+        db.query(
+          `select (select count(*)::int from "Person" where id = 'e2e-service') as person, (select count(*)::int from "user" where id = $1) as "user", (select count(*)::int from "session" where "userId" = $1) as sessions`,
+          [userId],
+        ),
+      )
+    ).rows[0];
+    expect(left).toEqual({ person: 0, user: 0, sessions: 0 });
+    // The audit keeps who and what, never their email.
+    const log = (await withDb((db) => db.query(`select action, before from "AuditLog" where "entityId" = 'e2e-service' order by "createdAt" desc limit 1`))).rows[0];
+    expect(log).toMatchObject({ action: "admin-delete", before: { displayName: "Calendar Sync Bot", kind: "MEMBER" } });
+    expect(JSON.stringify(log)).not.toContain(email);
+    expect((await page.goto("/admin/people/e2e-service"))?.status()).toBe(404);
+
+    // Someone with a signup, even a dropped one, can't be deleted: the page says why, and
+    // Deactivate stays.
+    const m = (
+      await withDb((db) =>
+        db.query(`select p.id, ms."subteamId" from "Person" p join "SubteamMembership" ms on ms."personId" = p.id and ms."isPrimary" where p.kind = 'MEMBER' and p.active and not p."isAdmin" order by p."displayName" limit 1 offset 7`),
+      )
+    ).rows[0] as { id: string; subteamId: string };
+    withHistory = m.id;
+    await withDb((db) =>
+      db.query(
+        `insert into "Signup" (id, "personId", "shiftId", "subteamId", "createdById", status, "updatedAt")
+         select 'e2e-history', $1, s.id, $2, $1, 'DROPPED', now() from "Shift" s order by s."startsAt" limit 1`,
+        [m.id, m.subteamId],
+      ),
+    );
+    await page.goto(`/admin/people/${withHistory}`);
+    await expect(access.getByTestId("admin-delete")).toHaveCount(0);
+    await expect(access.getByTestId("admin-cant-delete")).toContainText("Can't be deleted: They have 1 signup in the schedule's history. Deactivating keeps that history.");
+    await expect(access.getByRole("button", { name: "Deactivate" })).toBeVisible();
+  } finally {
+    await withDb(async (db) => {
+      await db.query(`delete from "Signup" where id = 'e2e-history'`);
+      await db.query(`delete from "AuditLog" where "entityId" = 'e2e-service'`);
+      await db.query(`delete from "user" where email = $1`, [email]);
+      await db.query(`delete from "Person" where id = 'e2e-service'`);
+    });
+  }
 });

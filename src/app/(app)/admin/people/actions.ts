@@ -2,9 +2,12 @@
 
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/action-form";
+import { adminEmailsFromEnv } from "@/lib/admin-config";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { deleteBlockers } from "@/lib/people/delete";
 import { setKind } from "@/lib/people/kind";
 import { cleanPronouns, planAdminSubteams, planRoleRequest } from "@/lib/people/profile";
 import { reencodePhoto } from "@/lib/images/reencode";
@@ -168,6 +171,41 @@ export async function adminSetActive(_prev: ActionState, form: FormData): Promis
     await audit(tx, { actorId: admin.id, entityType: "Person", entityId: personId, action: active ? "admin-reactivate" : "admin-deactivate" });
   });
   return done(personId, active ? `${person.displayName} can sign in again.` : `${person.displayName} is deactivated.`);
+}
+
+/**
+ * Deletes someone for good: the person, their sign-in account and sessions, picture, subteams,
+ * push devices and calendar link. Only for someone with no shift history (see deleteBlockers);
+ * the rest are deactivated instead. The audit keeps their name and kind, never their email.
+ */
+export async function adminDeletePerson(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const personId = personOf(form);
+  const p = await prisma.person.findUnique({
+    where: { id: personId },
+    select: { email: true, displayName: true, kind: true, pending: true, userId: true, _count: { select: { signups: true } } },
+  });
+  if (!p) return { ok: false, message: "That person no longer exists." };
+  const self = personId === admin.id;
+  const blockers = deleteBlockers({
+    self,
+    adminViaServer: adminEmailsFromEnv().has(p.email.toLowerCase()),
+    signups: p._count.signups,
+    signupsForOthers: await prisma.signup.count({ where: { createdById: personId, personId: { not: personId } } }),
+  });
+  if (blockers.length) return { ok: false, message: [...blockers, ...(self ? [] : ["Deactivate them instead."])].join(" ") };
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.person.delete({ where: { id: personId } });
+      if (p.userId) await tx.user.delete({ where: { id: p.userId } });
+      await audit(tx, { actorId: admin.id, entityType: "Person", entityId: personId, action: "admin-delete", before: { displayName: p.displayName, kind: p.kind, pending: p.pending } });
+    });
+  } catch {
+    // A signup made for them meanwhile keeps them (the database refuses the delete).
+    return { ok: false, message: "They now have shift history and can't be deleted. Deactivate them instead." };
+  }
+  revalidatePath("/", "layout");
+  redirect("/admin/people?deleted=1");
 }
 
 /** Ends every session of theirs: they must sign in again. */
