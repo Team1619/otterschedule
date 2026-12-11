@@ -57,7 +57,7 @@ in). That is why they can be unit-tested against a real season calendar.
 
 | Model | Holds |
 | --- | --- |
-| `Person` | A roster entry: name, email, kind (member, mentor, volunteer), planner and meal coordinator flags, active, the private calendar token. Linked to a Better Auth `User` on first sign-in |
+| `Person` | A roster entry: name, email, kind (member, mentor, volunteer), planner and meal coordinator flags, active, the private calendar token, food allergies and diets. Linked to a Better Auth `User` on first sign-in |
 | `SubteamMembership` | A person on a subteam: primary or not, and their role there (none, lead, assistant lead, lead mentor) |
 | `TeamSettings` | The one row for team number, name and brand color |
 | `Season` | Name, dates, signup deadline, time zone and rule thresholds. One season is active |

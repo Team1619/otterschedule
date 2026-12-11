@@ -81,7 +81,7 @@ describe("reading the roster", () => {
 
 describe("preview diff", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
     memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -113,7 +113,7 @@ describe("preview diff", () => {
 describe("what a person chose in Settings", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
     id: "p", email: "a@team1619.test", displayName: "Ace", rosterName: "A B", nameChosen: true, subteamsChosen: false, kind: "MEMBER", active: true, pending: false,
-    isPlanner: false, isMealCoordinator: false, isAdmin: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+    isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
   it("a preferred name is not a change; a new roster name is", () => {
@@ -131,7 +131,7 @@ describe("what a person chose in Settings", () => {
 describe("people waiting for approval", () => {
   const pending = (over: Partial<CurrentPerson>): CurrentPerson => ({
     id: "w", email: "w@team1619.test", displayName: "W X", rosterName: "W X", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: true,
-    isPlanner: false, isMealCoordinator: false, isAdmin: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+    isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
   it("are never deactivated for being missing from the file", () => {
     expect(diffRoster([pending({})], []).deactivate).toEqual([]);
@@ -143,7 +143,7 @@ describe("people waiting for approval", () => {
 
 describe("the admin column", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
     memberships: [], ...over,
   });
 
@@ -205,5 +205,37 @@ describe("several team domains", () => {
     );
     expect(r.rows.map((x) => x.email)).toEqual(["a@team1619.test", "c@upacreek.test"]);
     expect(r.errors).toEqual([{ line: 4, message: "e@other.test is not a @team1619.test or @upacreek.test address." }]);
+  });
+});
+
+describe("food columns", () => {
+  const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+  });
+  const withFood = (...lines: string[]) => readRoster([`${HEADER},allergies,diets,food_note`, ...lines].join("\n"), opts);
+
+  it("are optional: without them, rows carry no food values and nothing changes", () => {
+    const { rows } = read("A B,a@team1619.test,member,Fabrication,,,,");
+    expect(rows[0]).not.toHaveProperty("allergens");
+    expect(rows[0]).not.toHaveProperty("diets");
+    expect(diffRoster([person({ allergens: ["PEANUT"] })], rows).unchanged).toBe(1);
+  });
+
+  it("read allergies and diets by name, and the note", () => {
+    const r = withFood('A B,a@team1619.test,member,Fabrication,,,,,peanuts; Tree Nuts,vegetarian,"severe, carries an EpiPen"');
+    expect(r.errors).toEqual([]);
+    expect(r.rows[0]).toMatchObject({ allergens: ["PEANUT", "TREE_NUT"], diets: ["VEGETARIAN"], foodNote: "severe, carries an EpiPen" });
+    expect(diffRoster([person({})], r.rows).update[0].changes).toEqual(["allergies or diets"]);
+  });
+
+  it("report an allergy or diet they can't read, with its line", () => {
+    const r = withFood("A B,a@team1619.test,member,Fabrication,,,,,gluten,,");
+    expect(r.errors).toEqual([{ line: 2, message: 'Unknown allergy: "gluten".' }]);
+  });
+
+  it("leave alone someone who set their own in the app", () => {
+    const r = withFood("A B,a@team1619.test,member,Fabrication,,,,,peanuts,,");
+    expect(diffRoster([person({ foodChosen: true })], r.rows).unchanged).toBe(1);
   });
 });

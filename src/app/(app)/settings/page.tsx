@@ -15,7 +15,8 @@ import { requireViewer } from "@/lib/session";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
 import { savePushTopics, turnOffPushEverywhere } from "./push-actions";
-import { allowProviderPhoto, removePhoto, requestRole, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
+import { allowProviderPhoto, removePhoto, requestRole, updateFood, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
+import { FoodFields } from "@/components/food-fields";
 import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,9 @@ export default async function SettingsPage() {
         subteamsChosen: true,
         requestedKind: true,
         pushOff: true,
+        allergens: true,
+        diets: true,
+        foodNote: true,
         _count: { select: { pushSubscriptions: true } },
         photo: { select: { hash: true, source: true } },
         user: { select: { accounts: { select: { providerId: true } } } },
@@ -60,7 +64,7 @@ export default async function SettingsPage() {
 
   return (
     <section className="space-y-6">
-      <PageHeader title="Settings">How you appear to the team, and your subteams.</PageHeader>
+      <PageHeader title="Settings">How you appear to the team, your subteams, and what you eat.</PageHeader>
 
       <Card variant="outlined" className="space-y-4 p-4" data-testid="settings-profile">
         <h2 className="text-title-l text-on-surface">Profile</h2>
@@ -137,6 +141,21 @@ export default async function SettingsPage() {
                 You lead {subteams.filter((s) => led.has(s.id)).map((s) => s.name).join(" and ")}, so you stay on it. A planner changes lead roles.
               </p>
             )}
+          </ActionForm>
+        </Card>
+      )}
+
+      {canSignUp(viewer) && (
+        <Card variant="outlined" className="space-y-4 p-4" data-testid="settings-food">
+          <div>
+            <h2 className="text-title-l text-on-surface">Food</h2>
+            <p className="text-body-m text-on-surface-variant">
+              For the meals at shifts. Only meal coordinators and planners see these, to plan the food. Leave it all blank if
+              you can eat anything.
+            </p>
+          </div>
+          <ActionForm action={updateFood} testId="food-form">
+            <FoodFields food={me} />
           </ActionForm>
         </Card>
       )}

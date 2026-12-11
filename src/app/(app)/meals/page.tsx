@@ -4,8 +4,9 @@ import { PageHeader } from "@/components/page-header";
 import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { addDays, formatLongDate, parseDateOnly, zonedDate } from "@/lib/dates";
-import { canViewMeals } from "@/lib/permissions";
-import { mealCounts, PROVIDER_MAX, type Meal } from "@/lib/rules/meals";
+import { canSeeFoodNeeds, canViewMeals } from "@/lib/permissions";
+import Link from "next/link";
+import { MEAL_LABEL as LABEL, mealCounts, PROVIDER_MAX, type Meal } from "@/lib/rules/meals";
 import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
@@ -14,14 +15,13 @@ import { setMealProvider } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const LABEL: Record<Meal, string> = { LUNCH: "Lunch (12:00)", DINNER: "Dinner (5:00)" };
-
 /**
  * Meal headcounts, and who is providing each meal. Counts only: this page never loads the names
  * of people signed up. "Provided by" is free text the coordinator types, never a person.
  */
 export default async function MealsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
-  await requireAllowed(canViewMeals);
+  const viewer = await requireAllowed(canViewMeals);
+  const canOpenDay = canSeeFoodNeeds(viewer);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
   const today = zonedDate(new Date(), season.timeZone);
@@ -47,7 +47,7 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
     <section className="space-y-4">
       <PageHeader title="Meal headcounts">
         People signed up for the shifts that serve each meal, each counted once. Counts change as people sign up and
-        drop. Note who is providing each meal; diets and allergies stay on the meal sheet.
+        drop. Note who is providing each meal, and open a day to see who is eating and their allergies and diets.
       </PageHeader>
       <nav className="flex items-center justify-between gap-1" aria-label="Weeks">
         <IconLink href={`/meals?week=${iso(addDays(first, -28))}`} icon="chevron_left" label="Earlier weeks" />
@@ -63,7 +63,19 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
           {dates.map((d) => (
             <li key={d}>
               <Card variant="outlined" className="space-y-1 p-0">
-                <h2 className="px-4 pt-3 text-title-m text-on-surface">{formatLongDate(parseDateOnly(d))}</h2>
+                <div className="flex items-center justify-between gap-2 pt-1 pr-1 pl-4">
+                  <h2 className="text-title-m text-on-surface">{formatLongDate(parseDateOnly(d))}</h2>
+                  {canOpenDay && (
+                    <Link
+                      href={`/meals/${d}`}
+                      className="state-layer focus-ring inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-label-l text-primary"
+                      data-testid="meal-day-link"
+                    >
+                      Who&apos;s eating
+                      <Icon name="chevron_right" size={18} />
+                    </Link>
+                  )}
+                </div>
                 <ul className="divide-y divide-outline-variant">
                   {(["LUNCH", "DINNER"] as Meal[])
                     .filter((m) => counts.get(d)![m])

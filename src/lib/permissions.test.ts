@@ -9,6 +9,8 @@ import {
   canSignUp,
   canViewCoverage,
   canViewMeals,
+  canEditFood,
+  canSeeFoodNeeds,
   countsAsMentor,
   isAdmin,
   isPlanner,
@@ -187,5 +189,28 @@ describe("permissions", () => {
     ]);
     expect(hrefs(viewer({}, ["LEAD"]))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
     expect(hrefs(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toEqual(["/", "/meals"]);
+  });
+});
+
+describe("food allergies and diets", () => {
+  it("meal coordinators, planners and admins see who eats and what they need; nobody else", () => {
+    expect(canSeeFoodNeeds(viewer({ isMealCoordinator: true, kind: "VOLUNTEER" }))).toBe(true);
+    expect(canSeeFoodNeeds(viewer({ isPlanner: true, kind: "MENTOR" }))).toBe(true);
+    expect(canSeeFoodNeeds(viewer({ isAdmin: true }))).toBe(true);
+    expect(canSeeFoodNeeds(viewer())).toBe(false);
+    expect(canSeeFoodNeeds(viewer({ kind: "MENTOR" }))).toBe(false);
+    expect(canSeeFoodNeeds(viewer({ kind: "MEMBER" }, ["LEAD"]))).toBe(false);
+    expect(canSeeFoodNeeds(viewer({ isMealCoordinator: true, pending: true }))).toBe(false);
+  });
+
+  it("members and mentors change their own; planners anyone's; meal coordinators only read", () => {
+    const other = { id: "p2", kind: "MEMBER" as const };
+    expect(canEditFood(viewer(), { id: "p1", kind: "MEMBER" })).toBe(true);
+    expect(canEditFood(viewer(), other)).toBe(false);
+    expect(canEditFood(viewer({ isMealCoordinator: true, kind: "VOLUNTEER" }), other)).toBe(false);
+    expect(canEditFood(viewer({ isPlanner: true, kind: "MENTOR" }), other)).toBe(true);
+    expect(canEditFood(viewer({ isAdmin: true }), other)).toBe(true);
+    expect(canEditFood(viewer({ isPlanner: true, kind: "MENTOR" }), { id: "v", kind: "VOLUNTEER" })).toBe(false);
+    expect(canEditFood(viewer({ pending: true }), { id: "p1", kind: "MEMBER" })).toBe(false);
   });
 });

@@ -6,6 +6,8 @@ import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { requirePlanner } from "@/lib/session";
+import { canEditFood } from "@/lib/permissions";
+import { readFoodFields, saveFood } from "@/lib/people/food";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
@@ -140,4 +142,17 @@ export async function plannerSubteamsToRoster(_prev: ActionState, form: FormData
   });
   revalidatePath(`/planner/people/${personId}`);
   return { ok: true, message: "The next roster import sets their subteams." };
+}
+
+/** A planner sets someone's food allergies and diets (e.g. from a parent's form). Roster imports then leave them alone. */
+export async function plannerUpdateFood(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requirePlanner();
+  const personId = String(form.get("personId") ?? "");
+  const person = await prisma.person.findUnique({ where: { id: personId }, select: { id: true, kind: true } });
+  if (!person || !canEditFood(viewer, person)) return { ok: false, message: "Only members and mentors eat at shift meals." };
+  const r = readFoodFields(form);
+  if (!r.ok) return { ok: false, message: r.message };
+  await prisma.$transaction((tx) => saveFood(tx, { actorId: viewer.id, personId, food: r.food }));
+  revalidatePath(`/planner/people/${personId}`);
+  return { ok: true, message: "Saved." };
 }

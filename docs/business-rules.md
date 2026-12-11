@@ -94,7 +94,10 @@ what the others allow.
 | Who dropped a shift | no | yes | yes | yes | if mentor or lead | no | yes |
 | Drop reasons and notes | no | no | yes | yes | if mentor | no | yes |
 | My subteam | no | their subteams | their subteams | every subteam | no | no | every subteam |
-| Meals | no | no | no | yes | yes | no | yes |
+| Meals: counts and providers | no | no | no | yes | yes | no | yes |
+| A meal's day: who is eating, their allergies and diets | no | no | no | yes | yes | no | yes |
+| Own allergies and diets (Settings) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| Anyone's allergies and diets (person page) | no | no | no | yes | no | no | yes |
 | Emails | no | no | no | yes | no | no | yes |
 | Planner screens and actions, Requests | no | no | no | yes | no | no | yes |
 | Admin screens | no | no | no | no | no | no | yes |
@@ -204,16 +207,23 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
 - **Stored per person:** the roster name and, if they choose one, a preferred name; team
   email; kind; subteams and roles; planner, meal coordinator and admin flags; signups; skill
   sign-offs from the skills import; the private calendar token; for mentors, who approved
-  them. Optional, set by the person: pronouns and a picture. No phone numbers, birth dates, addresses, diets or
-  allergies.
+  them. Optional, set by the person: pronouns and a picture. Optional for members and mentors:
+  food allergies (the nine major allergens), diets and a short note, for meals. No phone
+  numbers, birth dates or addresses.
 - **Drop reasons and notes:** mentors and planners only.
 - **Emails:** planners only.
 - **Slack messages and push notifications:** say who dropped and which shift, never a
   reason, note or email. The signup reminder gives counts, never names. Push notifications
   go only to people allowed to see what they name (planners, admins, the subteam's leads).
-- **Meals:** counts only; the page never loads the names of people signed up. "Provided by" is
-  free text a meal coordinator or planner types for each meal (a family, a restaurant), never
-  linked to anyone on the roster, and shown only on the Meals page.
+- **Meals:** the Meals list is counts only; it never loads the names of people signed up.
+  "Provided by" is free text a meal coordinator or planner types for each meal (a family, a
+  restaurant), never linked to anyone on the roster, and shown only on the Meals pages.
+- **Allergies and diets:** set by the person in Settings, by a planner on the person's page, or
+  by the roster import's optional `allergies`, `diets` and `food_note` columns. Once the person
+  or a planner sets them in the app, imports leave them alone. Seen only by the person, meal
+  coordinators, planners and admins: a meal's day page lists who is eating, by name, with
+  what they need. Never in feeds, Slack, push notifications, exports or the audit log (which
+  records only that they changed).
 - **Calendar feeds:** a personal feed (My calendar, for members and mentors; a member may share
   it with parents) carries only that person's own shift times and subteam. The subteam feed
   lists names, never reasons or emails. Feed requests are not logged. Both pages offer Add to

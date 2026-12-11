@@ -67,6 +67,27 @@ enum Meal {
   DINNER
 }
 
+/// The nine major food allergens.
+enum Allergen {
+  MILK
+  EGG
+  FISH
+  SHELLFISH
+  TREE_NUT
+  PEANUT
+  WHEAT
+  SOY
+  SESAME
+}
+
+enum Diet {
+  VEGETARIAN
+  VEGAN
+  GLUTEN_FREE
+  HALAL
+  KOSHER
+}
+
 enum SpecialDateType {
   NO_MEETING
   FULL_DAY
@@ -78,7 +99,7 @@ enum SpecialDateType {
 // ---------------------------------------------------------------------------
 
 /// A roster member. Imported from the team's internal roster: name, team email, subteam
-/// and role only. No birth dates, phone numbers, addresses, diets or allergies.
+/// and role, and optionally food allergies and diets. No birth dates, phone numbers or addresses.
 model Person {
   id                String      @id @default(cuid())
   /// The name shown everywhere: the person's preferred name when they set one, else rosterName.
@@ -140,6 +161,16 @@ model Person {
   /// Push notification topics the person turned off (Settings). Everything else they can
   /// get is on, on every device where they turned notifications on.
   pushOff PushTopic[] @default([])
+
+  /// Food allergies and diets, for planning meals. Seen only by the person, meal coordinators,
+  /// planners and admins (src/lib/permissions.ts); never in feeds, Slack, notifications,
+  /// exports or the audit log.
+  allergens  Allergen[] @default([])
+  diets      Diet[]     @default([])
+  /// Anything the lists don't cover ("severe: no shared fryer"). 200 characters at most.
+  foodNote   String?
+  /// Set from the app (by the person or a planner): roster imports leave these alone from then on.
+  foodChosen Boolean    @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

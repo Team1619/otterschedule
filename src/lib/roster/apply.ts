@@ -10,7 +10,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
-import { diffRoster, isLargeDeactivation, membershipsOf, type CurrentPerson, type RosterDiff, type RosterRow } from "./csv";
+import { diffRoster, foodFromRow, isLargeDeactivation, membershipsOf, type CurrentPerson, type RosterDiff, type RosterRow } from "./csv";
 
 export async function currentRoster(db: PrismaClient, seasonId: string): Promise<CurrentPerson[]> {
   const people = await db.person.findMany({
@@ -27,6 +27,10 @@ export async function currentRoster(db: PrismaClient, seasonId: string): Promise
       isMealCoordinator: true,
       isAdmin: true,
       pending: true,
+      allergens: true,
+      diets: true,
+      foodNote: true,
+      foodChosen: true,
       memberships: { where: { subteam: { seasonId } }, select: { isPrimary: true, role: true, subteam: { select: { name: true } } } },
     },
   });
@@ -116,7 +120,7 @@ export async function applyRoster(
 
       for (const row of diff.add) {
         const p = await tx.person.create({
-          data: { ...fields(row), displayName: row.name, email: row.email, ...(row.kind === "MENTOR" ? { approvedBy: "Roster import", approvedAt: now } : {}) },
+          data: { ...fields(row), ...foodFromRow(undefined, row), displayName: row.name, email: row.email, ...(row.kind === "MENTOR" ? { approvedBy: "Roster import", approvedAt: now } : {}) },
         });
         await setMemberships(p.id, row);
         await audit(tx, { actorId, entityType: "Person", entityId: p.id, action: "roster-add", after: { ...fields(row), memberships: membershipsOf(row) } });
@@ -128,7 +132,7 @@ export async function applyRoster(
         const before = await tx.person.findUniqueOrThrow({ where: { id } });
         await tx.person.update({
           where: { id },
-          data: { ...fields(row, before.nameChosen), ...(row.kind === "MENTOR" && !before.approvedAt ? { approvedBy: "Roster import", approvedAt: now } : {}) },
+          data: { ...fields(row, before.nameChosen), ...foodFromRow(before, row), ...(row.kind === "MENTOR" && !before.approvedAt ? { approvedBy: "Roster import", approvedAt: now } : {}) },
         });
         await setMemberships(id, row);
         await audit(tx, {

@@ -52,6 +52,30 @@ afterAll(async () => {
 });
 
 describe("roster import", () => {
+  it("sets allergies and diets from the food columns, but not for someone who set their own in the app", async () => {
+    const [p, q] = original.filter((x) => x.kind === "MEMBER" && !x.foodChosen);
+    const food = (x: CurrentPerson) => (x.id === p.id ? "peanuts; tree nuts,vegetarian,Severe" : x.id === q.id ? "milk,," : ",,");
+    const csv = toCsv(original)
+      .split("\n")
+      .map((l, i) => (i === 0 ? `${l},allergies,diets,food_note` : `${l},${food(original[i - 1])}`))
+      .join("\n");
+    try {
+      await prisma.person.update({ where: { id: q.id }, data: { allergens: ["EGG"], diets: [], foodNote: null, foodChosen: true } });
+      await applyRoster(prisma, { seasonId, rows: rowsOf(csv), actor: { id: null }, allowLargeDeactivation: true });
+      const got = await prisma.person.findMany({ where: { id: { in: [p.id, q.id] } }, select: { id: true, allergens: true, diets: true, foodNote: true } });
+      expect(got.find((x) => x.id === p.id)).toMatchObject({ allergens: ["PEANUT", "TREE_NUT"], diets: ["VEGETARIAN"], foodNote: "Severe" });
+      expect(got.find((x) => x.id === q.id)).toMatchObject({ allergens: ["EGG"], diets: [], foodNote: null });
+      // Never in the audit log.
+      const rows = await prisma.auditLog.findMany({ where: { entityId: p.id, action: "roster-update" }, orderBy: { createdAt: "desc" }, take: 1 });
+      expect(JSON.stringify(rows)).not.toMatch(/PEANUT|Severe/);
+    } finally {
+      // Back to what the seed gave them: the file's blank cells cleared everyone else's too.
+      for (const x of original) {
+        await prisma.person.update({ where: { id: x.id }, data: { allergens: x.allergens, diets: x.diets, foodNote: x.foodNote, foodChosen: x.foodChosen } });
+      }
+    }
+  });
+
   it("keeps a preferred name and the subteams a person chose, while the roster name follows the file", async () => {
     const p = original.find((x) => x.kind === "MEMBER" && x.memberships.length === 1 && x.memberships[0].role === "NONE")!;
     const other = subteamNames.find((n) => n !== p.memberships[0].subteam)!;
