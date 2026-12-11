@@ -23,6 +23,11 @@ let plannerId: string;
 let shiftA: string; // Tue Feb 9, 2027 evening
 let shiftB: string; // Thu Feb 11, 2027 evening
 let everyone: string[];
+// The planners' webhook the Slack tests expect. A saved setting wins over SLACK_WEBHOOK_PLANNERS,
+// and using the dev app saves one (opening Settings creates the row, with no webhook), so these
+// tests set the saved one and put it back after.
+const PLANNERS_HOOK = "https://hooks.slack.com/services/T/PLANNERS/x";
+let savedHook: { had: boolean; value: string | null };
 
 async function cleanup() {
   const mine = { personId: { in: everyone } };
@@ -46,10 +51,15 @@ beforeAll(async () => {
   shiftA = await shift("2027-02-09");
   shiftB = await shift("2027-02-11");
   everyone = [...members, ...mentors].map((p) => p.id);
+  const row = await prisma.appSettings.findUnique({ where: { id: 1 } });
+  savedHook = { had: !!row, value: row?.plannersWebhook ?? null };
+  await prisma.appSettings.upsert({ where: { id: 1 }, update: { plannersWebhook: PLANNERS_HOOK }, create: { id: 1, plannersWebhook: PLANNERS_HOOK } });
 });
 beforeEach(cleanup);
 afterAll(async () => {
   await cleanup();
+  if (savedHook.had) await prisma.appSettings.update({ where: { id: 1 }, data: { plannersWebhook: savedHook.value } });
+  else await prisma.appSettings.delete({ where: { id: 1 } });
   await prisma.$disconnect();
 });
 
@@ -120,14 +130,12 @@ describe("Slack alerts", () => {
   const posted: { webhook: string; text: string }[] = [];
   beforeEach(() => {
     posted.length = 0;
-    process.env.SLACK_WEBHOOK_PLANNERS = "https://hooks.slack.com/services/T/PLANNERS/x";
     setSlackSender(async (webhook, text) => {
       posted.push({ webhook, text });
     });
   });
   afterAll(() => {
     setSlackSender(null);
-    delete process.env.SLACK_WEBHOOK_PLANNERS;
   });
 
   // The signup deadline is Dec 31, 2026; the test shifts are in February 2027.
@@ -275,14 +283,12 @@ describe("undo a sign-up (the snackbar after a one-tap sign-up)", () => {
   const posted: string[] = [];
   beforeEach(() => {
     posted.length = 0;
-    process.env.SLACK_WEBHOOK_PLANNERS = "https://hooks.slack.com/services/T/PLANNERS/x";
     setSlackSender(async (_w, text) => {
       posted.push(text);
     });
   });
   afterAll(() => {
     setSlackSender(null);
-    delete process.env.SLACK_WEBHOOK_PLANNERS;
   });
   const undo = (p: P, signupId: string, now?: Date) => undoSignup(self(p.id), { signupId }, now);
 
