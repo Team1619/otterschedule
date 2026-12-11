@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { clearSignups, signInAsId, withDb } from "./helpers";
 
-// Someone on two subteams picks which one they represent on each shift. The shift shows each of
-// their subteams' counts, and the picker starts on the subteam they already use for that weekly shift.
+// Someone on two subteams picks which ones they represent on each shift, one or both. The shift
+// shows each of their subteams' counts, and the picker starts on the subteam they already use
+// for that weekly shift.
 async function twoSubteamMember() {
   return withDb(async (db) => {
     const { rows } = await db.query(
@@ -28,10 +29,10 @@ test("each subteam's count shows, and the picker starts on the subteam used for 
     await signInAsId(page, p.id);
     await page.goto("/my-shifts?week=2027-02-08");
     const tuesday = page.locator(`[data-testid="shift"][data-shift-id="${await tuesdayEvening("2027-02-09")}"]`);
-    const picker = tuesday.getByLabel("Subteam");
-    // No history: the primary subteam, and every option carries its count.
-    await expect(picker).toHaveValue(p.primary_id);
-    await expect(picker.locator("option")).toHaveText([p.primary_name, p.second_name]);
+    const chip = (name: string) => tuesday.getByTestId("sign-up").getByRole("checkbox", { name });
+    // No history: the primary subteam, and the line carries every subteam's count.
+    await expect(chip(p.primary_name)).toBeChecked();
+    await expect(chip(p.second_name)).not.toBeChecked();
     await expect(tuesday.getByTestId("shift-count")).toHaveText(new RegExp(`^Members: ${p.primary_name} \\d+ · ${p.second_name} \\d+$`));
 
     // Signed up for the Tuesday evening a week earlier under the second subteam...
@@ -45,9 +46,73 @@ test("each subteam's count shows, and the picker starts on the subteam used for 
     );
     // ...this week's Tuesday evening starts on it.
     await page.reload();
-    await expect(tuesday.getByLabel("Subteam")).toHaveValue(p.second_id);
+    await expect(chip(p.second_name)).toBeChecked();
+    await expect(chip(p.primary_name)).not.toBeChecked();
     await tuesday.getByRole("button", { name: "Sign up" }).click();
     await expect(tuesday.getByTestId("signed-up")).toHaveText(p.second_name);
+  } finally {
+    await clearSignups([p.id]);
+  }
+});
+
+test("signs up for both subteams at once, counted under each, and changes back to one", async ({ page }) => {
+  const p = await twoSubteamMember();
+  await clearSignups([p.id]);
+  try {
+    await signInAsId(page, p.id);
+    await page.goto("/my-shifts?week=2027-02-08");
+    const shiftId = await tuesdayEvening("2027-02-09");
+    const tuesday = page.locator(`[data-testid="shift"][data-shift-id="${shiftId}"]`);
+    const count = async () => {
+      const m = new RegExp(`^Members: ${p.primary_name} (\\d+) · ${p.second_name} (\\d+)$`).exec((await tuesday.getByTestId("shift-count").textContent()) ?? "");
+      return [Number(m![1]), Number(m![2])];
+    };
+    const [first, second] = await count();
+    await tuesday.getByTestId("sign-up").getByRole("checkbox", { name: p.second_name }).check();
+    await tuesday.getByRole("button", { name: "Sign up" }).click();
+    await expect(tuesday.getByTestId("signed-up")).toHaveText(`${p.primary_name}, ${p.second_name}`);
+    expect(await count()).toEqual([first + 1, second + 1]);
+    const rows = await withDb((db) => db.query(`select count(*)::int as n from "Signup" where "personId" = $1 and "shiftId" = $2`, [p.id, shiftId]));
+    expect(rows.rows[0].n).toBe(1);
+
+    // More -> Change subteams: just the second one.
+    await tuesday.getByTestId("more").locator("summary").click();
+    const change = tuesday.getByTestId("change-subteam");
+    await expect(change.getByRole("checkbox", { name: p.primary_name })).toBeChecked();
+    await expect(change.getByRole("checkbox", { name: p.second_name })).toBeChecked();
+    await change.getByRole("checkbox", { name: p.primary_name }).uncheck();
+    await change.getByRole("button", { name: "Change subteams" }).click();
+    await expect(tuesday.getByTestId("signed-up")).toHaveText(p.second_name);
+    expect(await count()).toEqual([first, second + 1]);
+  } finally {
+    await clearSignups([p.id]);
+  }
+});
+
+test("Repeat weekly signs up for both subteams on a weekly shift", async ({ page }) => {
+  const p = await twoSubteamMember();
+  await clearSignups([p.id]);
+  try {
+    await signInAsId(page, p.id);
+    await page.goto("/my-shifts/repeat");
+    const pick = page.getByTestId("repeat-pick");
+    await pick.getByLabel("Tue · Weekday evening").check();
+    const row = pick.locator("div", { has: page.getByLabel("Tue · Weekday evening") }).last();
+    await expect(row.getByRole("checkbox", { name: p.primary_name })).toBeChecked();
+    await row.getByRole("checkbox", { name: p.second_name }).check();
+    await pick.getByRole("button", { name: "Preview" }).click();
+    await page.getByTestId("repeat-apply").getByRole("button").click();
+    await expect(page.getByTestId("added-notice")).toContainText("Added");
+
+    const r = await withDb((db) =>
+      db.query(
+        `select s."subteamId", array(select x."subteamId" from "SignupSubteam" x where x."signupId" = s.id)::text[] as extras
+           from "Signup" s where s."personId" = $1 and s.status = 'PLANNED'`,
+        [p.id],
+      ),
+    );
+    expect(r.rows.length).toBeGreaterThan(0);
+    for (const row of r.rows) expect([row.subteamId, ...row.extras]).toEqual([p.primary_id, p.second_id]);
   } finally {
     await clearSignups([p.id]);
   }

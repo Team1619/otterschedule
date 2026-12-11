@@ -461,6 +461,7 @@ model Subteam {
   memberCap             Int?
   memberships           SubteamMembership[]
   signups               Signup[]
+  extraSignups          SignupSubteam[]
 
   @@unique([seasonId, name])
 }
@@ -483,18 +484,21 @@ model SubteamMembership {
 }
 
 /// One row per person per shift. Never deleted: status moves PLANNED -> DROPPED / ATTENDED /
-/// NO_SHOW, and every change writes an AuditLog row.
+/// NO_SHOW, and every change writes an AuditLog row. Under one or more of the person's
+/// subteams: `subteamId` is the first, `extraSubteams` any others (src/lib/signups/subteams.ts).
 model Signup {
-  id         String        @id @default(cuid())
-  personId   String
-  person     Person        @relation("SignupPerson", fields: [personId], references: [id], onDelete: Restrict)
-  shiftId    String
-  shift      Shift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
-  subteamId  String
-  subteam    Subteam       @relation(fields: [subteamId], references: [id], onDelete: Restrict)
-  status     SignupStatus  @default(PLANNED)
-  reason     SignupReason?
-  reasonNote String?
+  id            String          @id @default(cuid())
+  personId      String
+  person        Person          @relation("SignupPerson", fields: [personId], references: [id], onDelete: Restrict)
+  shiftId       String
+  shift         Shift           @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  subteamId     String
+  subteam       Subteam         @relation(fields: [subteamId], references: [id], onDelete: Restrict)
+  /// More subteams the same signup counts under (someone working for two subteams in one meeting).
+  extraSubteams SignupSubteam[]
+  status        SignupStatus    @default(PLANNED)
+  reason        SignupReason?
+  reasonNote    String?
 
   createdById String
   createdBy   Person @relation("SignupCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
@@ -513,6 +517,18 @@ model Signup {
   @@unique([personId, shiftId])
   @@index([shiftId])
   @@index([repeatRunId])
+}
+
+/// A further subteam a signup counts under, besides its first one (Signup.subteamId). Never the
+/// same as that one: src/lib/signups/subteams.ts writes both.
+model SignupSubteam {
+  signupId  String
+  signup    Signup  @relation(fields: [signupId], references: [id], onDelete: Cascade)
+  subteamId String
+  subteam   Subteam @relation(fields: [subteamId], references: [id], onDelete: Restrict)
+
+  @@id([signupId, subteamId])
+  @@index([subteamId])
 }
 
 /// One Repeat weekly run: the signups it added point back here, so Undo removes exactly

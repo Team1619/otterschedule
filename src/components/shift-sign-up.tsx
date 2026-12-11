@@ -1,7 +1,8 @@
 "use client";
 
 import { ActionForm } from "@/components/action-form";
-import { LinkButton, Select } from "@/components/m3";
+import { LinkButton } from "@/components/m3";
+import { SubteamPicker } from "@/components/subteam-picker";
 import { showSnackbar } from "@/components/snackbar-host";
 import { signUp, undoSignUp } from "@/app/(app)/my-shifts/actions";
 import type { ShiftSignUpProps } from "@/lib/signups/quick";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Sign up for one shift where you found it (a shift's page, Coverage, Home), through the same
  * action, rules and cap question as Sign up. Afterwards a snackbar offers Undo. Already on the
  * shift: Change or drop, which opens Sign up at that shift. `full` (the shift's page) lets
- * someone on two or more subteams pick one; `compact` signs up under the usual one and says which.
+ * someone on two or more subteams pick one or more; `compact` signs up under the usual one and says which.
  */
 export function ShiftSignUp({ variant = "compact", className, ...p }: ShiftSignUpProps & { variant?: "full" | "compact"; className?: string }) {
   if (p.signedUp) {
@@ -33,9 +34,9 @@ export function ShiftSignUp({ variant = "compact", className, ...p }: ShiftSignU
         // drop, or have dropped the shift from its list.
         if (r?.ok && r.signupId) {
           const id = r.signupId;
-          const subteam = String(form.get("subteamId") ?? "");
+          const picked = form.getAll("subteamId").map(String).map(name).filter(Boolean);
           showSnackbar({
-            message: `Signed up for ${p.when}${p.subteams.length > 1 ? ` with ${name(subteam)}` : ""}.`,
+            message: `Signed up for ${p.when}${p.subteams.length > 1 && picked.length ? ` with ${picked.join(" and ")}` : ""}.`,
             action: {
               label: "Undo",
               onClick: async () => {
@@ -55,13 +56,7 @@ export function ShiftSignUp({ variant = "compact", className, ...p }: ShiftSignU
     >
       <input type="hidden" name="shiftId" value={p.shiftId} />
       {pick ? (
-        <Select label="Subteam" name="subteamId" defaultValue={p.defaultSubteamId} className="min-w-48 flex-1">
-          {p.subteams.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </Select>
+        <SubteamPicker subteams={p.subteams} picked={[p.defaultSubteamId]} className="w-full" />
       ) : (
         <input type="hidden" name="subteamId" value={p.defaultSubteamId} />
       )}

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { formatDateOnly } from "@/lib/dates";
 import { coverageByShift, type CoverageSignup } from "@/lib/rules/coverage";
 import type { RuleShift } from "@/lib/rules/types";
+import { EXTRA_SUBTEAMS } from "@/lib/signups/subteams";
 
 /**
  * Shifts in a date range with their coverage. Every view that shows a shift uses this, so
@@ -16,7 +17,7 @@ export async function loadCoverage(seasonId: string, from: Date, to: Date, minMe
   });
   const signups = await prisma.signup.findMany({
     where: { shiftId: { in: shifts.map((s) => s.id) } },
-    select: { personId: true, shiftId: true, subteamId: true, status: true, person: { select: { kind: true, active: true } } },
+    select: { personId: true, shiftId: true, subteamId: true, ...EXTRA_SUBTEAMS, status: true, person: { select: { kind: true, active: true } } },
   });
   const ruleShifts: RuleShift[] = shifts.map((s) => ({ id: s.id, localDate: formatDateOnly(s.localDate), status: s.status }));
   const ruleSignups: CoverageSignup[] = signups.map((s) => ({
@@ -25,6 +26,7 @@ export async function loadCoverage(seasonId: string, from: Date, to: Date, minMe
     personActive: s.person.active,
     shiftId: s.shiftId,
     subteamId: s.subteamId,
+    otherSubteamIds: s.extraSubteams.map((e) => e.subteamId),
     status: s.status,
   }));
   return { shifts, ruleShifts, ruleSignups, coverage: coverageByShift(ruleShifts, ruleSignups, minMentorsPerShift) };

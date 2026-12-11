@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { keepSignupsOnSubteams } from "@/lib/signups/subteams";
 
 /** A subteam's name: one line, 1 to 60 characters. Pure. */
 export function cleanSubteamName(v: unknown): { ok: true; name: string } | { ok: false; message: string } {
@@ -16,8 +17,8 @@ export interface ArchiveResult {
 
 /**
  * Archives a subteam. Everyone leaves it; someone whose primary subteam it was gets their next
- * subteam (by name) as primary. Upcoming signups under it move to each person's primary
- * subteam, or are dropped for someone left with no subteam. Its calendar feed stops. Past
+ * subteam (by name) as primary. Upcoming signups lose it; one left with no subteam moves to the
+ * person's primary subteam, or is dropped for someone left with no subteam. Its calendar feed stops. Past
  * signups stay as history. Call inside a transaction.
  */
 export async function archiveSubteam(tx: Prisma.TransactionClient, subteamId: string, now = new Date()): Promise<ArchiveResult> {
@@ -33,9 +34,16 @@ export async function archiveSubteam(tx: Prisma.TransactionClient, subteamId: st
     });
     const primary = others[0] ?? null;
     if (primary && !primary.isPrimary) await tx.subteamMembership.update({ where: { id: primary.id }, data: { isPrimary: true } });
-    const upcoming = { personId: m.personId, subteamId, status: "PLANNED" as const, shift: { startsAt: { gt: now } } };
-    if (primary) moved += (await tx.signup.updateMany({ where: upcoming, data: { subteamId: primary.subteamId } })).count;
-    else dropped += (await tx.signup.updateMany({ where: upcoming, data: { status: "DROPPED", reasonNote: "Subteam archived", droppedAt: now } })).count;
+    const r = await keepSignupsOnSubteams(tx, {
+      personId: m.personId,
+      seasonId: subteam.seasonId,
+      keep: others.map((o) => o.subteamId),
+      fallback: primary?.subteamId ?? null,
+      dropNote: "Subteam archived",
+      now,
+    });
+    moved += r.moved;
+    dropped += r.dropped;
   }
   await tx.subteam.update({ where: { id: subteamId }, data: { archivedAt: now, calendarToken: null, calendarTokenAt: null } });
   return { members: members.length, moved, dropped };

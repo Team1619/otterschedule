@@ -1,11 +1,12 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { keepSignupsOnSubteams } from "@/lib/signups/subteams";
 
 /**
  * Sets a person's own subteams in the active season: memberships not chosen are removed (a
  * lead role stays only on a kept subteam), the rest are created or updated, roster imports
- * leave them alone from now on, and upcoming signups under a subteam they left move to the
- * primary one. Returns how many signups moved. Call inside a transaction.
+ * leave them alone from now on, and upcoming signups lose the subteams they left (one left with
+ * none moves to the primary subteam). Returns how many signups changed. Call inside a transaction.
  */
 export async function applyOwnSubteams(
   tx: Prisma.TransactionClient,
@@ -22,9 +23,6 @@ export async function applyOwnSubteams(
     });
   }
   await tx.person.update({ where: { id: personId }, data: { subteamsChosen: true } });
-  const moved = await tx.signup.updateMany({
-    where: { personId, status: "PLANNED", shift: { startsAt: { gt: input.now ?? new Date() }, seasonId }, subteamId: { notIn: wanted } },
-    data: { subteamId: primary },
-  });
-  return moved.count;
+  const r = await keepSignupsOnSubteams(tx, { personId, seasonId, keep: wanted, fallback: primary, dropNote: "Left the subteam", now: input.now });
+  return r.moved;
 }

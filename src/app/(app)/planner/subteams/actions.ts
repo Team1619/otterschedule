@@ -9,6 +9,7 @@ import { requirePlanner } from "@/lib/session";
 import { isAllowedWebhook, sendSlack } from "@/lib/slack/send";
 import { targetErrors, targetsOf } from "@/lib/rules/targets";
 import { archiveSubteam as archive, cleanSubteamName } from "@/lib/subteams/manage";
+import { underSubteam } from "@/lib/signups/subteams";
 
 
 async function load(form: FormData) {
@@ -181,7 +182,7 @@ export async function deleteSubteam(_prev: ActionState, form: FormData): Promise
   if (!subteam) return { ok: false, message: "That subteam no longer exists." };
   const [members, signups] = await Promise.all([
     prisma.subteamMembership.count({ where: { subteamId: subteam.id } }),
-    prisma.signup.count({ where: { subteamId: subteam.id } }),
+    prisma.signup.count({ where: underSubteam(subteam.id) }),
   ]);
   if (members || signups) return { ok: false, message: "This subteam has been used. Archive it instead." };
   await prisma.$transaction(async (tx) => {

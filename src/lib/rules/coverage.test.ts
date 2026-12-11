@@ -31,6 +31,12 @@ describe("coverage", () => {
     expect(c).toMatchObject({ mentors: 1, members: 1, total: 2, shortOfMentors: true });
   });
 
+  it("counts someone signed up for two subteams once on the shift and under each subteam", () => {
+    const c = coverageOf(shift, [su("m1", "MENTOR", "fab", { otherSubteamIds: ["cad"] }), su("s1", "MEMBER", "fab", { otherSubteamIds: ["cad", "fab"] })], 2);
+    expect(c).toMatchObject({ mentors: 1, members: 1, total: 2, shortOfMentors: true });
+    expect(c.bySubteam).toEqual({ fab: { mentors: 1, members: 1 }, cad: { mentors: 1, members: 1 } });
+  });
+
   it("never flags cancelled shifts", () => {
     expect(coverageOf({ ...shift, status: "CANCELLED" }, [], 2).shortOfMentors).toBe(false);
   });

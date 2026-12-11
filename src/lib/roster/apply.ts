@@ -10,6 +10,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
+import { keepSignupsOnSubteams } from "@/lib/signups/subteams";
 import { diffRoster, foodFromRow, isLargeDeactivation, membershipsOf, type CurrentPerson, type RosterDiff, type RosterRow } from "./csv";
 
 export async function currentRoster(db: PrismaClient, seasonId: string): Promise<CurrentPerson[]> {
@@ -166,17 +167,21 @@ export async function applyRoster(
         }
       }
 
-      // Someone moved off a subteam keeps their upcoming signups, under their new primary
-      // subteam, so by-subteam counts stay right.
+      // Someone moved off a subteam keeps their upcoming signups, under the subteams they are
+      // still on (or their new primary subteam), so by-subteam counts stay right.
       for (const [id, row] of touched) {
         if (!row.primarySubteam || keepsOwnSubteams(id, row)) continue;
         const mine = membershipsOf(row).map((m) => subteams.get(m.subteam)!);
-        const moved = await tx.signup.updateMany({
-          where: { personId: id, status: "PLANNED", shift: { startsAt: { gt: now }, seasonId: input.seasonId }, subteamId: { notIn: mine } },
-          data: { subteamId: subteams.get(row.primarySubteam)! },
+        const moved = await keepSignupsOnSubteams(tx, {
+          personId: id,
+          seasonId: input.seasonId,
+          keep: mine,
+          fallback: subteams.get(row.primarySubteam)!,
+          dropNote: "Removed from the roster",
+          now,
         });
-        if (moved.count) {
-          await audit(tx, { actorId, entityType: "Person", entityId: id, action: "roster-rehome-signups", after: { count: moved.count, subteam: row.primarySubteam } });
+        if (moved.moved) {
+          await audit(tx, { actorId, entityType: "Person", entityId: id, action: "roster-rehome-signups", after: { count: moved.moved, subteam: row.primarySubteam } });
         }
       }
 

@@ -1,5 +1,5 @@
 import { ActionForm, type Confirm } from "@/components/action-form";
-import { buttonVariants, Icon, IconLink, LinkButton, Radio, Select, TextField, WeekPicker } from "@/components/m3";
+import { buttonVariants, Icon, IconLink, LinkButton, Radio, TextField, WeekPicker } from "@/components/m3";
 import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/my-shifts/actions";
 import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/app/(app)/planner/people/actions";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
@@ -12,6 +12,8 @@ import { checkWeek } from "@/lib/rules/weekly";
 import { defaultSubteam, usualSubteams } from "@/lib/signups/default-subteam";
 import { REASON_LABEL } from "@/lib/signups/policy";
 import { afterDeadline } from "@/lib/signups/service";
+import { SubteamPicker } from "@/components/subteam-picker";
+import { EXTRA_SUBTEAMS, subteamIdsOf } from "@/lib/signups/subteams";
 import { cn } from "@/lib/utils";
 
 export interface WeekPerson {
@@ -78,6 +80,7 @@ export async function PersonWeek({
     where: { shiftId: { in: workIds }, personId: person.id },
     include: {
       subteam: { select: { name: true } },
+      extraSubteams: { select: { subteamId: true, subteam: { select: { name: true } } } },
       person: { select: { kind: true, active: true } },
     },
   });
@@ -88,21 +91,23 @@ export async function PersonWeek({
   });
   // The plain count on each shift: a member sees how many members of their
   // own subteam are signed up; a mentor sees mentors of their own subteam and mentors for the
-  // whole team. Counts only; active people's planned or attended signups.
+  // whole team. Counts only; active people's planned or attended signups. A signup for two
+  // subteams counts under each.
   const subteamIds = person.memberships.map((m) => m.subteam.id);
   const ownKind = person.kind === "MENTOR" ? "MENTOR" : "MEMBER";
-  const perSubteam = await prisma.signup.groupBy({
-    by: ["shiftId", "subteamId"],
+  const perSubteam = new Map<string, number>();
+  for (const g of await prisma.signup.findMany({
     where: {
       shiftId: { in: workIds },
-      subteamId: { in: subteamIds },
+      OR: [{ subteamId: { in: subteamIds } }, { extraSubteams: { some: { subteamId: { in: subteamIds } } } }],
       status: { in: ["PLANNED", "ATTENDED"] },
       person: { active: true, kind: ownKind },
     },
-    _count: { _all: true },
-  });
-  const countFor = (shiftId: string, subteamId: string) =>
-    perSubteam.find((g) => g.shiftId === shiftId && g.subteamId === subteamId)?._count._all ?? 0;
+    select: { shiftId: true, subteamId: true, ...EXTRA_SUBTEAMS },
+  })) {
+    for (const id of subteamIdsOf(g)) perSubteam.set(`${g.shiftId}/${id}`, (perSubteam.get(`${g.shiftId}/${id}`) ?? 0) + 1);
+  }
+  const countFor = (shiftId: string, subteamId: string) => perSubteam.get(`${shiftId}/${subteamId}`) ?? 0;
   // At cap: for a member, which of their core subteams already have their cap
   // of members on a shift. Members only; the cap warns before signing up, never blocks.
   const capTargets =
@@ -291,8 +296,8 @@ export async function PersonWeek({
                         )}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <span className={cn("min-w-0", cancelled && "line-through")}>
-                            <time className="block text-title-m" data-numeric>
+                          <span className={cn("max-w-[60%] shrink-0", cancelled && "line-through")}>
+                            <time className="block whitespace-nowrap text-title-m" data-numeric>
                               {formatTime(s.startLocal)}–{formatTime(s.endLocal)}
                             </time>
                             <span className="block text-body-m">
@@ -301,14 +306,14 @@ export async function PersonWeek({
                               {s.meals.length ? ` · ${s.meals.map((m) => MEAL[m]).join(", ")}` : ""}
                             </span>
                           </span>
-                          <span className="flex shrink-0 flex-col items-end gap-1 text-label-l">
+                          <span className="flex min-w-0 flex-col items-end gap-1 text-right text-label-l">
                             {cancelled && (
                               <span className="rounded-shape-sm bg-error-container px-2 py-0.5 text-on-error-container">Cancelled</span>
                             )}
                             {active && (
-                              <span className="inline-flex items-center gap-1" data-testid="signed-up">
-                                <Icon name="check_circle" size={18} filled />
-                                {my.subteam.name}
+                              <span data-testid="signed-up">
+                                <Icon name="check_circle" size={18} filled className="mr-1 inline-block align-[-4px]" />
+                                {[my.subteam.name, ...my.extraSubteams.map((e) => e.subteam.name)].join(", ")}
                               </span>
                             )}
                             {active && my.reason === "LATE" && (
@@ -361,14 +366,12 @@ export async function PersonWeek({
                             {planner && <input type="hidden" name="personId" value={person.id} />}
                             <input type="hidden" name="shiftId" value={s.id} />
                             {subteams.length > 1 ? (
-                              <Select label="Subteam" name="subteamId" defaultValue={startOn(s)} className="min-w-48 flex-1">
-                                {subteams.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.name}
-                                    {atCapFor(s.id).some((c) => c.id === t.id) ? " (at cap)" : ""}
-                                  </option>
-                                ))}
-                              </Select>
+                              <SubteamPicker
+                                subteams={subteams}
+                                picked={[startOn(s)]}
+                                atCap={atCapFor(s.id).map((c) => c.id)}
+                                className="w-full"
+                              />
                             ) : (
                               <input type="hidden" name="subteamId" value={primary} />
                             )}
@@ -464,19 +467,13 @@ export async function PersonWeek({
                                   {!started && subteams.length > 1 && (
                                     <ActionForm
                                       action={act.sub}
-                                      submitLabel="Change subteam"
+                                      submitLabel="Change subteams"
                                       submitVariant="tonal"
                                       testId="change-subteam"
-                                      className="flex flex-wrap items-center gap-2 space-y-0"
+                                      className="space-y-3"
                                     >
                                       <input type="hidden" name="signupId" value={my.id} />
-                                      <Select label="Subteam" name="subteamId" defaultValue={my.subteamId} className="min-w-48 flex-1">
-                                        {subteams.map((t) => (
-                                          <option key={t.id} value={t.id}>
-                                            {t.name}
-                                          </option>
-                                        ))}
-                                      </Select>
+                                      <SubteamPicker subteams={subteams} picked={subteamIdsOf(my)} chipClassName="has-checked:bg-surface-container-lowest has-checked:text-on-surface" />
                                     </ActionForm>
                                   )}
                                 </div>

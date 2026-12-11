@@ -8,7 +8,7 @@ import { requireAllowed } from "@/lib/session";
 import { cleanNote, parseReason } from "@/lib/signups/policy";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { getActiveSeason } from "@/lib/season";
-import { addSignup, applyRepeat, changeSubteam, dropSignup, markLate, stopRepeat, undoRepeat, undoSignup } from "@/lib/signups/service";
+import { addSignup, applyRepeat, changeSubteams, dropSignup, markLate, stopRepeat, undoRepeat, undoSignup } from "@/lib/signups/service";
 import { parseSlotKeys, parseSlots } from "@/lib/signups/slot-params";
 import { toState } from "@/lib/signups/to-state";
 
@@ -40,7 +40,7 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
         await addSignup(actor, {
           personId: actor.id,
           shiftId: String(form.get("shiftId") ?? ""),
-          subteamId: String(form.get("subteamId") ?? ""),
+          subteamIds: form.getAll("subteamId").map(String),
           confirmed: confirmed(form),
         }),
       ),
@@ -83,9 +83,9 @@ export async function switchSubteam(_prev: ActionState, form: FormData): Promise
   return done(
     asCapQuestion(
       toState(
-        await changeSubteam(actor, {
+        await changeSubteams(actor, {
           signupId: String(form.get("signupId") ?? ""),
-          subteamId: String(form.get("subteamId") ?? ""),
+          subteamIds: form.getAll("subteamId").map(String),
           confirmed: confirmed(form),
         }),
       ),
@@ -98,7 +98,7 @@ export async function repeatWeekly(_prev: ActionState, form: FormData): Promise<
   const actor = await me();
   const season = await getActiveSeason();
   if (!season) return { ok: false, message: "No active season." };
-  const slots = parseSlots((k) => (form.get(k) as string | null) ?? null, form.getAll("slot").map(String));
+  const slots = parseSlots((k) => form.getAll(k).map(String), form.getAll("slot").map(String));
   // Repeat weekly fills the whole season, from its first week.
   const from = iso(mondayOf(season.startDate));
   const r = await applyRepeat(actor, { personId: actor.id, seasonId: season.id, slots, from });

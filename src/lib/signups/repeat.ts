@@ -9,7 +9,8 @@ import { weekOf } from "@/lib/rules/weekly";
 export interface Slot {
   templateId: string;
   weekday: number; // 0 = Sunday ... 6 = Saturday
-  subteamId: string;
+  /** The subteams each signup is for, the first one first. */
+  subteamIds: string[];
 }
 
 export interface RepeatTemplate {
@@ -56,7 +57,7 @@ export interface SlotAdds {
 }
 
 export interface RepeatPlan {
-  toAdd: { shiftId: string; subteamId: string; localDate: string; slotKey: string }[];
+  toAdd: { shiftId: string; subteamIds: string[]; localDate: string; slotKey: string }[];
   alreadySignedUp: number;
   notFilled: NotFilled[];
   /** In the order the slots were picked; slots that add nothing are left out. */
@@ -194,7 +195,7 @@ export function planRepeat(input: {
         plan.alreadySignedUp++;
         continue;
       }
-      plan.toAdd.push({ shiftId: shift.id, subteamId: slot.subteamId, localDate: date, slotKey: key });
+      plan.toAdd.push({ shiftId: shift.id, subteamIds: slot.subteamIds, localDate: date, slotKey: key });
       adds.count++;
       if (own !== times) adds.otherTimes.push({ localDate: date, times: own });
     }
