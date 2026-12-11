@@ -17,6 +17,7 @@ import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
 import { savePushTopics, turnOffPushEverywhere } from "./push-actions";
 import { allowProviderPhoto, removePhoto, requestRole, updateFood, updateProfile, updateSubteams, uploadPhoto, withdrawRoleRequest } from "./actions";
 import { FoodFields } from "@/components/food-fields";
+import { loadFoodOptions } from "@/lib/food-options";
 import { ImageFileField } from "@/components/image-file-field";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 /** The signed-in person's own settings: name, pronouns, picture, subteams, theme. */
 export default async function SettingsPage() {
   const viewer = await requireViewer();
-  const [me, season, jar] = await Promise.all([
+  const [me, season, jar, foodOptions] = await Promise.all([
     prisma.person.findUniqueOrThrow({
       where: { id: viewer.id },
       select: {
@@ -47,6 +48,7 @@ export default async function SettingsPage() {
     }),
     getActiveSeason(),
     cookies(),
+    loadFoodOptions(prisma),
   ]);
   const subteams = season ? await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const memberships = season
@@ -155,7 +157,7 @@ export default async function SettingsPage() {
             </p>
           </div>
           <ActionForm action={updateFood} testId="food-form">
-            <FoodFields food={me} />
+            <FoodFields food={me} options={foodOptions} />
           </ActionForm>
         </Card>
       )}

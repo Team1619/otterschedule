@@ -5,7 +5,6 @@
  */
 import { readFileSync } from "node:fs";
 import { parseSeasonConfig, seasonRow, specialDateRows, type SeasonConfig } from "../src/lib/season-config";
-import type { Allergen, Diet } from "../src/lib/rules/food";
 
 export type Kind = "MEMBER" | "MENTOR" | "VOLUNTEER";
 export type Role = "NONE" | "LEAD" | "ASSISTANT_LEAD" | "LEAD_MENTOR";
@@ -35,20 +34,21 @@ export interface SeedPerson {
   isAdmin?: boolean;
   approvedBy: string | null;
   memberships: SeedMembership[];
-  allergens?: Allergen[];
-  diets?: Diet[];
+  /** FoodOption keys: the lists the migration starts with. */
+  allergens?: string[];
+  diets?: string[];
   foodNote?: string;
 }
 
 /** Made-up food needs, handed out in turn to every fourth member and mentor. */
 const FAKE_FOOD: Pick<SeedPerson, "allergens" | "diets" | "foodNote">[] = [
-  { allergens: ["PEANUT", "TREE_NUT"], foodNote: "Severe: carries an EpiPen" },
-  { diets: ["VEGETARIAN"] },
-  { allergens: ["MILK"] },
-  { diets: ["GLUTEN_FREE"], allergens: ["WHEAT"] },
-  { diets: ["HALAL"] },
-  { allergens: ["SESAME"], diets: ["VEGAN"] },
-  { allergens: ["SHELLFISH", "FISH"] },
+  { allergens: ["peanuts", "tree-nuts"], foodNote: "Severe: carries an EpiPen" },
+  { diets: ["vegetarian"] },
+  { allergens: ["milk"] },
+  { diets: ["gluten-free"], allergens: ["wheat"] },
+  { diets: ["halal"] },
+  { allergens: ["sesame"], diets: ["vegan"] },
+  { allergens: ["shellfish", "fish"] },
 ];
 
 /**

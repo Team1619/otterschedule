@@ -16,6 +16,7 @@ const ROUTES = [
   "/subteam",
   "/meals",
   "/meals/2027-02-06",
+  "/meals/options",
   "/planner",
   "/planner/people",
   "/planner/people?q=students",

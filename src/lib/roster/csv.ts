@@ -9,12 +9,13 @@
  * - secondary_subteams: separated by ";"
  * - lead_role (on the primary subteam): lead | assistant lead | lead mentor, or blank
  * - planner, meal_coordinator: yes or blank
- * - allergies, diets: names separated by ";" (src/lib/rules/food.ts), e.g. "peanuts; tree nuts",
- *   "vegetarian". Not applied to someone who set their own in the app (foodChosen).
+ * - allergies, diets: names from the team's lists (Meals -> Diets and allergies) separated by
+ *   ";", e.g. "peanuts; tree nuts", "vegetarian". Not applied to someone who set their own in
+ *   the app (foodChosen).
  * Only name, email, role and food data: no other personal details are read.
  */
 
-import { cleanFoodNote, readAllergensCell, readDietsCell, type Allergen, type Diet } from "@/lib/rules/food";
+import { cleanFoodNote, readFoodCell, type FoodOptions } from "@/lib/rules/food";
 import { domainList, onTeamDomain } from "./config";
 
 export type Kind = "MEMBER" | "MENTOR" | "VOLUNTEER";
@@ -33,8 +34,8 @@ export interface RosterRow {
   /** Undefined when the file has no admin column: admin rights then stay as they are. */
   admin?: boolean;
   /** Undefined when the file has no such column: left as they are. */
-  allergens?: Allergen[];
-  diets?: Diet[];
+  allergens?: string[];
+  diets?: string[];
   foodNote?: string | null;
 }
 
@@ -110,7 +111,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function readRoster(
   text: string,
-  opts: { subteamNames: string[]; emailDomains: string[] },
+  opts: { subteamNames: string[]; emailDomains: string[]; foodOptions?: FoodOptions },
 ): { rows: RosterRow[]; errors: RowError[] } {
   const table = parseCsv(text);
   const errors: RowError[] = [];
@@ -173,12 +174,12 @@ export function readRoster(
     const admin = col.has("admin") ? yes(get("admin")) : undefined;
     const food: Pick<RosterRow, "allergens" | "diets" | "foodNote"> = {};
     if (col.has("allergies")) {
-      const r = readAllergensCell(get("allergies"));
+      const r = readFoodCell(get("allergies"), opts.foodOptions?.allergies ?? [], "allergy");
       if (r.ok) food.allergens = r.values;
       else err(r.message);
     }
     if (col.has("diets")) {
-      const r = readDietsCell(get("diets"));
+      const r = readFoodCell(get("diets"), opts.foodOptions?.diets ?? [], "diet");
       if (r.ok) food.diets = r.values;
       else err(r.message);
     }
@@ -236,10 +237,10 @@ export interface CurrentPerson {
   isPlanner: boolean;
   isMealCoordinator: boolean;
   isAdmin: boolean;
-  allergens: Allergen[];
-  diets: Diet[];
+  allergens: string[];
+  diets: string[];
   foodNote: string | null;
-  /** Set their own food allergies and diets in the app (or a planner did): an import leaves those alone. */
+  /** Set their own diets and food allergies in the app (or a planner did): an import leaves those alone. */
   foodChosen: boolean;
   /** Memberships in the active season, by subteam name. */
   memberships: { subteam: string; isPrimary: boolean; role: LeadRole }[];

@@ -1,10 +1,10 @@
 import { ActionForm } from "@/components/action-form";
-import { Card, EmptyState, Icon, IconLink, TextField } from "@/components/m3";
+import { Card, EmptyState, Icon, IconLink, LinkButton, TextField } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
 import { loadCoverage } from "@/lib/coverage/load";
 import { iso, mondayOf, pickDate, weekDays } from "@/lib/calendar/weeks";
 import { addDays, formatLongDate, parseDateOnly, zonedDate } from "@/lib/dates";
-import { canSeeFoodNeeds, canViewMeals } from "@/lib/permissions";
+import { canManageFoodOptions, canSeeFoodNeeds, canViewMeals } from "@/lib/permissions";
 import Link from "next/link";
 import { MEAL_LABEL as LABEL, mealCounts, PROVIDER_MAX, type Meal } from "@/lib/rules/meals";
 import { prisma } from "@/lib/db";
@@ -45,9 +45,18 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
 
   return (
     <section className="space-y-4">
-      <PageHeader title="Meal headcounts">
+      <PageHeader
+        title="Meal headcounts"
+        actions={
+          canManageFoodOptions(viewer) && (
+            <LinkButton href="/meals/options" variant="outlined" icon="tune">
+              Diets and allergies
+            </LinkButton>
+          )
+        }
+      >
         People signed up for the shifts that serve each meal, each counted once. Counts change as people sign up and
-        drop. Note who is providing each meal, and open a day to see who is eating and their allergies and diets.
+        drop. Note who is providing each meal, and open a day to see who is eating and their diets and allergies.
       </PageHeader>
       <nav className="flex items-center justify-between gap-1" aria-label="Weeks">
         <IconLink href={`/meals?week=${iso(addDays(first, -28))}`} icon="chevron_left" label="Earlier weeks" />

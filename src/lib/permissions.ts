@@ -141,8 +141,11 @@ export function canSeeFoodNeeds(v: Pick<Viewer, "isPlanner" | "isMealCoordinator
   return isPlanner(v) || (v.isMealCoordinator && !v.pending);
 }
 
+/** The team's allergy and diet lists (Meals -> Diets and allergies): whoever plans the food. */
+export const canManageFoodOptions = canSeeFoodNeeds;
+
 /**
- * Changing someone's food allergies and diets: members and mentors their own (in Settings),
+ * Changing someone's diets and food allergies: members and mentors their own (in Settings),
  * planners and admins anyone's who eats at meals.
  */
 export function canEditFood(v: Pick<Viewer, "id" | "isPlanner" | "kind"> & Who, person: { id: string; kind: PersonKind }): boolean {

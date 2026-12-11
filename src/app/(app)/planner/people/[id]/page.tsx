@@ -14,7 +14,8 @@ import { mondayOf, pickDate } from "@/lib/calendar/weeks";
 import { zonedDate } from "@/lib/dates";
 import Link from "next/link";
 import { isAdmin, kindLabel } from "@/lib/permissions";
-import { ALLERGEN_WORD, DIET_WORD } from "@/lib/rules/food";
+import { foodLabels } from "@/lib/rules/food";
+import { loadFoodOptions } from "@/lib/food-options";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
@@ -38,6 +39,7 @@ export default async function PlannerPersonPage({
   const sp = await searchParams;
   const { week } = sp;
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
+  const foodOptions = await loadFoodOptions(prisma);
   const profile = await prisma.person.findUniqueOrThrow({
     where: { id: person.id },
     select: { rosterName: true, nameChosen: true, pronouns: true, subteamsChosen: true, allergens: true, diets: true, foodNote: true, foodChosen: true, photo: { select: { hash: true } } },
@@ -107,10 +109,10 @@ export default async function PlannerPersonPage({
         </ActionForm>
       )}
       <Disclosure
-        summary="Allergies and diets"
+        summary="Diets and allergies"
         supporting={
           <span data-testid="planner-food-summary">
-            {[...profile.allergens.map((a) => ALLERGEN_WORD[a]), ...profile.diets.map((d) => DIET_WORD[d])].join(", ") ||
+            {foodLabels(foodOptions, profile).join(", ") ||
               (profile.foodNote ? "See the note" : "Nothing noted")}
           </span>
         }
@@ -125,7 +127,7 @@ export default async function PlannerPersonPage({
           </p>
           <ActionForm action={plannerUpdateFood} testId="planner-food-form">
             <input type="hidden" name="personId" value={person.id} />
-            <FoodFields food={profile} />
+            <FoodFields food={profile} options={foodOptions} />
           </ActionForm>
         </div>
       </Disclosure>

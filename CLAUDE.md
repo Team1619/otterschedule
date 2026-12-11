@@ -74,7 +74,7 @@ along with the behavior: `docs/` in the same commit, and the wiki page when the 
 - **No secrets in git.** Commit `.env.example` files, never `.env`.
 - **Privacy:** drop reasons, notes and emails are visible only to the roles the permissions
   module allows. Slack messages, push notifications and calendar feeds never carry reasons or notes; the Meals
-  list and the parent feed never carry other people's names. Allergies and diets are seen only
+  list and the parent feed never carry other people's names. Diets and allergies are seen only
   by the person, meal coordinators (a meal's day page), planners and admins, and never leave the app. Keep the
   existing tests that assert this, and add one when you add a view.
 - **Safety rule:** the minimum-mentors-per-shift check is the one rule that matters most;

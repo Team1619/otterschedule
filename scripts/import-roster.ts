@@ -16,6 +16,7 @@ import { databaseUrl } from "../src/lib/database-url";
 import { applyRoster, previewRoster, RosterRefusal } from "../src/lib/roster/apply";
 import { MAX_CSV_BYTES, rosterEmailDomains } from "../src/lib/roster/config";
 import { readRoster } from "../src/lib/roster/csv";
+import { loadFoodOptions } from "../src/lib/food-options";
 
 async function main() {
   const [file, ...flags] = process.argv.slice(2);
@@ -27,7 +28,7 @@ async function main() {
     const season = await db.season.findFirst({ where: { isActive: true } });
     if (!season) throw new Error("No active season.");
     const subteams = await db.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, select: { name: true } });
-    const { rows, errors } = readRoster(text, { subteamNames: subteams.map((s) => s.name), emailDomains: rosterEmailDomains() });
+    const { rows, errors } = readRoster(text, { subteamNames: subteams.map((s) => s.name), emailDomains: rosterEmailDomains(), foodOptions: await loadFoodOptions(db) });
     if (errors.length) {
       for (const e of errors) console.error(`Line ${e.line}: ${e.message}`);
       process.exitCode = 1;
