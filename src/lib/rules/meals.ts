@@ -1,12 +1,14 @@
 /**
  * Meal headcounts: for each date and meal, the people signed up for any open work
  * shift that day serving that meal, each counted once (someone on the Saturday morning and
- * afternoon shifts is one lunch). Counts only: no names leave this function. Pure.
+ * afternoon shifts is one lunch). Ids and counts only: no names come in or leave. Pure.
  */
 import type { CoverageSignup } from "./coverage";
 import { counts, countsAsShift } from "./types";
 
 export type Meal = "LUNCH" | "DINNER";
+
+export const MEAL_LABEL: Record<Meal, string> = { LUNCH: "Lunch (12:00)", DINNER: "Dinner (5:00)" };
 
 export interface MealShift {
   id: string;
@@ -21,8 +23,11 @@ export interface MealCount {
   total: number;
 }
 
-export function mealCounts(shifts: MealShift[], signups: CoverageSignup[]): Map<string, Partial<Record<Meal, MealCount>>> {
-  const out = new Map<string, Partial<Record<Meal, MealCount>>>();
+/**
+ * Who eats each meal: by date, then meal, the people signed up for an open shift serving it,
+ * each once, with their kind. For the one-day view; mealCounts reduces it to numbers.
+ */
+export function mealPeople(shifts: MealShift[], signups: CoverageSignup[]): Map<string, Map<Meal, Map<string, CoverageSignup["personKind"]>>> {
   const people = new Map<string, Map<Meal, Map<string, CoverageSignup["personKind"]>>>();
   const byShift = new Map<string, CoverageSignup[]>();
   for (const s of signups) if (counts(s)) byShift.set(s.shiftId, [...(byShift.get(s.shiftId) ?? []), s]);
@@ -37,7 +42,12 @@ export function mealCounts(shifts: MealShift[], signups: CoverageSignup[]): Map<
       for (const s of byShift.get(sh.id) ?? []) who.set(s.personId, s.personKind);
     }
   }
-  for (const [date, day] of people) {
+  return people;
+}
+
+export function mealCounts(shifts: MealShift[], signups: CoverageSignup[]): Map<string, Partial<Record<Meal, MealCount>>> {
+  const out = new Map<string, Partial<Record<Meal, MealCount>>>();
+  for (const [date, day] of mealPeople(shifts, signups)) {
     const entry: Partial<Record<Meal, MealCount>> = {};
     for (const [meal, who] of day) {
       const kinds = [...who.values()];

@@ -5,13 +5,16 @@ import { Banner } from "@/components/m3";
 import { RepeatNotices } from "@/components/repeat-notices";
 import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
 import { Avatar, photoUrl } from "@/components/avatar";
-import { plannerRemovePhoto, plannerSubteamsToRoster } from "../actions";
+import { plannerRemovePhoto, plannerSubteamsToRoster, plannerUpdateFood } from "../actions";
+import { FoodFields } from "@/components/food-fields";
+import { Disclosure } from "@/components/m3";
 import { prisma } from "@/lib/db";
 import { PersonWeek } from "@/components/person-week";
 import { mondayOf, pickDate } from "@/lib/calendar/weeks";
 import { zonedDate } from "@/lib/dates";
 import Link from "next/link";
 import { isAdmin, kindLabel } from "@/lib/permissions";
+import { ALLERGEN_WORD, DIET_WORD } from "@/lib/rules/food";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
@@ -37,7 +40,7 @@ export default async function PlannerPersonPage({
   const monday = mondayOf(pickDate(week, zonedDate(new Date(), season.timeZone), season));
   const profile = await prisma.person.findUniqueOrThrow({
     where: { id: person.id },
-    select: { rosterName: true, nameChosen: true, pronouns: true, subteamsChosen: true, photo: { select: { hash: true } } },
+    select: { rosterName: true, nameChosen: true, pronouns: true, subteamsChosen: true, allergens: true, diets: true, foodNote: true, foodChosen: true, photo: { select: { hash: true } } },
   });
 
   return (
@@ -103,6 +106,29 @@ export default async function PlannerPersonPage({
           <input type="hidden" name="personId" value={person.id} />
         </ActionForm>
       )}
+      <Disclosure
+        summary="Allergies and diets"
+        supporting={
+          <span data-testid="planner-food-summary">
+            {[...profile.allergens.map((a) => ALLERGEN_WORD[a]), ...profile.diets.map((d) => DIET_WORD[d])].join(", ") ||
+              (profile.foodNote ? "See the note" : "Nothing noted")}
+          </span>
+        }
+        icon="restaurant"
+      >
+        <div className="space-y-4">
+          <p className="text-body-m text-on-surface-variant">
+            {profile.foodChosen
+              ? "Set in the app, so roster imports leave these alone."
+              : "Until they or a planner change these here, they follow the roster."}{" "}
+            Only meal coordinators and planners see them.
+          </p>
+          <ActionForm action={plannerUpdateFood} testId="planner-food-form">
+            <input type="hidden" name="personId" value={person.id} />
+            <FoodFields food={profile} />
+          </ActionForm>
+        </div>
+      </Disclosure>
       <PersonWeek person={person} season={season} week={monday} mode="planner" basePath={`/planner/people/${person.id}`} />
     </section>
   );

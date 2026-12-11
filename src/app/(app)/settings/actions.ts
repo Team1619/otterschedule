@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/action-form";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { canSignUp } from "@/lib/permissions";
+import { canEditFood, canSignUp } from "@/lib/permissions";
+import { readFoodFields, saveFood } from "@/lib/people/food";
 import { cleanPreferredName, cleanPronouns, planRoleRequest, planSubteams } from "@/lib/people/profile";
 import { reencodePhoto } from "@/lib/images/reencode";
 import { notifyRoleRequest, recordRoleRequest } from "@/lib/people/requests";
@@ -128,4 +129,14 @@ export async function withdrawRoleRequest(): Promise<ActionState> {
     prisma.subteamMembership.updateMany({ where: { personId: viewer.id }, data: { requestedRole: null } }),
   ]);
   return done("Request withdrawn.");
+}
+
+/** The person's own food allergies, diets and note. Roster imports leave them alone from now on. */
+export async function updateFood(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await requireViewer();
+  if (!canEditFood(viewer, viewer)) return { ok: false, message: "Only members and mentors eat at shift meals." };
+  const r = readFoodFields(form);
+  if (!r.ok) return { ok: false, message: r.message };
+  await prisma.$transaction((tx) => saveFood(tx, { actorId: viewer.id, personId: viewer.id, food: r.food }));
+  return done("Saved.");
 }

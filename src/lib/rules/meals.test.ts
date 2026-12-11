@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoverageSignup } from "./coverage";
-import { cleanProvider, mealCounts, PROVIDER_MAX, type MealShift } from "./meals";
+import { cleanProvider, mealCounts, mealPeople, PROVIDER_MAX, type MealShift } from "./meals";
 
 const sat = "2027-01-30";
 const shifts: MealShift[] = [
@@ -32,6 +32,14 @@ describe("meal headcounts", () => {
     ]);
     expect(m.get(sat)).toEqual({ LUNCH: { members: 0, mentors: 0, total: 0 }, DINNER: { members: 0, mentors: 0, total: 0 } });
     expect(m.has("2027-01-31")).toBe(false);
+  });
+});
+
+describe("who eats each meal", () => {
+  it("lists each person once per meal with their kind, leaving out dropped people", () => {
+    const m = mealPeople(shifts, [su("a", "satM"), su("a", "satA"), su("m", "satA", "MENTOR"), su("b", "satE"), su("c", "satE", "MEMBER", { status: "DROPPED" })]);
+    expect([...m.get(sat)!.get("LUNCH")!]).toEqual([["a", "MEMBER"], ["m", "MENTOR"]]);
+    expect([...m.get(sat)!.get("DINNER")!]).toEqual([["b", "MEMBER"]]);
   });
 });
 

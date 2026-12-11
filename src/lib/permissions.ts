@@ -133,6 +133,23 @@ export function canViewMeals(v: Pick<Viewer, "isPlanner" | "isMealCoordinator" |
   return isPlanner(v) || v.isMealCoordinator;
 }
 
+/**
+ * Who is eating a meal, by name, with their food allergies, diets and notes (the meal's day
+ * page). Meal coordinators, planners and admins: whoever plans the food.
+ */
+export function canSeeFoodNeeds(v: Pick<Viewer, "isPlanner" | "isMealCoordinator" | "kind"> & Who): boolean {
+  return isPlanner(v) || (v.isMealCoordinator && !v.pending);
+}
+
+/**
+ * Changing someone's food allergies and diets: members and mentors their own (in Settings),
+ * planners and admins anyone's who eats at meals.
+ */
+export function canEditFood(v: Pick<Viewer, "id" | "isPlanner" | "kind"> & Who, person: { id: string; kind: PersonKind }): boolean {
+  if (person.kind === "VOLUNTEER") return false;
+  return (v.id === person.id && canSignUp(v)) || isPlanner(v);
+}
+
 export interface NavItem {
   href: string;
   label: string;

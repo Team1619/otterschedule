@@ -2,15 +2,19 @@
  * Roster CSV. Pure: parse, validate, and diff against the current
  * roster for the preview. Columns (header row, any order, case-insensitive):
  *   name, email, kind, primary_subteam, secondary_subteams, lead_role, planner, meal_coordinator,
- *   admin (optional: without the column, admin rights are left as they are)
+ *   admin (optional: without the column, admin rights are left as they are),
+ *   allergies, diets, food_note (optional: without a column, that is left as it is)
  * - kind: member | mentor | volunteer ("student" is also accepted and means member, in any
  *   letter case; it is never displayed)
  * - secondary_subteams: separated by ";"
  * - lead_role (on the primary subteam): lead | assistant lead | lead mentor, or blank
  * - planner, meal_coordinator: yes or blank
- * Only name, email and role data: no other personal details are read.
+ * - allergies, diets: names separated by ";" (src/lib/rules/food.ts), e.g. "peanuts; tree nuts",
+ *   "vegetarian". Not applied to someone who set their own in the app (foodChosen).
+ * Only name, email, role and food data: no other personal details are read.
  */
 
+import { cleanFoodNote, readAllergensCell, readDietsCell, type Allergen, type Diet } from "@/lib/rules/food";
 import { domainList, onTeamDomain } from "./config";
 
 export type Kind = "MEMBER" | "MENTOR" | "VOLUNTEER";
@@ -28,6 +32,10 @@ export interface RosterRow {
   mealCoordinator: boolean;
   /** Undefined when the file has no admin column: admin rights then stay as they are. */
   admin?: boolean;
+  /** Undefined when the file has no such column: left as they are. */
+  allergens?: Allergen[];
+  diets?: Diet[];
+  foodNote?: string | null;
 }
 
 export interface RowError {
@@ -36,7 +44,20 @@ export interface RowError {
 }
 
 export const MAX_ROWS = 2000;
-const COLUMNS = ["name", "email", "kind", "primary_subteam", "secondary_subteams", "lead_role", "planner", "meal_coordinator", "admin"] as const;
+const COLUMNS = [
+  "name",
+  "email",
+  "kind",
+  "primary_subteam",
+  "secondary_subteams",
+  "lead_role",
+  "planner",
+  "meal_coordinator",
+  "admin",
+  "allergies",
+  "diets",
+  "food_note",
+] as const;
 const REQUIRED = ["name", "email", "kind"] as const;
 
 /** RFC 4180 CSV: quoted fields, doubled quotes, commas and newlines inside quotes, CRLF. */
@@ -150,6 +171,22 @@ export function readRoster(
     const planner = yes(get("planner"));
     const mealCoordinator = yes(get("meal_coordinator"));
     const admin = col.has("admin") ? yes(get("admin")) : undefined;
+    const food: Pick<RosterRow, "allergens" | "diets" | "foodNote"> = {};
+    if (col.has("allergies")) {
+      const r = readAllergensCell(get("allergies"));
+      if (r.ok) food.allergens = r.values;
+      else err(r.message);
+    }
+    if (col.has("diets")) {
+      const r = readDietsCell(get("diets"));
+      if (r.ok) food.diets = r.values;
+      else err(r.message);
+    }
+    if (col.has("food_note")) {
+      const r = cleanFoodNote(get("food_note"));
+      if (r.ok) food.foodNote = r.note;
+      else err(r.message.replace("Anything else", "Food note"));
+    }
 
     if (kind === "VOLUNTEER") {
       if (primaryRaw || secondarySubteams.length) err("Volunteers are not on a subteam.");
@@ -163,7 +200,19 @@ export function readRoster(
     if (planner && kind !== "MENTOR") err("Only mentors can be planners.");
 
     if (errors.length === before && kind && leadRole) {
-      rows.push({ line, name, email, kind, primarySubteam, secondarySubteams, leadRole, planner, mealCoordinator, ...(admin === undefined ? {} : { admin }) });
+      rows.push({
+        line,
+        name,
+        email,
+        kind,
+        primarySubteam,
+        secondarySubteams,
+        leadRole,
+        planner,
+        mealCoordinator,
+        ...(admin === undefined ? {} : { admin }),
+        ...food,
+      });
     }
   });
   return { rows, errors };
@@ -187,6 +236,11 @@ export interface CurrentPerson {
   isPlanner: boolean;
   isMealCoordinator: boolean;
   isAdmin: boolean;
+  allergens: Allergen[];
+  diets: Diet[];
+  foodNote: string | null;
+  /** Set their own food allergies and diets in the app (or a planner did): an import leaves those alone. */
+  foodChosen: boolean;
   /** Memberships in the active season, by subteam name. */
   memberships: { subteam: string; isPrimary: boolean; role: LeadRole }[];
 }
@@ -228,6 +282,7 @@ export function diffRoster(current: CurrentPerson[], rows: RosterRow[]): RosterD
     const b = membershipsOf(row).map(memKey).sort().join(",");
     // Subteams the person set themselves stay, unless they stop being a member or mentor.
     if (a !== b && (!p.subteamsChosen || row.kind === "VOLUNTEER")) changes.push("subteams or lead role");
+    if (foodChanges(p, row)) changes.push("allergies or diets");
     if (p.pending) changes.push("approved through the roster");
     if (!p.active) d.reactivate.push({ row, person: p });
     if (changes.length) d.update.push({ row, person: p, changes });
@@ -235,6 +290,25 @@ export function diffRoster(current: CurrentPerson[], rows: RosterRow[]): RosterD
   }
   for (const p of current) if (p.active && !p.pending && !inFile.has(p.email.toLowerCase())) d.deactivate.push(p);
   return d;
+}
+
+/** The food fields this row would set on the person: none when they set their own, or the file has no such columns. */
+export function foodFromRow(p: Pick<CurrentPerson, "foodChosen"> | undefined, row: RosterRow): Partial<Pick<RosterRow, "allergens" | "diets" | "foodNote">> {
+  if (p?.foodChosen) return {};
+  return {
+    ...(row.allergens === undefined ? {} : { allergens: row.allergens }),
+    ...(row.diets === undefined ? {} : { diets: row.diets }),
+    ...(row.foodNote === undefined ? {} : { foodNote: row.foodNote }),
+  };
+}
+
+function foodChanges(p: CurrentPerson, row: RosterRow): boolean {
+  const f = foodFromRow(p, row);
+  return (
+    (f.allergens !== undefined && f.allergens.join() !== p.allergens.join()) ||
+    (f.diets !== undefined && f.diets.join() !== p.diets.join()) ||
+    (f.foodNote !== undefined && f.foodNote !== p.foodNote)
+  );
 }
 
 /**

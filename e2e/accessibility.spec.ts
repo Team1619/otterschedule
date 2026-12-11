@@ -21,6 +21,7 @@ const ROUTES: Record<string, string[]> = {
     "/planner/roster",
     "/planner/calendar-changes",
     "/meals",
+    "/meals/2027-02-06",
   ],
   admin: ["/", "/settings", "/admin", "/admin/team", "/admin/notifications", "/admin/admins?q=a", "/admin/sign-in", "/admin/people"],
 };
