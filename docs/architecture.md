@@ -57,7 +57,7 @@ in). That is why they can be unit-tested against a real season calendar.
 
 | Model | Holds |
 | --- | --- |
-| `Person` | A roster entry: name, email, kind (member, mentor, volunteer), planner and meal coordinator flags, active, the private calendar token, food allergies and diets. Linked to a Better Auth `User` on first sign-in |
+| `Person` | A roster entry: name, email, kind (member, mentor, volunteer), planner and meal coordinator flags, active, the private calendar token, diets and food allergies (`FoodOption` keys). Linked to a Better Auth `User` on first sign-in |
 | `SubteamMembership` | A person on a subteam: primary or not, and their role there (none, lead, assistant lead, lead mentor) |
 | `TeamSettings` | The one row for team number, name and brand color |
 | `Season` | Name, dates, signup deadline, time zone and rule thresholds. One season is active |
@@ -67,6 +67,7 @@ in). That is why they can be unit-tested against a real season calendar.
 | `Shift` | A generated shift: date, UTC start and end, code, meals, open or cancelled, and whether a planner overrode it |
 | `Signup` | One person on one shift under one subteam: planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it, and the Repeat weekly run that added it |
 | `RepeatRun` | One Repeat weekly application: whose, how many it added, and when it was undone |
+| `FoodOption` | An allergy or diet on the team's lists: a key that never changes, a label, and its place in the list |
 | `QualificationGrant` | A skill sign-off from the latest skills CSV import |
 | `SentReminder` | Which Slack reminders went out, so a restart never repeats one |
 | `AuditLog` | Who did what to which record, and when |

@@ -192,7 +192,7 @@ describe("permissions", () => {
   });
 });
 
-describe("food allergies and diets", () => {
+describe("diets and food allergies", () => {
   it("meal coordinators, planners and admins see who eats and what they need; nobody else", () => {
     expect(canSeeFoodNeeds(viewer({ isMealCoordinator: true, kind: "VOLUNTEER" }))).toBe(true);
     expect(canSeeFoodNeeds(viewer({ isPlanner: true, kind: "MENTOR" }))).toBe(true);

@@ -6,7 +6,8 @@ import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { addDays, formatLongDate, isDateOnly, parseDateOnly } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { canSeeFoodNeeds, kindLabel, type PersonKind } from "@/lib/permissions";
-import { ALLERGEN_WORD, DIET_WORD, hasFoodNeeds, mealNeeds, type Eater } from "@/lib/rules/food";
+import { foodLabels, hasFoodNeeds, mealNeeds, type Eater } from "@/lib/rules/food";
+import { loadFoodOptions } from "@/lib/food-options";
 import { MEAL_LABEL, mealPeople, type Meal } from "@/lib/rules/meals";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
@@ -15,7 +16,7 @@ import { NoSeason } from "@/components/no-season";
 export const dynamic = "force-dynamic";
 
 /**
- * One day's meals: who is eating each one, by name, and the allergies and diets to plan for.
+ * One day's meals: who is eating each one, by name, and the diets and allergies to plan for.
  * Meal coordinators, planners and admins only. Names and food needs never leave this page.
  */
 export default async function MealDayPage({ params }: { params: Promise<{ date: string }> }) {
@@ -32,12 +33,13 @@ export default async function MealDayPage({ params }: { params: Promise<{ date: 
   ).get(date);
   const meals = (["LUNCH", "DINNER"] as Meal[]).filter((m) => byMeal?.has(m));
   const ids = [...new Set(meals.flatMap((m) => [...byMeal!.get(m)!.keys()]))];
-  const [people, providers] = await Promise.all([
+  const [people, providers, foodOptions] = await Promise.all([
     prisma.person.findMany({
       where: { id: { in: ids } },
       select: { id: true, displayName: true, kind: true, allergens: true, diets: true, foodNote: true },
     }),
     prisma.mealProvider.findMany({ where: { seasonId: season.id, date: day }, select: { meal: true, provider: true } }),
+    loadFoodOptions(prisma),
   ]);
   const person = new Map(people.map((p) => [p.id, p]));
   const back = `/meals?week=${iso(mondayOf(day))}`;
@@ -45,7 +47,7 @@ export default async function MealDayPage({ params }: { params: Promise<{ date: 
   return (
     <section className="space-y-4">
       <PageHeader title={formatLongDate(day)} back={{ href: back, label: "Meals" }}>
-        Who is eating, from the shifts they signed up for, and the allergies and diets to plan for. It changes as people
+        Who is eating, from the shifts they signed up for, and the diets and allergies to plan for. It changes as people
         sign up and drop. Only meal coordinators and planners see this page.
       </PageHeader>
       <nav className="flex items-center justify-between gap-1" aria-label="Days">
@@ -64,11 +66,11 @@ export default async function MealDayPage({ params }: { params: Promise<{ date: 
             .filter((p) => p !== undefined)
             .map((p) => ({ id: p.id, name: p.displayName, kind: p.kind, allergens: p.allergens, diets: p.diets, foodNote: p.foodNote }))
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-          const needs = mealNeeds(eaters);
+          const needs = mealNeeds(foodOptions, eaters);
           const members = eaters.filter((e) => e.kind === "MEMBER").length;
           const mentors = eaters.filter((e) => e.kind === "MENTOR").length;
           const provider = providers.find((p) => p.meal === m)?.provider;
-          const none = !needs.allergens.length && !needs.diets.length && !needs.notes.length;
+          const none = !needs.diets.length && !needs.allergies.length && !needs.notes.length;
           return (
             <Card key={m} variant="outlined" className="space-y-4 p-4" data-testid="meal-day" data-meal={m}>
               <div className="space-y-1">
@@ -89,26 +91,26 @@ export default async function MealDayPage({ params }: { params: Promise<{ date: 
               <div className="space-y-2" data-testid="meal-needs">
                 <h3 className="text-title-s text-on-surface">Plan for</h3>
                 {none ? (
-                  <p className="text-body-m text-on-surface-variant">Nobody eating has noted an allergy or diet.</p>
+                  <p className="text-body-m text-on-surface-variant">Nobody eating has noted a diet or allergy.</p>
                 ) : (
                   <ul className="divide-y divide-outline-variant rounded-shape-md bg-surface-container-low">
-                    {needs.allergens.map((g) => (
-                      <li key={g.allergen} className="flex items-start gap-3 px-3 py-2" data-testid="need" data-need={g.allergen}>
-                        <Icon name="warning" size={20} className="mt-0.5 shrink-0 text-error" />
+                    {needs.diets.map((g) => (
+                      <li key={g.option.key} className="flex items-start gap-3 px-3 py-2" data-testid="need" data-need={g.option.key}>
+                        <Icon name="restaurant" size={20} className="mt-0.5 shrink-0 text-on-surface-variant" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-title-s text-on-surface">
-                            {ALLERGEN_WORD[g.allergen]} allergy · {g.names.length}
+                            {g.option.label} · {g.names.length}
                           </span>
                           <span className="block text-body-m text-on-surface-variant">{g.names.join(", ")}</span>
                         </span>
                       </li>
                     ))}
-                    {needs.diets.map((g) => (
-                      <li key={g.diet} className="flex items-start gap-3 px-3 py-2" data-testid="need" data-need={g.diet}>
-                        <Icon name="restaurant" size={20} className="mt-0.5 shrink-0 text-on-surface-variant" />
+                    {needs.allergies.map((g) => (
+                      <li key={g.option.key} className="flex items-start gap-3 px-3 py-2" data-testid="need" data-need={g.option.key}>
+                        <Icon name="warning" size={20} className="mt-0.5 shrink-0 text-error" />
                         <span className="min-w-0 flex-1">
                           <span className="block text-title-s text-on-surface">
-                            {DIET_WORD[g.diet]} · {g.names.length}
+                            {g.option.label} allergy · {g.names.length}
                           </span>
                           <span className="block text-body-m text-on-surface-variant">{g.names.join(", ")}</span>
                         </span>
@@ -136,7 +138,7 @@ export default async function MealDayPage({ params }: { params: Promise<{ date: 
                         {" "}
                         · {kindLabel(e.kind)}
                         {hasFoodNeeds(e)
-                          ? ` · ${[...e.allergens.map((a) => ALLERGEN_WORD[a]), ...e.diets.map((d) => DIET_WORD[d])].join(", ") || "see note"}`
+                          ? ` · ${foodLabels(foodOptions, e).join(", ") || "see note"}`
                           : ""}
                       </span>
                     </li>

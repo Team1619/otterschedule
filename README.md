@@ -37,7 +37,7 @@ replace a signup spreadsheet that broke every season. Any team can run its own.
 - **For planners**: a season calendar generated from shift templates and special dates
   (holidays, competitions, full days), previewed before it changes; edit anyone's signups,
   with a warning for every rule an edit breaks; roster import from a CSV.
-- **Meals**: headcounts per meal for the meal coordinator, and for each day who is eating with their allergies and diets.
+- **Meals**: headcounts per meal for the meal coordinator, and for each day who is eating with their diets and allergies.
 - **Calendar feeds**: a private link a member gives their parents, and a feed per subteam.
 - **Private by default**: drop reasons and emails are shown only to the roles that need them,
   and nothing extra is stored about anyone.

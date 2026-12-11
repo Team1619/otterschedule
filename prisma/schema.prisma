@@ -67,27 +67,6 @@ enum Meal {
   DINNER
 }
 
-/// The nine major food allergens.
-enum Allergen {
-  MILK
-  EGG
-  FISH
-  SHELLFISH
-  TREE_NUT
-  PEANUT
-  WHEAT
-  SOY
-  SESAME
-}
-
-enum Diet {
-  VEGETARIAN
-  VEGAN
-  GLUTEN_FREE
-  HALAL
-  KOSHER
-}
-
 enum SpecialDateType {
   NO_MEETING
   FULL_DAY
@@ -99,7 +78,7 @@ enum SpecialDateType {
 // ---------------------------------------------------------------------------
 
 /// A roster member. Imported from the team's internal roster: name, team email, subteam
-/// and role, and optionally food allergies and diets. No birth dates, phone numbers or addresses.
+/// and role, and optionally diets and food allergies. No birth dates, phone numbers or addresses.
 model Person {
   id                String      @id @default(cuid())
   /// The name shown everywhere: the person's preferred name when they set one, else rosterName.
@@ -162,15 +141,15 @@ model Person {
   /// get is on, on every device where they turned notifications on.
   pushOff PushTopic[] @default([])
 
-  /// Food allergies and diets, for planning meals. Seen only by the person, meal coordinators,
-  /// planners and admins (src/lib/permissions.ts); never in feeds, Slack, notifications,
-  /// exports or the audit log.
-  allergens  Allergen[] @default([])
-  diets      Diet[]     @default([])
+  /// Diets and food allergies, for planning meals: FoodOption keys. Seen only by the person,
+  /// meal coordinators, planners and admins (src/lib/permissions.ts); never in feeds, Slack,
+  /// notifications, exports or the audit log.
+  allergens  String[] @default([])
+  diets      String[] @default([])
   /// Anything the lists don't cover ("severe: no shared fryer"). 200 characters at most.
   foodNote   String?
   /// Set from the app (by the person or a planner): roster imports leave these alone from then on.
-  foodChosen Boolean    @default(false)
+  foodChosen Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -418,6 +397,24 @@ model Shift {
 }
 
 /// Per season, so the list can change. Member targets on the core four.
+enum FoodKind {
+  ALLERGY
+  DIET
+}
+
+/// An allergy or diet people can pick, managed by meal coordinators and planners (Meals ->
+/// Diets and allergies). Starts with the nine major allergens and five common diets. The key
+/// never changes, so renaming keeps everyone's picks; removing one takes it off everyone.
+model FoodOption {
+  key      String   @id
+  kind     FoodKind
+  label    String
+  position Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// Who is providing a meal (a family, a restaurant): free text typed by a meal coordinator or
 /// planner, never linked to a person. Seen only where meal headcounts are (Meals page).
 model MealProvider {

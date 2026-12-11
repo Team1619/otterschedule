@@ -1,30 +1,28 @@
 import { FilterChip, TextField } from "@/components/m3";
-import { ALLERGEN_WORD, ALLERGENS, DIET_WORD, DIETS, FOOD_NOTE_MAX, type Food } from "@/lib/rules/food";
+import { FOOD_NOTE_MAX, type Food, type FoodOptions } from "@/lib/rules/food";
 
 /** Food allergies, diets and a note, as chips and a field: goes inside an ActionForm. */
-export function FoodFields({ food }: { food: Food }) {
+export function FoodFields({ food, options }: { food: Food; options: FoodOptions }) {
+  const lists = [
+    { legend: "Diet", name: "diet", list: options.diets, picked: food.diets },
+    { legend: "Allergies", name: "allergen", list: options.allergies, picked: food.allergens },
+  ];
   return (
     <>
-      <fieldset className="space-y-2">
-        <legend className="text-label-l text-on-surface-variant">Allergies</legend>
-        <div className="flex flex-wrap gap-2">
-          {ALLERGENS.map((a) => (
-            <FilterChip key={a} name="allergen" value={a} defaultChecked={food.allergens.includes(a)}>
-              {ALLERGEN_WORD[a]}
-            </FilterChip>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-label-l text-on-surface-variant">Diet</legend>
-        <div className="flex flex-wrap gap-2">
-          {DIETS.map((d) => (
-            <FilterChip key={d} name="diet" value={d} defaultChecked={food.diets.includes(d)}>
-              {DIET_WORD[d]}
-            </FilterChip>
-          ))}
-        </div>
-      </fieldset>
+      {lists
+        .filter((l) => l.list.length)
+        .map((l) => (
+          <fieldset key={l.name} className="space-y-2">
+            <legend className="text-label-l text-on-surface-variant">{l.legend}</legend>
+            <div className="flex flex-wrap gap-2">
+              {l.list.map((o) => (
+                <FilterChip key={o.key} name={l.name} value={o.key} defaultChecked={l.picked.includes(o.key)}>
+                  {o.label}
+                </FilterChip>
+              ))}
+            </div>
+          </fieldset>
+        ))}
       <TextField
         label="Anything else"
         name="foodNote"

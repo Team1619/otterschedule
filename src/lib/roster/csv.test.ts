@@ -213,19 +213,26 @@ describe("food columns", () => {
     id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
     allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
-  const withFood = (...lines: string[]) => readRoster([`${HEADER},allergies,diets,food_note`, ...lines].join("\n"), opts);
+  const foodOptions = {
+    allergies: [
+      { key: "peanuts", kind: "ALLERGY" as const, label: "Peanuts" },
+      { key: "tree-nuts", kind: "ALLERGY" as const, label: "Tree nuts" },
+    ],
+    diets: [{ key: "vegetarian", kind: "DIET" as const, label: "Vegetarian" }],
+  };
+  const withFood = (...lines: string[]) => readRoster([`${HEADER},allergies,diets,food_note`, ...lines].join("\n"), { ...opts, foodOptions });
 
   it("are optional: without them, rows carry no food values and nothing changes", () => {
     const { rows } = read("A B,a@team1619.test,member,Fabrication,,,,");
     expect(rows[0]).not.toHaveProperty("allergens");
     expect(rows[0]).not.toHaveProperty("diets");
-    expect(diffRoster([person({ allergens: ["PEANUT"] })], rows).unchanged).toBe(1);
+    expect(diffRoster([person({ allergens: ["peanuts"] })], rows).unchanged).toBe(1);
   });
 
-  it("read allergies and diets by name, and the note", () => {
+  it("read diets and allergies from the team's lists by name, and the note", () => {
     const r = withFood('A B,a@team1619.test,member,Fabrication,,,,,peanuts; Tree Nuts,vegetarian,"severe, carries an EpiPen"');
     expect(r.errors).toEqual([]);
-    expect(r.rows[0]).toMatchObject({ allergens: ["PEANUT", "TREE_NUT"], diets: ["VEGETARIAN"], foodNote: "severe, carries an EpiPen" });
+    expect(r.rows[0]).toMatchObject({ allergens: ["peanuts", "tree-nuts"], diets: ["vegetarian"], foodNote: "severe, carries an EpiPen" });
     expect(diffRoster([person({})], r.rows).update[0].changes).toEqual(["allergies or diets"]);
   });
 

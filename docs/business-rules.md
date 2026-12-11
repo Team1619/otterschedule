@@ -95,9 +95,10 @@ what the others allow.
 | Drop reasons and notes | no | no | yes | yes | if mentor | no | yes |
 | My subteam | no | their subteams | their subteams | every subteam | no | no | every subteam |
 | Meals: counts and providers | no | no | no | yes | yes | no | yes |
-| A meal's day: who is eating, their allergies and diets | no | no | no | yes | yes | no | yes |
-| Own allergies and diets (Settings) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
-| Anyone's allergies and diets (person page) | no | no | no | yes | no | no | yes |
+| A meal's day: who is eating, their diets and allergies | no | no | no | yes | yes | no | yes |
+| Own diets and allergies (Settings) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| Anyone's diets and allergies (person page) | no | no | no | yes | no | no | yes |
+| The allergy and diet lists (Meals → Diets and allergies) | no | no | no | yes | yes | no | yes |
 | Emails | no | no | no | yes | no | no | yes |
 | Planner screens and actions, Requests | no | no | no | yes | no | no | yes |
 | Admin screens | no | no | no | no | no | no | yes |
@@ -208,7 +209,7 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
   email; kind; subteams and roles; planner, meal coordinator and admin flags; signups; skill
   sign-offs from the skills import; the private calendar token; for mentors, who approved
   them. Optional, set by the person: pronouns and a picture. Optional for members and mentors:
-  food allergies (the nine major allergens), diets and a short note, for meals. No phone
+  diets and food allergies, picked from the team's lists, and a short note, for meals. No phone
   numbers, birth dates or addresses.
 - **Drop reasons and notes:** mentors and planners only.
 - **Emails:** planners only.
@@ -218,7 +219,13 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
 - **Meals:** the Meals list is counts only; it never loads the names of people signed up.
   "Provided by" is free text a meal coordinator or planner types for each meal (a family, a
   restaurant), never linked to anyone on the roster, and shown only on the Meals pages.
-- **Allergies and diets:** set by the person in Settings, by a planner on the person's page, or
+- **Allergy and diet lists:** the team's own, managed by meal coordinators and planners on
+  Meals → Diets and allergies. They start with the nine major allergens (peanuts, tree nuts,
+  milk, eggs, wheat, soy, sesame, fish, shellfish) and five diets (vegetarian, vegan,
+  gluten-free, halal, kosher). A name is unique across both lists, ignoring letter case and a
+  final "s". Renaming keeps everyone's picks; removing one takes it off everyone who picked
+  it, after a confirmation that says how many people that is.
+- **Diets and allergies:** set by the person in Settings, by a planner on the person's page, or
   by the roster import's optional `allergies`, `diets` and `food_note` columns. Once the person
   or a planner sets them in the app, imports leave them alone. Seen only by the person, meal
   coordinators, planners and admins: a meal's day page lists who is eating, by name, with
