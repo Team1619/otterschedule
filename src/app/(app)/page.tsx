@@ -17,6 +17,7 @@ import { checkWeek } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { underSubteam } from "@/lib/signups/subteams";
 
 export const dynamic = "force-dynamic";
 
@@ -111,6 +112,7 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
       reason: true,
       subteamId: true,
       subteam: { select: { name: true } },
+      extraSubteams: { select: { subteamId: true, subteam: { select: { name: true } } } },
       shift: { select: { id: true, name: true, localDate: true, startLocal: true, endLocal: true, startsAt: true, meals: true } },
     },
   });
@@ -140,13 +142,19 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
 
   const date = formatDateOnly(next.shift.localDate);
   const showSeats = canSeeMentorFlag(viewer);
+  // Each subteam the signup is for, with how many of the viewer's kind are on the shift for it.
+  const mySubteams = [{ id: next.subteamId, name: next.subteam.name }, ...next.extraSubteams.map((e) => ({ id: e.subteamId, name: e.subteam.name }))];
   const [mentors, sameSubteam] = await Promise.all([
     showSeats
       ? prisma.signup.count({ where: { shiftId: next.shift.id, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: "MENTOR", active: true } } })
       : Promise.resolve(0),
-    prisma.signup.count({
-      where: { shiftId: next.shift.id, subteamId: next.subteamId, status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: viewer.kind === "MENTOR" ? "MENTOR" : "MEMBER", active: true } },
-    }),
+    Promise.all(
+      mySubteams.map((t) =>
+        prisma.signup.count({
+          where: { shiftId: next.shift.id, ...underSubteam(t.id), status: { in: ["PLANNED", "ATTENDED"] }, person: { kind: viewer.kind === "MENTOR" ? "MENTOR" : "MEMBER", active: true } },
+        }),
+      ),
+    ),
   ]);
   const unit = viewer.kind === "MENTOR" ? "mentor" : "member";
   const isToday = date === today;
@@ -166,14 +174,14 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
               </time>
             </p>
             <p className="text-body-l">
-              {next.subteam.name} · {next.shift.name}
+              {mySubteams.map((t) => t.name).join(" and ")} · {next.shift.name}
               {next.shift.meals.length ? ` · ${next.shift.meals.map((m) => MEAL_WORD[m].toLowerCase()).join(" and ")} served` : ""}
             </p>
           </div>
           {showSeats && <MentorSeats mentors={mentors} min={season.minMentorsPerShift} testId="home-next-seats" />}
         </div>
         <p className="text-body-m" data-testid="home-next-count">
-          {sameSubteam} {next.subteam.name} {sameSubteam === 1 ? unit : `${unit}s`} signed up, you included
+          {mySubteams.map((t, i) => `${sameSubteam[i]} ${t.name} ${sameSubteam[i] === 1 ? unit : `${unit}s`}`).join(" and ")} signed up, you included
         </p>
         {next.reason === "LATE" && (
           <p className="flex items-center gap-2 text-body-m">

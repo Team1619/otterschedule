@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { formatDateOnly, zonedDate } from "@/lib/dates";
 import { appUrl, sendSlack } from "@/lib/slack/send";
 import { dueReminders } from "./plan";
+import { EXTRA_SUBTEAMS, subteamIdsOf } from "@/lib/signups/subteams";
 
 /**
  * Sends the reminders that are due and not yet sent. A reminder's key is claimed in the
@@ -32,7 +33,7 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
   });
   const signups = await prisma.signup.findMany({
     where: { status: "PLANNED", person: { active: true }, shift: { seasonId: season.id } },
-    select: { personId: true, shiftId: true, subteamId: true, person: { select: { kind: true } } },
+    select: { personId: true, shiftId: true, subteamId: true, ...EXTRA_SUBTEAMS, person: { select: { kind: true } } },
   });
   const due = dueReminders({
     today,
@@ -43,7 +44,8 @@ export async function runReminders(now: Date = new Date()): Promise<number> {
     appUrl: appUrl(),
     subteams: subteams.map((t) => ({ id: t.id, name: t.name, webhook: t.slackWebhookUrl!, members: t.memberships.map((m) => m.personId) })),
     shifts: shifts.map((s) => ({ ...s, localDate: formatDateOnly(s.localDate) })),
-    signups: signups.map((s) => ({ personId: s.personId, shiftId: s.shiftId, subteamId: s.subteamId, kind: s.person.kind })),
+    // A signup for two subteams is in each subteam's reminder.
+    signups: signups.flatMap((s) => subteamIdsOf(s).map((subteamId) => ({ personId: s.personId, shiftId: s.shiftId, subteamId, kind: s.person.kind }))),
   });
   let sent = 0;
   for (const r of due) {

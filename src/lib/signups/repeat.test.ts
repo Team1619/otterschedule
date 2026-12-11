@@ -22,10 +22,10 @@ const shifts: RepeatShift[] = planned.map((p, i) => ({
   endLocal: p.endLocal,
 }));
 const now = new Date("2026-12-01T12:00:00Z");
-const TUE_E: Slot = { templateId: tid("Weekday evening"), weekday: 2, subteamId: "fab" };
-const SAT_M: Slot = { templateId: tid("Saturday morning"), weekday: 6, subteamId: "fab" };
-const SUN_A: Slot = { templateId: tid("Sunday afternoon"), weekday: 0, subteamId: "fab" };
-const MON_E: Slot = { templateId: tid("Weekday evening"), weekday: 1, subteamId: "fab" };
+const TUE_E: Slot = { templateId: tid("Weekday evening"), weekday: 2, subteamIds: ["fab"] };
+const SAT_M: Slot = { templateId: tid("Saturday morning"), weekday: 6, subteamIds: ["fab"] };
+const SUN_A: Slot = { templateId: tid("Sunday afternoon"), weekday: 0, subteamIds: ["fab"] };
+const MON_E: Slot = { templateId: tid("Weekday evening"), weekday: 1, subteamIds: ["fab"] };
 const EVENING = "6:00 pm–9:00 pm";
 
 const run = (slots: Slot[], over: Partial<Parameters<typeof planRepeat>[0]> = {}) =>

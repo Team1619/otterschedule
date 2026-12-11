@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getTeam } from "@/lib/team";
 import { teamLabel } from "@/lib/team-config";
 import { buildFeed, type FeedEvent } from "./ical";
+import { underSubteam } from "@/lib/signups/subteams";
 
 /** A new calendar token: 32 random bytes, URL-safe (43 characters). */
 export function newCalendarToken(): string {
@@ -49,6 +50,7 @@ export async function feedForToken(token: string): Promise<string | null> {
       shiftId: true,
       updatedAt: true,
       subteam: { select: { name: true } },
+      extraSubteams: { select: { subteam: { select: { name: true } } } },
       shift: { select: { name: true, startsAt: true, endsAt: true, updatedAt: true } },
     },
   });
@@ -60,7 +62,7 @@ export async function feedForToken(token: string): Promise<string | null> {
       uid: `shift-${s.shiftId}@${host()}`,
       start: s.shift.startsAt,
       end: s.shift.endsAt,
-      summary: `${team}: ${s.shift.name}, ${s.subteam.name}`,
+      summary: `${team}: ${s.shift.name}, ${[s.subteam.name, ...s.extraSubteams.map((e) => e.subteam.name)].join(" and ")}`,
       updated: later(s.updatedAt, s.shift.updatedAt),
     })),
   ].sort((a, b) => a.start.getTime() - b.start.getTime());
@@ -80,7 +82,7 @@ async function subteamFeedForToken(token: string): Promise<string | null> {
   if (!subteam || !subteam.season.isActive) return null;
   const signups = await prisma.signup.findMany({
     where: {
-      subteamId: subteam.id,
+      ...underSubteam(subteam.id),
       status: { in: ["PLANNED", "ATTENDED"] },
       person: { active: true },
       shift: { status: "OPEN" },

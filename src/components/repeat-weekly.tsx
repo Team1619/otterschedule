@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { Banner, Button, Checkbox, Disclosure, LinkButton, Select } from "@/components/m3";
+import { Banner, Button, Checkbox, Disclosure, LinkButton } from "@/components/m3";
 import type { WeekPerson } from "@/components/person-week";
 import { repeatWeekly } from "@/app/(app)/my-shifts/actions";
 import { plannerRepeat } from "@/app/(app)/planner/people/actions";
@@ -11,6 +11,7 @@ import { checkWeek, weekOf } from "@/lib/rules/weekly";
 import { allSlots, slotKey, type NotFilled } from "@/lib/signups/repeat";
 import { previewRepeat } from "@/lib/signups/service";
 import { parseSlots } from "@/lib/signups/slot-params";
+import { SubteamPicker } from "@/components/subteam-picker";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -61,13 +62,14 @@ export async function RepeatWeekly({
     const v = params[k];
     return typeof v === "string" ? v : Array.isArray(v) ? v[0] ?? null : null;
   };
+  const all = (k: string) => ([] as string[]).concat(params[k] ?? []);
   const chosenValues = ([] as string[]).concat(params.slot ?? []);
   const previewing = one("step") === "preview";
 
   // Nothing is pre-ticked: kickoff week has only weekend shifts.
   const ticked = new Set(chosenValues);
 
-  const chosen = previewing ? parseSlots((k) => one(k), chosenValues) : [];
+  const chosen = previewing ? parseSlots(all, chosenValues) : [];
   const plan = previewing && chosen.length ? await previewRepeat(person.id, season.id, chosen, iso(from)) : null;
 
   // Weeks that would still break a weekly rule after adding (members only).
@@ -90,14 +92,9 @@ export async function RepeatWeekly({
 
   const slotFields = (s: { templateId: string; weekday: number }) => {
     const key = slotKey(s);
+    const picked = all(`st-${key}`);
     return subteams.length > 1 ? (
-      <Select label="Subteam" name={`st-${key}`} defaultValue={one(`st-${key}`) ?? primary} className="w-full medium:w-56">
-        {subteams.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </Select>
+      <SubteamPicker subteams={subteams} name={`st-${key}`} picked={picked.length ? picked : [primary]} className="w-full medium:w-auto" />
     ) : null;
   };
 
@@ -225,7 +222,9 @@ export async function RepeatWeekly({
               {chosen.map((s) => (
                 <span key={slotKey(s)}>
                   <input type="hidden" name="slot" value={slotKey(s)} />
-                  <input type="hidden" name={`st-${slotKey(s)}`} value={s.subteamId} />
+                  {s.subteamIds.map((id) => (
+                    <input key={id} type="hidden" name={`st-${slotKey(s)}`} value={id} />
+                  ))}
                 </span>
               ))}
             </ActionForm>

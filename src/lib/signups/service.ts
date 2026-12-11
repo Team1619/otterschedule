@@ -22,6 +22,7 @@ import { sendPush, type Recipients } from "@/lib/push/send";
 import type { PushTopic } from "@/generated/prisma/enums";
 import { atCap, capMessage, targetsOf } from "@/lib/rules/targets";
 import { refuseShift, refuseSignup, type Reason } from "./policy";
+import { cleanSubteamPicks, EXTRA_SUBTEAMS, setSignupSubteams, subteamIdsOf, underSubteam } from "./subteams";
 import { invalidSlots, planRepeat, planStop, stopCounts, type RepeatPlan, type Slot, type StopPlan } from "./repeat";
 
 type Tx = Prisma.TransactionClient;
@@ -142,29 +143,33 @@ async function ruleContext(tx: Tx, personId: string, shiftIds: string[]) {
 
 /**
  * The subteam member cap: adding a member under a core subteam that already
- * has its cap of members on the shift warns. Members only; mentors never count. Not a block.
+ * has its cap of members on the shift warns, for each such subteam. Members only; mentors
+ * never count. Not a block.
  */
 async function capWarnings(
   tx: Tx,
   person: { id: string; kind: string },
   shiftId: string,
-  subteamId: string,
+  subteamIds: string[],
 ): Promise<Warning[]> {
   if (person.kind !== "MEMBER") return [];
-  const subteam = await tx.subteam.findUnique({ where: { id: subteamId } });
-  const targets = subteam ? targetsOf(subteam) : null;
-  if (!subteam || !targets) return [];
-  const members = await tx.signup.count({
-    where: {
-      shiftId,
-      subteamId,
-      personId: { not: person.id },
-      status: { in: ["PLANNED", "ATTENDED"] },
-      person: { kind: "MEMBER", active: true },
-    },
-  });
-  if (!atCap(members, targets)) return [];
-  return [{ rule: "SUBTEAM_CAP", message: capMessage(subteam.name, members), scope: shiftId, shortBy: members - targets.cap + 1 }];
+  const warnings: Warning[] = [];
+  for (const subteamId of subteamIds) {
+    const subteam = await tx.subteam.findUnique({ where: { id: subteamId } });
+    const targets = subteam ? targetsOf(subteam) : null;
+    if (!subteam || !targets) continue;
+    const members = await tx.signup.count({
+      where: {
+        shiftId,
+        ...underSubteam(subteamId),
+        personId: { not: person.id },
+        status: { in: ["PLANNED", "ATTENDED"] },
+        person: { kind: "MEMBER", active: true },
+      },
+    });
+    if (atCap(members, targets)) warnings.push({ rule: "SUBTEAM_CAP", message: capMessage(subteam.name, members), scope: shiftId, shortBy: members - targets.cap + 1 });
+  }
+  return warnings;
 }
 
 /**
@@ -221,8 +226,8 @@ export function afterDeadline(season: { signupDeadline: Date }, now: Date): bool
 
 /**
  * Slack alerts for a signup that has just been dropped. Nothing at all through the signup deadline. From the day after:
- * - to the subteam's channel (planners' if it has none), every drop, naming its leads, and
- *   marked as a late drop when within the late-drop window (24 h) of the start;
+ * - to each of the signup's subteams' channels (planners' if it has none), every drop, naming
+ *   its leads, and marked as a late drop when within the late-drop window (24 h) of the start;
  * - to planners, when a mentor's drop leaves the shift with fewer than the minimum mentors.
  * Never includes the reason or note. Call inside the transaction, after the update.
  */
@@ -231,10 +236,11 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
     where: { id: signupId },
     include: {
       person: { select: { displayName: true, kind: true, active: true } },
-      subteam: { select: { name: true, slackWebhookUrl: true } },
       shift: { include: { season: true } },
+      ...EXTRA_SUBTEAMS,
     },
   });
+  const subteams = await tx.subteam.findMany({ where: { id: { in: subteamIdsOf(s) } }, select: { id: true, name: true, slackWebhookUrl: true } });
   const shift = s.shift;
   if (shift.status !== "OPEN" || shift.startsAt.getTime() <= now.getTime()) return;
   if (!afterDeadline(shift.season, now)) return;
@@ -243,24 +249,26 @@ async function dropAlerts(tx: Tx, signupId: string, now: Date, notify: Notify) {
   if (s.person.kind === "MENTOR" && s.person.active) await mentorShortAlert(tx, shift, min, s.person.displayName, notify);
 
   const hoursBefore = (shift.startsAt.getTime() - now.getTime()) / 3_600_000;
-  {
+  const late = hoursBefore <= shift.season.lateDropWindowHours ? hoursBefore : null;
+  const told = new Set<string>(); // a lead of two of the subteams gets one push
+  for (const subteam of subteams) {
     const leads = await tx.subteamMembership.findMany({
-      where: { subteamId: s.subteamId, role: { in: ["LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] }, person: { active: true } },
+      where: { subteamId: subteam.id, role: { in: ["LEAD", "ASSISTANT_LEAD", "LEAD_MENTOR"] }, person: { active: true } },
       select: { personId: true, person: { select: { displayName: true } } },
       orderBy: { role: "asc" },
     });
-    const late = hoursBefore <= shift.season.lateDropWindowHours ? hoursBefore : null;
     notify({
       topic: "SUBTEAM_DROP",
-      to: { personIds: leads.map((l) => l.personId), except: s.personId },
-      message: subteamDropPush({ shift, personName: s.person.displayName, subteamName: s.subteam.name, hoursBefore: late, shiftId: shift.id }),
+      to: { personIds: leads.map((l) => l.personId).filter((id) => !told.has(id)), except: s.personId },
+      message: subteamDropPush({ shift, personName: s.person.displayName, subteamName: subteam.name, hoursBefore: late, shiftId: shift.id }),
     });
+    for (const l of leads) told.add(l.personId);
     notify({
-      webhook: s.subteam.slackWebhookUrl ?? (await plannersWebhook()),
+      webhook: subteam.slackWebhookUrl ?? (await plannersWebhook()),
       text: dropAlert({
         shift,
         personName: s.person.displayName,
-        subteamName: s.subteam.name,
+        subteamName: subteam.name,
         hoursBefore: late,
         leadNames: leads.map((l) => l.person.displayName),
         appUrl: appUrl(),
@@ -285,19 +293,24 @@ async function mentorShortAlert(tx: Tx, shift: { id: string; name: string; local
 
 // --- Changes --------------------------------------------------------------------------------
 
+/**
+ * Signs someone up for a shift under one or more of their subteams (the first is the main
+ * one). They count once on the shift and under each subteam.
+ */
 export function addSignup(
   actor: Actor,
-  input: { personId: string; shiftId: string; subteamId: string; confirmed?: boolean },
+  input: { personId: string; shiftId: string; subteamIds: string[]; confirmed?: boolean },
   now: Date = new Date(),
 ): Promise<ChangeResult> {
   if (!actor.asPlanner && input.personId !== actor.id) return Promise.resolve({ ok: false, message: "You can only sign yourself up." });
+  const subteamIds = cleanSubteamPicks(input.subteamIds);
   return run(async (tx) => {
     const [person, shift] = await Promise.all([loadPerson(tx, input.personId), loadShift(tx, input.shiftId)]);
-    const existing = await tx.signup.findUnique({ where: { personId_shiftId: { personId: person.id, shiftId: shift.id } } });
+    const existing = await tx.signup.findUnique({ where: { personId_shiftId: { personId: person.id, shiftId: shift.id } }, include: EXTRA_SUBTEAMS });
     const refusal = refuseSignup(
       { kind: person.kind, active: person.active, subteams: person.memberships.map((m) => m.subteam) },
       shift,
-      input.subteamId,
+      subteamIds,
       existing?.status ?? null,
       now,
     );
@@ -314,24 +327,31 @@ export function addSignup(
         ...before.filter((s) => !(s.personId === person.id && s.shiftId === shift.id)),
         { personId: person.id, personKind: person.kind, personActive: person.active, shiftId: shift.id, status: "PLANNED" },
       ],
-      await capWarnings(tx, person, shift.id, input.subteamId),
+      await capWarnings(tx, person, shift.id, subteamIds),
     );
 
     // A re-signup is its own choice: an undo of the run that first added the row leaves it alone.
-    const data = { subteamId: input.subteamId, status: "PLANNED" as const, reason: null, reasonNote: null, droppedAt: null, createdById: actor.id, repeatRunId: null };
+    const data = { subteamId: subteamIds[0], status: "PLANNED" as const, reason: null, reasonNote: null, droppedAt: null, createdById: actor.id, repeatRunId: null };
     const saved = existing
       ? await tx.signup.update({ where: { id: existing.id }, data })
       : await tx.signup.create({ data: { ...data, personId: person.id, shiftId: shift.id } });
+    await setSignupSubteams(tx, saved.id, subteamIds);
     await audit(tx, {
       actorId: actor.id,
       entityType: "Signup",
       entityId: saved.id,
       action: existing ? "re-signup" : "signup",
-      before: existing ?? undefined,
-      after: saved,
+      before: existing ? withSubteams(existing) : undefined,
+      after: { ...saved, subteamIds },
     });
     return { message: "Signed up.", signupId: saved.id };
   });
+}
+
+/** A signup for the audit log, with every subteam it is for instead of the join rows. */
+function withSubteams<T extends { subteamId: string; extraSubteams: { subteamId: string }[] }>(s: T) {
+  const { extraSubteams: _e, ...rest } = s;
+  return { ...rest, subteamIds: subteamIdsOf(s) };
 }
 
 /** How long after signing up oneself the snackbar's Undo still takes it back. */
@@ -363,7 +383,7 @@ export function undoSignup(actor: Actor, input: { signupId: string }, now: Date 
       if (removed.count !== 1) throw new Refusal("Someone changed this signup at the same moment. Try again.");
     } else {
       // A re-signup: back to the dropped row it replaced.
-      const b = last.before as { subteamId: string; status: "DROPPED"; reason: Reason | null; reasonNote: string | null; droppedAt: string | null; createdById: string; repeatRunId: string | null };
+      const b = last.before as { subteamId: string; subteamIds?: string[]; status: "DROPPED"; reason: Reason | null; reasonNote: string | null; droppedAt: string | null; createdById: string; repeatRunId: string | null };
       const restored = await tx.signup.updateMany({
         where: { id: signup.id, status: "PLANNED", updatedAt: signup.updatedAt },
         data: {
@@ -377,6 +397,7 @@ export function undoSignup(actor: Actor, input: { signupId: string }, now: Date 
         },
       });
       if (restored.count !== 1) throw new Refusal("Someone changed this signup at the same moment. Try again.");
+      await setSignupSubteams(tx, signup.id, b.subteamIds?.length ? b.subteamIds : [b.subteamId]);
     }
     await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: signup.id, action: "signup-undo", before: current });
     if (afterDeadline(shift.season, now)) {
@@ -388,7 +409,7 @@ export function undoSignup(actor: Actor, input: { signupId: string }, now: Date 
 }
 
 async function loadOwnSignup(tx: Tx, actor: Actor, signupId: string) {
-  const signup = await tx.signup.findUnique({ where: { id: signupId }, include: { shift: { include: { season: true } } } });
+  const signup = await tx.signup.findUnique({ where: { id: signupId }, include: { shift: { include: { season: true } }, ...EXTRA_SUBTEAMS } });
   if (!signup) throw new Refusal("That signup no longer exists.");
   guardOwner(actor, signup);
   return signup;
@@ -447,28 +468,34 @@ export function markLate(
   });
 }
 
-/** Sign up under a different one of the person's subteams. Not an absence, so no reason. */
-export function changeSubteam(
+/**
+ * Change which of the person's subteams a signup is for (one or more). Not an absence, so no
+ * reason and nobody is told. Warns about the cap only for subteams newly added.
+ */
+export function changeSubteams(
   actor: Actor,
-  input: { signupId: string; subteamId: string; confirmed?: boolean },
+  input: { signupId: string; subteamIds: string[]; confirmed?: boolean },
   now: Date = new Date(),
 ): Promise<ChangeResult> {
+  const subteamIds = cleanSubteamPicks(input.subteamIds);
+  if (subteamIds.length === 0) return Promise.resolve({ ok: false, message: "Pick at least one subteam." });
   return run(async (tx) => {
     const signup = await loadOwnSignup(tx, actor, input.signupId);
+    const current = subteamIdsOf(signup);
     if (signup.status !== "PLANNED") throw new Refusal("This signup is not active.");
     const shiftProblem = refuseShift(signup.shift, now);
     if (shiftProblem) throw new Refusal(shiftProblem);
     const person = await loadPerson(tx, signup.personId);
-    if (!person.memberships.some((m) => m.subteam.id === input.subteamId && m.subteam.seasonId === signup.shift.seasonId)) {
-      throw new Refusal("Pick one of the person's own subteams.");
-    }
-    if (input.subteamId === signup.subteamId) return "No change.";
-    const cap = await capWarnings(tx, person, signup.shiftId, input.subteamId);
+    const own = (id: string) => person.memberships.some((m) => m.subteam.id === id && m.subteam.seasonId === signup.shift.seasonId);
+    if (!subteamIds.every(own)) throw new Refusal("Pick only the person's own subteams.");
+    if (subteamIds.join() === current.join()) return "No change.";
+    const cap = await capWarnings(tx, person, signup.shiftId, subteamIds.filter((id) => !current.includes(id)));
     if (cap.length && !input.confirmed) throw new NeedsConfirm(cap);
-    const after = await tx.signup.update({ where: { id: signup.id }, data: { subteamId: input.subteamId } });
+    await setSignupSubteams(tx, signup.id, subteamIds);
+    const after = await tx.signup.findUniqueOrThrow({ where: { id: signup.id } });
     const { shift: _s, ...before } = signup;
-    await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: signup.id, action: "change-subteam", before, after });
-    return "Subteam changed.";
+    await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: signup.id, action: "change-subteam", before: withSubteams(before), after: { ...after, subteamIds } });
+    return subteamIds.length > 1 ? "Subteams changed." : "Subteam changed.";
   });
 }
 
@@ -504,8 +531,8 @@ export interface OverCap {
 }
 
 /**
- * Dates a repeat would add where the member's subteam is already at its cap:
- * Repeat weekly still adds them and lists them. Members only.
+ * Dates a repeat would add where one of the member's subteams is already at its cap (one entry
+ * per subteam): Repeat weekly still adds them and lists them. Members only.
  */
 async function overCapDates(
   db: Tx | typeof prisma,
@@ -515,7 +542,7 @@ async function overCapDates(
   if (person.kind !== "MEMBER" || toAdd.length === 0) return [];
   const subteams = (
     await db.subteam.findMany({
-      where: { id: { in: [...new Set(toAdd.map((a) => a.subteamId))] } },
+      where: { id: { in: [...new Set(toAdd.flatMap((a) => a.subteamIds))] } },
       select: { id: true, name: true, memberMin: true, memberGoal: true, memberOptimal: true, memberCap: true },
     })
   ).flatMap((s) => {
@@ -523,22 +550,24 @@ async function overCapDates(
     return targets ? [{ ...s, targets }] : [];
   });
   if (subteams.length === 0) return [];
-  const counts = await db.signup.groupBy({
-    by: ["shiftId", "subteamId"],
+  const others = await db.signup.findMany({
     where: {
       shiftId: { in: toAdd.map((a) => a.shiftId) },
-      subteamId: { in: subteams.map((s) => s.id) },
       personId: { not: person.id },
       status: { in: ["PLANNED", "ATTENDED"] },
       person: { kind: "MEMBER", active: true },
     },
-    _count: { _all: true },
+    select: { shiftId: true, subteamId: true, ...EXTRA_SUBTEAMS },
   });
-  return toAdd.flatMap((a) => {
-    const s = subteams.find((t) => t.id === a.subteamId);
-    const members = counts.find((c) => c.shiftId === a.shiftId && c.subteamId === a.subteamId)?._count._all ?? 0;
-    return s && atCap(members, s.targets) ? [{ localDate: a.localDate, shiftId: a.shiftId, subteamName: s.name, members }] : [];
-  });
+  const counts = new Map<string, number>();
+  for (const o of others) for (const id of subteamIdsOf(o)) counts.set(`${o.shiftId}/${id}`, (counts.get(`${o.shiftId}/${id}`) ?? 0) + 1);
+  return toAdd.flatMap((a) =>
+    a.subteamIds.flatMap((id) => {
+      const s = subteams.find((t) => t.id === id);
+      const members = counts.get(`${a.shiftId}/${id}`) ?? 0;
+      return s && atCap(members, s.targets) ? [{ localDate: a.localDate, shiftId: a.shiftId, subteamName: s.name, members }] : [];
+    }),
+  );
 }
 
 /** The repeat-weekly preview. Read-only. */
@@ -586,8 +615,9 @@ export function applyRepeat(
     }
     if (invalidSlots(input.slots, inp.templates).length) throw new Refusal("One of those weekly shifts is not on the calendar.");
     const subteams = person.memberships.map((m) => m.subteam);
-    if (input.slots.some((s) => !subteams.some((t) => t.id === s.subteamId && t.seasonId === input.seasonId))) {
-      throw new Refusal("Pick one of the person's own subteams for each weekly shift.");
+    const own = (id: string) => subteams.some((t) => t.id === id && t.seasonId === input.seasonId);
+    if (input.slots.some((s) => s.subteamIds.length === 0 || !s.subteamIds.every(own))) {
+      throw new Refusal("Pick the person's own subteams for each weekly shift.");
     }
     const plan = planRepeat({
       slots: input.slots,
@@ -604,16 +634,19 @@ export function applyRepeat(
     const shiftById = new Map(inp.shifts.map((s) => [s.id, s]));
     for (const a of plan.toAdd) {
       const s = shiftById.get(a.shiftId)!;
-      const refusal = refuseSignup(policyPerson, { ...s, seasonId: input.seasonId }, a.subteamId, null, now);
+      const refusal = refuseSignup(policyPerson, { ...s, seasonId: input.seasonId }, a.subteamIds, null, now);
       if (refusal) throw new Refusal(refusal);
     }
     // The run is kept so it can be undone: its signups point back at it.
     const repeatRun = await tx.repeatRun.create({ data: { personId: person.id, seasonId: input.seasonId, added: plan.toAdd.length } });
     const created = await tx.signup.createManyAndReturn({
-      data: plan.toAdd.map((a) => ({ personId: person.id, shiftId: a.shiftId, subteamId: a.subteamId, createdById: actor.id, repeatRunId: repeatRun.id })),
+      data: plan.toAdd.map((a) => ({ personId: person.id, shiftId: a.shiftId, subteamId: a.subteamIds[0], createdById: actor.id, repeatRunId: repeatRun.id })),
     });
+    const idsFor = new Map(plan.toAdd.map((a) => [a.shiftId, a.subteamIds]));
+    const extras = created.flatMap((c) => idsFor.get(c.shiftId)!.slice(1).map((subteamId) => ({ signupId: c.id, subteamId })));
+    if (extras.length) await tx.signupSubteam.createMany({ data: extras });
     for (const c of created) {
-      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: c.id, action: "signup-repeat", after: c });
+      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: c.id, action: "signup-repeat", after: { ...c, subteamIds: idsFor.get(c.shiftId) } });
     }
     return { message: `Added ${created.length} shifts.`, count: created.length, runId: repeatRun.id };
   });
@@ -755,9 +788,10 @@ export function stopRepeat(
       data: { status: "DROPPED", reason, reasonNote: note, droppedAt: now },
     });
     if (changed.count !== ids.length) throw new Refusal("Someone changed these shifts at the same moment. Try again.");
-    const after = new Map((await tx.signup.findMany({ where: { id: { in: ids } } })).map((s) => [s.id, s]));
+    const after = new Map((await tx.signup.findMany({ where: { id: { in: ids } }, include: EXTRA_SUBTEAMS })).map((s) => [s.id, s]));
     for (const b of before) {
-      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: b.id, action: "drop-repeat", before: b, after: after.get(b.id) });
+      const a = after.get(b.id)!;
+      await audit(tx, { actorId: actor.id, entityType: "Signup", entityId: b.id, action: "drop-repeat", before: b, after: withSubteams(a) });
     }
 
     if (late) {
@@ -765,11 +799,11 @@ export function stopRepeat(
       if (person.kind === "MENTOR" && person.active) {
         for (const d of plan.toDrop) await mentorShortAlert(tx, shifts.get(d.shiftId)!, inp.season.minMentorsPerShift, person.displayName, notify);
       }
-      // One message per subteam for the whole batch, in date order.
+      // One message per subteam for the whole batch, in date order; a signup for two subteams
+      // is in both messages.
       const bySubteam = new Map<string, typeof plan.toDrop>();
       for (const d of plan.toDrop) {
-        const subteamId = after.get(d.signupId)!.subteamId;
-        bySubteam.set(subteamId, [...(bySubteam.get(subteamId) ?? []), d]);
+        for (const subteamId of subteamIdsOf(after.get(d.signupId)!)) bySubteam.set(subteamId, [...(bySubteam.get(subteamId) ?? []), d]);
       }
       for (const [subteamId, drops] of bySubteam) {
         const subteam = await tx.subteam.findUniqueOrThrow({ where: { id: subteamId }, select: { name: true, slackWebhookUrl: true } });

@@ -31,7 +31,7 @@ export function refuseShift(shift: PolicyShift, now: Date): string | null {
 export function refuseSignup(
   person: PolicyPerson,
   shift: PolicyShift,
-  subteamId: string,
+  subteamIds: string[],
   existingStatus: "PLANNED" | "DROPPED" | "ATTENDED" | "NO_SHOW" | null,
   now: Date,
 ): string | null {
@@ -39,8 +39,9 @@ export function refuseSignup(
   if (person.kind === "VOLUNTEER") return "Volunteers don't sign up for shifts.";
   const shiftProblem = refuseShift(shift, now);
   if (shiftProblem) return shiftProblem;
-  if (!person.subteams.some((s) => s.id === subteamId && s.seasonId === shift.seasonId)) {
-    return "Pick one of your own subteams.";
+  if (subteamIds.length === 0) return "Pick at least one of your subteams.";
+  if (!subteamIds.every((id) => person.subteams.some((s) => s.id === id && s.seasonId === shift.seasonId))) {
+    return "Pick only your own subteams.";
   }
   if (existingStatus && existingStatus !== "DROPPED") return "Already signed up for this shift.";
   return null;

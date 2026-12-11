@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/action-form";
 import { adminEmailsFromEnv } from "@/lib/admin-config";
 import { audit } from "@/lib/audit";
+import { keepSignupsOnSubteams } from "@/lib/signups/subteams";
 import { prisma } from "@/lib/db";
 import { deleteBlockers } from "@/lib/people/delete";
 import { setKind } from "@/lib/people/kind";
@@ -133,21 +134,20 @@ export async function adminUpdateSubteams(_prev: ActionState, form: FormData): P
         create: { personId, subteamId: m.subteamId, isPrimary: m.isPrimary, role: m.role },
       });
     }
-    const upcoming = { personId, status: "PLANNED" as const, shift: { startsAt: { gt: new Date() }, seasonId: season.id }, subteamId: { notIn: wanted } };
-    const count = primary
-      ? (await tx.signup.updateMany({ where: upcoming, data: { subteamId: primary } })).count
-      : (await tx.signup.updateMany({ where: upcoming, data: { status: "DROPPED", reasonNote: "Removed from the subteam", droppedAt: new Date() } })).count;
+    const r = await keepSignupsOnSubteams(tx, { personId, seasonId: season.id, keep: wanted, fallback: primary ?? null, dropNote: "Removed from the subteam" });
     await audit(tx, {
       actorId: admin.id,
       entityType: "Person",
       entityId: personId,
       action: "admin-subteams",
       before: current.map((m) => ({ subteamId: m.subteamId, isPrimary: m.isPrimary, role: m.role })),
-      after: { memberships: plan.memberships, signupsMoved: count },
+      after: { memberships: plan.memberships, signupsMoved: r.moved, signupsDropped: r.dropped },
     });
-    return count;
+    return r;
   });
-  return done(personId, moved ? `Subteams saved. ${moved} upcoming ${moved === 1 ? "signup" : "signups"} ${primary ? "moved to their primary subteam" : "dropped"}.` : "Subteams saved.");
+  const n = (k: number) => `${k} upcoming ${k === 1 ? "signup" : "signups"}`;
+  const said = [moved.moved ? `${n(moved.moved)} moved off the subteams they left` : "", moved.dropped ? `${n(moved.dropped)} dropped` : ""].filter(Boolean);
+  return done(personId, said.length ? `Subteams saved. ${said.join("; ")}.` : "Subteams saved.");
 }
 
 /** Deactivates (no sign-in, upcoming signups dropped, as when they leave the roster) or reactivates someone. */

@@ -40,6 +40,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
       reason: true,
       reasonNote: true,
       subteam: { select: { name: true } },
+      extraSubteams: { select: { subteamId: true, subteam: { select: { name: true } } } },
       person: { select: { displayName: true, pronouns: true, kind: true, active: true, photo: { select: { hash: true } } } },
     },
     orderBy: { person: { displayName: "asc" } },
@@ -48,15 +49,17 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
   // itself is for everyone; its note, and every drop reason and note, are not.
   const signups = rows
     .filter((s) => showDropped || s.status !== "DROPPED")
-    .map((s) => (showNotes ? s : { ...s, reason: s.reason === "LATE" && s.status !== "DROPPED" ? s.reason : null, reasonNote: null }));
+    .map((s) => (showNotes ? s : { ...s, reason: s.reason === "LATE" && s.status !== "DROPPED" ? s.reason : null, reasonNote: null }))
+    // Someone working for two subteams is listed under each.
+    .map((s) => ({ ...s, subteamNames: [s.subteam.name, ...s.extraSubteams.map((e) => e.subteam.name)] }));
   const c = coverageOf(
     { id: shift.id, localDate: formatDateOnly(shift.localDate), status: shift.status },
-    signups.map((s) => ({ ...s, shiftId: shift.id, personKind: s.person.kind, personActive: s.person.active })),
+    signups.map((s) => ({ ...s, otherSubteamIds: s.extraSubteams.map((e) => e.subteamId), shiftId: shift.id, personKind: s.person.kind, personActive: s.person.active })),
     shift.season.minMentorsPerShift,
   );
   const coming = signups.filter((s) => s.person.active && (s.status === "PLANNED" || s.status === "ATTENDED"));
   const dropped = signups.filter((s) => s.status === "DROPPED");
-  const groups = [...new Set(coming.map((s) => s.subteam.name))].sort();
+  const groups = [...new Set(coming.flatMap((s) => s.subteamNames))].sort();
   // Sign up right here, for anyone who can (not volunteers, nor people waiting for approval).
   const offer = canSignUp(viewer) ? (await quickSignUps(viewer.id, shift.seasonId, [shift]))?.(shift) : null;
 
@@ -83,7 +86,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
         <div className="space-y-4" data-testid="roster">
           {groups.map((g) => {
             const list = coming
-              .filter((s) => s.subteam.name === g)
+              .filter((s) => s.subteamNames.includes(g))
               .sort((a, b) => (a.person.kind === b.person.kind ? 0 : a.person.kind === "MENTOR" ? -1 : 1));
             return (
               <Card key={g} variant="outlined" className="p-0">
@@ -123,7 +126,7 @@ export default async function ShiftRosterPage({ params }: { params: Promise<{ id
             {dropped.map((s) => (
               <li key={s.personId} className="px-4 py-2">
                 <span className="block text-body-l text-on-surface">
-                  {s.person.displayName} · {s.subteam.name}
+                  {s.person.displayName} · {s.subteamNames.join(", ")}
                 </span>
                 {showNotes && (
                   <span className="block text-body-m text-on-surface-variant" data-testid="private">

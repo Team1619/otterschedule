@@ -17,8 +17,11 @@ blocks a signup, a drop or a planner's edit.
   Deactivated people never count, in any rule.
 - Only open shifts count. Cancelled shifts are never flagged, and their signups count again
   if the shift reopens.
-- A mentor counts once per shift, whichever subteam they signed up under. Volunteers never
+- A mentor counts once per shift, whichever subteams they signed up under. Volunteers never
   count as mentors.
+- Someone signed up for two or more subteams on a shift counts once in the shift's totals and
+  the mentor minimum, and once under each of those subteams: its members, targets, cap, lists,
+  calendar feed, export and Slack reminders.
 - Weeks run Monday to Sunday in the season's time zone.
 
 ## Rules and alerts
@@ -35,7 +38,7 @@ blocks a signup, a drop or a planner's edit.
 | Lead present | Signups by the subteam's lead or assistant lead on a meeting day | Neither signed up for any shift that day | Listed under Days without the lead on Coverage, for the subteams the viewer can open on My subteam |
 | Skill gap | Required skills held by people signed up | Nobody on the shift holds one | Listed on My subteam for subteams with required skills |
 | Not signed up | A member's signups this season | None | Listed under Not signed up yet on My subteam, for every subteam they are on |
-| Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; the subteam's channel gets a message, marked late within `lateDropWindowHours` (24) of the start. Stop repeating sends one message per subteam for its batch, marked late when its first shift is within the window |
+| Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; each of the signup's subteams' channels gets a message (a lead of two of them gets one push), marked late within `lateDropWindowHours` (24) of the start. Stop repeating sends one message per subteam for its batch, marked late when its first shift is within the window |
 | Planner override | A planner's edit newly breaks a rule, or makes one worse | On save | A dialog names each rule; saving anyway records the edit in the audit log with the planner's name |
 
 Subteam targets count members only, never mentors. They go up in order: minimum ≤ goal ≤
@@ -43,7 +46,10 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
 
 ## Signups
 
-- One signup per person per shift, under one of the person's own subteams.
+- One signup per person per shift, under one or more of the person's own subteams (someone on
+  two subteams can work for both in one meeting). Sign up, a shift's page, Repeat weekly and
+  the planner's edits offer every subteam of the person as a chip, starting on one; Change
+  subteams sets the whole list again. A drop drops the whole shift.
 - No signups on cancelled shifts or shifts that have started.
 - Volunteers and inactive people cannot sign up.
 - People change only their own signups; the server takes the person from the session, never
@@ -63,7 +69,8 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
 - People can also sign up **where they find a shift**, through the same service and rules:
   the button on a shift's page on Coverage (anyone who can sign up), on Coverage's week for
   shifts short of mentors and in Home's Needs attention (mentors). It signs up under the
-  subteam Sign up would start on; the shift's page lets someone on two or more subteams pick.
+  subteam Sign up would start on; the shift's page lets someone on two or more subteams pick
+  one or more.
   Already on the shift, the button is Change or drop, which opens Sign up at that shift.
   Coverage's **Needs mentors** filter shows only the open shifts short of mentors.
 - A sign-up made this way can be **undone** from its snackbar for 10 minutes, by the person
@@ -123,15 +130,15 @@ what the others allow.
   needs its new name in the roster CSV.
 - A subteam nobody ever used can be deleted. One that has been used is **archived** instead:
   everyone leaves it (someone whose primary it was gets their next subteam as primary),
-  upcoming signups under it move to each person's primary subteam or are dropped for someone
-  with no other subteam, its calendar feed stops, and it disappears from every picker, list,
+  upcoming signups lose it (one left with no subteam moves to the person's primary subteam,
+  or is dropped for someone with no other subteam), its calendar feed stops, and it disappears from every picker, list,
   count, reminder and the roster CSV's names. Past signups stay as history. Restoring brings
   the subteam back, without its members.
 - Admins manage everything about a person on Admin → People: shown and roster names,
   pronouns, email (a new one unlinks their sign-in and signs them out), picture, kind,
   planner, meal coordinator and admin flags, subteams and lead roles, deactivating and
-  reactivating, signing them out everywhere and their calendar link. Upcoming signups under a
-  subteam they are removed from move to their primary one. Admins cannot remove their own
+  reactivating, signing them out everywhere and their calendar link. Upcoming signups lose a
+  subteam they are removed from; one left with none moves to their primary one. Admins cannot remove their own
   admin rights or deactivate themselves. The next roster CSV import sets the roster fields
   again.
 - Admins can also delete someone for good (an account that should never have been there,
@@ -180,8 +187,8 @@ Everyone signed in has Settings, from the account menu, and changes only their o
   server stores it as a WebP at most 512 px across.
 - Members and mentors: their primary and secondary subteams. From then on roster imports
   leave their subteams alone, until a planner hands them back to the roster. Nobody leaves a
-  subteam they lead; lead roles stay with planners. Upcoming signups under a subteam they
-  leave move to their new primary subteam.
+  subteam they lead; lead roles stay with planners. Upcoming signups lose a subteam they
+  leave; one left with none moves to their new primary subteam.
 - Their role: a request for another kind or lead role (above).
 - Notifications (planners, admins and leads): push notifications on each browser or phone
   where they turn them on. Planners and admins choose among people waiting to join, role
@@ -232,7 +239,7 @@ Most users of an FRC team's app are minors. OtterSchedule keeps the least data t
   what they need. Never in feeds, Slack, push notifications, exports or the audit log (which
   records only that they changed).
 - **Calendar feeds:** a personal feed (My calendar, for members and mentors; a member may share
-  it with parents) carries only that person's own shift times and subteam. The subteam feed
+  it with parents) carries only that person's own shift times and subteams. The subteam feed
   lists names, never reasons or emails. Feed requests are not logged. Both pages offer Add to
   Google Calendar and a `webcal://` link besides the link to copy; those only open the
   person's own calendar app or Google Calendar with the same feed address.

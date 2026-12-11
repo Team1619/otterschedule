@@ -80,7 +80,7 @@ afterAll(async () => {
 });
 
 const repeat = async (p: P, at = BEFORE) => {
-  const r = await applyRepeat(self(p.id), { personId: p.id, seasonId, slots: [{ ...slot, subteamId: p.subteamId }], from }, at);
+  const r = await applyRepeat(self(p.id), { personId: p.id, seasonId, slots: [{ ...slot, subteamIds: [p.subteamId] }], from }, at);
   if (!r.ok || !r.runId) throw new Error(`repeat failed: ${JSON.stringify(r)}`);
   return r as { ok: true; runId: string; count: number };
 };
@@ -91,7 +91,7 @@ describe("undo Repeat weekly", () => {
   it("removes exactly the run's signups, as if they never happened, and records each", async () => {
     // A signup made by hand before the run stays.
     const manual = await prisma.shift.findFirstOrThrow({ where: { seasonId, localDate: new Date("2027-02-11T00:00:00Z") } });
-    await addSignup(self(member.id), { personId: member.id, shiftId: manual.id, subteamId: member.subteamId }, BEFORE);
+    await addSignup(self(member.id), { personId: member.id, shiftId: manual.id, subteamIds: [member.subteamId] }, BEFORE);
     const run = await repeat(member);
     expect(run.count).toBeGreaterThan(3);
 
@@ -113,7 +113,7 @@ describe("undo Repeat weekly", () => {
     const [first, second] = await mine(member);
     await dropSignup(self(member.id), { signupId: first.id, reason: null, note: null }, BEFORE);
     await dropSignup(self(member.id), { signupId: second.id, reason: null, note: null }, BEFORE);
-    await addSignup(self(member.id), { personId: member.id, shiftId: second.shiftId, subteamId: member.subteamId }, BEFORE);
+    await addSignup(self(member.id), { personId: member.id, shiftId: second.shiftId, subteamIds: [member.subteamId] }, BEFORE);
 
     const r = await undoRepeat(self(member.id), { runId: run.runId }, BEFORE);
     expect(r).toMatchObject({ ok: true, count: run.count - 2 });
@@ -131,7 +131,7 @@ describe("undo Repeat weekly", () => {
   });
 
   it("closes for oneself at the signup deadline; a planner can still undo, and planners hear of shifts a mentor leaves short", async () => {
-    await addSignup(self(other.id), { personId: other.id, shiftId: shiftA, subteamId: other.subteamId }, BEFORE);
+    await addSignup(self(other.id), { personId: other.id, shiftId: shiftA, subteamIds: [other.subteamId] }, BEFORE);
     const run = await repeat(mentor);
     expect(await undoRepeat(self(mentor.id), { runId: run.runId }, AFTER)).toMatchObject({ ok: false, message: expect.stringMatching(/deadline/) });
     expect(posted).toEqual([]);
@@ -152,7 +152,7 @@ describe("undo Repeat weekly", () => {
 
 describe("Stop repeating", () => {
   it("through the deadline drops every upcoming signup on the slot, however added, without a reason or a message", async () => {
-    await addSignup(self(member.id), { personId: member.id, shiftId: shiftA, subteamId: member.subteamId }, BEFORE);
+    await addSignup(self(member.id), { personId: member.id, shiftId: shiftA, subteamIds: [member.subteamId] }, BEFORE);
     await repeat(member);
     const before = await planned(member);
     const r = await stopRepeat(self(member.id), { personId: member.id, seasonId, slots: [slot], reason: null }, BEFORE);
@@ -190,7 +190,7 @@ describe("Stop repeating", () => {
   });
 
   it("after the deadline, a mentor's stop alerts planners for each shift left short", async () => {
-    await addSignup(self(other.id), { personId: other.id, shiftId: shiftA, subteamId: other.subteamId }, BEFORE);
+    await addSignup(self(other.id), { personId: other.id, shiftId: shiftA, subteamIds: [other.subteamId] }, BEFORE);
     await repeat(mentor);
     const preview = await previewStop(mentor.id, seasonId, [slot], AFTER);
     expect(preview.late).toBe(true);

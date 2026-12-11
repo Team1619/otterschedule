@@ -65,7 +65,7 @@ in). That is why they can be unit-tested against a real season calendar.
 | `ShiftTemplate` | A weekly shift: weekdays, times, code (M, A, E), meals |
 | `SpecialDate` | No meeting, full day (with meals on or off) or exception (a one-off shift with its own times) |
 | `Shift` | A generated shift: date, UTC start and end, code, meals, open or cancelled, and whether a planner overrode it |
-| `Signup` | One person on one shift under one subteam: planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it, and the Repeat weekly run that added it |
+| `Signup` | One person on one shift under one or more subteams (`subteamId` is the first, `SignupSubteam` holds the others): planned or dropped (attended and no-show are reserved for attendance, not used yet), reason (sick, conflict, or running late on a kept shift), note, who created it, and the Repeat weekly run that added it |
 | `RepeatRun` | One Repeat weekly application: whose, how many it added, and when it was undone |
 | `FoodOption` | An allergy or diet on the team's lists: a key that never changes, a label, and its place in the list |
 | `QualificationGrant` | A skill sign-off from the latest skills CSV import |

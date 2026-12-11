@@ -147,7 +147,7 @@ describe("push notifications", () => {
     try {
       await subscribe(plannerA, "a");
       if (lead) await subscribe(lead.personId, "lead");
-      await addSignup({ id: mentor.personId, asPlanner: false }, { personId: mentor.personId, shiftId: shift.id, subteamId: mentor.subteamId });
+      await addSignup({ id: mentor.personId, asPlanner: false }, { personId: mentor.personId, shiftId: shift.id, subteamIds: [mentor.subteamId] });
       const s = await prisma.signup.findFirstOrThrow({ where: { shiftId: shift.id, personId: mentor.personId } });
       const r = await dropSignup({ id: mentor.personId, asPlanner: false }, { signupId: s.id, reason: "SICK", note: "SECRET flu" }, new Date("2027-01-15T19:00:00Z"));
       expect(r.ok).toBe(true);

@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 
 import { prisma } from "@/lib/db";
 import { setSlackSender } from "@/lib/slack/send";
-import { addSignup, changeSubteam, dropSignup, markLate, undoSignup, UNDO_SIGNUP_MINUTES } from "./service";
+import { addSignup, changeSubteams, dropSignup, markLate, undoSignup, UNDO_SIGNUP_MINUTES } from "./service";
 
 const self = (id: string) => ({ id, asPlanner: false });
 const planner = (id: string) => ({ id, asPlanner: true });
@@ -53,7 +53,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-const signUp = (p: P, shiftId = shiftA) => addSignup(self(p.id), { personId: p.id, shiftId, subteamId: p.subteamId });
+const signUp = (p: P, shiftId = shiftA) => addSignup(self(p.id), { personId: p.id, shiftId, subteamIds: [p.subteamId] });
 const signupOf = (p: P, shiftId = shiftA) => prisma.signup.findUniqueOrThrow({ where: { personId_shiftId: { personId: p.id, shiftId } } });
 
 describe("people edit only their own signups", () => {
@@ -63,10 +63,10 @@ describe("people edit only their own signups", () => {
     const s = await signupOf(a);
     const asB = self(b.id);
 
-    expect(await addSignup(asB, { personId: a.id, shiftId: shiftB, subteamId: a.subteamId })).toMatchObject({ ok: false });
+    expect(await addSignup(asB, { personId: a.id, shiftId: shiftB, subteamIds: [a.subteamId] })).toMatchObject({ ok: false });
     expect(await dropSignup(asB, { signupId: s.id, reason: "SICK", note: null })).toMatchObject({ ok: false, message: expect.stringMatching(/own/) });
     expect(await markLate(asB, { signupId: s.id, note: null })).toMatchObject({ ok: false });
-    expect(await changeSubteam(asB, { signupId: s.id, subteamId: b.subteamId })).toMatchObject({ ok: false });
+    expect(await changeSubteams(asB, { signupId: s.id, subteamIds: [b.subteamId] })).toMatchObject({ ok: false });
 
     const after = await signupOf(a);
     expect(after).toMatchObject({ status: "PLANNED", reason: null, subteamId: a.subteamId });
@@ -243,7 +243,7 @@ describe("the subteam member cap", () => {
     const r = await signUp(c);
     expect(r).toMatchObject({ ok: false, warnings: [{ rule: "SUBTEAM_CAP", message: expect.stringMatching(/already has 2 members on this shift/) }] });
     expect(await prisma.signup.count({ where: { personId: c.id, shiftId: shiftA } })).toBe(0);
-    expect((await addSignup(self(c.id), { personId: c.id, shiftId: shiftA, subteamId: c.subteamId, confirmed: true })).ok).toBe(true);
+    expect((await addSignup(self(c.id), { personId: c.id, shiftId: shiftA, subteamIds: [c.subteamId], confirmed: true })).ok).toBe(true);
     expect((await signupOf(c)).status).toBe("PLANNED");
   });
 
@@ -261,10 +261,10 @@ describe("the subteam member cap", () => {
     await signUp(a);
     await signUp(b);
     const asPlanner = planner(plannerId);
-    const r = await addSignup(asPlanner, { personId: c.id, shiftId: shiftA, subteamId: c.subteamId });
+    const r = await addSignup(asPlanner, { personId: c.id, shiftId: shiftA, subteamIds: [c.subteamId] });
     expect(r).toMatchObject({ ok: false });
     expect("warnings" in r && r.warnings.map((w) => w.rule)).toContain("SUBTEAM_CAP");
-    expect((await addSignup(asPlanner, { personId: c.id, shiftId: shiftA, subteamId: c.subteamId, confirmed: true })).ok).toBe(true);
+    expect((await addSignup(asPlanner, { personId: c.id, shiftId: shiftA, subteamIds: [c.subteamId], confirmed: true })).ok).toBe(true);
     const row = await signupOf(c);
     expect(row.createdById).toBe(plannerId);
     expect(await prisma.auditLog.count({ where: { entityId: row.id, actorId: plannerId, action: "signup" } })).toBe(1);
@@ -320,7 +320,7 @@ describe("undo a sign-up (the snackbar after a one-tap sign-up)", () => {
     expect((await signupOf(a)).status).toBe("PLANNED");
     // A planner's sign-up for someone is not theirs to undo from a snackbar either.
     const [, , c] = members;
-    await addSignup(planner(plannerId), { personId: c.id, shiftId: shiftA, subteamId: c.subteamId, confirmed: true });
+    await addSignup(planner(plannerId), { personId: c.id, shiftId: shiftA, subteamIds: [c.subteamId], confirmed: true });
     expect(await undo(c, (await signupOf(c)).id)).toMatchObject({ ok: false });
   });
 
