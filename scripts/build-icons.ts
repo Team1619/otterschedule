@@ -15,7 +15,7 @@ const ICONS = [
   "add", "edit", "delete", "close", "check", "search", "content_copy", "upload", "download", "link",
   "refresh", "repeat", "undo", "send", "event_busy", "rotate_left", "rotate_right", "zoom_in", "zoom_out",
   // People and roles
-  "person", "supervisor_account", "badge", "person_add", "person_remove",
+  "person", "supervisor_account", "badge", "person_add", "person_remove", "person_off",
   // Sign-in buttons
   "login", "key", "corporate_fare", "school",
   "arrow_upward", "arrow_downward",

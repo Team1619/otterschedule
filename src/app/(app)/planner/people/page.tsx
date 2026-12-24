@@ -1,8 +1,9 @@
-import { Button, Card, EmptyState, ListItemLink, TextField } from "@/components/m3";
+import { Button, Card, Disclosure, EmptyState, Icon, LinearProgress, ListItemLink, TextField } from "@/components/m3";
 import { Avatar, photoUrl } from "@/components/avatar";
 import { withPronouns } from "@/lib/people/profile";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
+import { loadSignupProgress } from "@/lib/people/signup-progress";
 import { kindLabel } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { parseKind } from "@/lib/roster/csv";
@@ -43,6 +44,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <section className="space-y-6">
       <PageHeader title="People and signups" back={{ href: "/planner", label: "Planner" }} />
+      {!q && <SeasonSignups seasonId={season.id} deadline={season.signupDeadline} timeZone={season.timeZone} />}
       <form className="flex items-start gap-2" role="search">
         <TextField
           label="Search people"
@@ -76,5 +78,51 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         </Card>
       )}
     </section>
+  );
+}
+
+/** How many have signed up this season, and who has not: members and mentors, names only. */
+async function SeasonSignups({ seasonId, deadline, timeZone }: { seasonId: string; deadline: Date; timeZone: string }) {
+  const p = await loadSignupProgress(seasonId);
+  const missing = p.notSignedUp;
+  return (
+    <Card variant="outlined" className="space-y-3" data-testid="season-signups">
+      <div className="space-y-1">
+        <h2 className="text-title-m text-on-surface" data-testid="season-signups-count">
+          {p.all.signedUp} of {p.all.total} {p.all.total === 1 ? "person has" : "people have"} signed up
+        </h2>
+        <p className="text-body-m text-on-surface-variant">
+          Members {p.members.signedUp} of {p.members.total} · Mentors {p.mentors.signedUp} of {p.mentors.total} · Deadline{" "}
+          {deadline.toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric" })}
+        </p>
+      </div>
+      <LinearProgress value={p.all.total ? p.all.signedUp / p.all.total : 0} label="People signed up this season" />
+      {missing.length === 0 ? (
+        <p className="flex items-center gap-2 text-body-m text-on-surface">
+          <Icon name="check_circle" size={20} className="text-success" />
+          Everyone has signed up.
+        </p>
+      ) : (
+        <Disclosure
+          summary={`Not signed up yet (${missing.length})`}
+          supporting="No planned shift this season. Open someone to sign them up."
+          icon="person_off"
+          open={missing.length <= 8}
+          data-testid="season-not-signed-up"
+        >
+          <ul className="divide-y divide-outline-variant">
+            {missing.map((m) => (
+              <ListItemLink
+                key={m.id}
+                href={`/planner/people/${m.id}`}
+                leading={<Avatar name={m.displayName} src={photoUrl(m.id, m.photo?.hash)} />}
+                headline={withPronouns(m.displayName, m.pronouns)}
+                supporting={`${kindLabel(m.kind)}${m.memberships[0] ? ` · ${m.memberships[0].subteam.name}` : ""}`}
+              />
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+    </Card>
   );
 }
