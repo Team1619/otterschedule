@@ -5,6 +5,7 @@ import { computeChanges } from "@/lib/calendar/apply";
 import { changeCount } from "@/lib/calendar/generate";
 import { prisma } from "@/lib/db";
 import { formatLongDate } from "@/lib/dates";
+import { loadSignupProgress } from "@/lib/people/signup-progress";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { NoSeason } from "@/components/no-season";
@@ -15,7 +16,7 @@ export default async function PlannerPage() {
   await requirePlanner();
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
-  const [work, special, changes, requests] = await Promise.all([
+  const [work, special, changes, requests, signups] = await Promise.all([
     prisma.shiftTemplate.count({ where: { seasonId: season.id } }),
     prisma.specialDate.count({ where: { seasonId: season.id } }),
     computeChanges(prisma, season.id).then(changeCount),
@@ -29,6 +30,7 @@ export default async function PlannerPage() {
         ],
       },
     }),
+    loadSignupProgress(season.id).then((p) => p.all),
   ]);
   const sections: { href: string; title: string; detail: string; icon: IconName }[] = [
     {
@@ -37,7 +39,12 @@ export default async function PlannerPage() {
       detail: requests ? `${requests} waiting: new people and role changes` : "New people and role changes",
       icon: "person_add",
     },
-    { href: "/planner/people", title: "People and signups", detail: "Add, move or drop anyone's signups", icon: "person" },
+    {
+      href: "/planner/people",
+      title: "People and signups",
+      detail: `${signups.signedUp} of ${signups.total} signed up this season; add, move or drop anyone's signups`,
+      icon: "person",
+    },
     { href: "/planner/roster", title: "Roster import", detail: "Upload the roster CSV", icon: "upload" },
     { href: "/planner/subteams", title: "Subteams", detail: "Slack channels, member targets", icon: "groups" },
     {

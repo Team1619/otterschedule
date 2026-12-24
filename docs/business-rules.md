@@ -35,6 +35,7 @@ blocks a signup, a drop or a planner's edit.
 | Lead present | Signups by the subteam's lead or assistant lead on a meeting day | Neither signed up for any shift that day | Listed under Days without the lead on Coverage, for the subteams the viewer can open on My subteam |
 | Skill gap | Required skills held by people signed up | Nobody on the shift holds one | Listed on My subteam for subteams with required skills |
 | Not signed up | A member's signups this season | None | Listed under Not signed up yet on My subteam, for every subteam they are on |
+| Season signups | Each active member's and mentor's signups this season | None | Planner → People and signups counts who has signed up ("N of M", members and mentors apart) and lists the rest under Not signed up yet, linking to each person. The Planner page shows the count. Volunteers and people waiting for approval are left out |
 | Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; the subteam's channel gets a message, marked late within `lateDropWindowHours` (24) of the start. Stop repeating sends one message per subteam for its batch, marked late when its first shift is within the window |
 | Planner override | A planner's edit newly breaks a rule, or makes one worse | On save | A dialog names each rule; saving anyway records the edit in the audit log with the planner's name |
 
