@@ -41,7 +41,6 @@ export default async function SeasonSettingsPage() {
           {num("minMentorsPerShift", "Minimum mentors per shift", s.minMentorsPerShift, "The safety rule: fewer flags the shift and alerts planners.")}
           {num("minShiftsPerWeek", "Member minimum shifts per week", s.minShiftsPerWeek)}
           {num("leadMinShiftsPerWeek", "Lead and assistant-lead minimum per week", s.leadMinShiftsPerWeek)}
-          {num("maxShiftsPerWeek", "Member maximum per week (warning)", s.maxShiftsPerWeek)}
           {num(
             "minCalendarShiftsForWeeklyCheck",
             "Skip weekly checks in weeks with fewer shifts than",
@@ -59,6 +58,16 @@ export default async function SeasonSettingsPage() {
             </div>
             <p className="mt-2 text-body-s text-on-surface-variant">Leave all unticked to turn this rule off.</p>
           </fieldset>
+        </fieldset>
+        <fieldset className={group} data-testid="burnout-limits">
+          <legend className={legend}>Burnout warnings</legend>
+          <p className="text-body-m text-on-surface-variant medium:col-span-2">
+            Past these, people are warned when they sign up and listed under Worth a check-in. They never block a signup.
+          </p>
+          {num("maxShiftsPerWeek", "Members: most shifts in a week", s.maxShiftsPerWeek)}
+          {num("longRunDays", "Members: days in a row that are too many", s.longRunDays, "0 turns it off")}
+          {num("mentorMaxShiftsPerWeek", "Mentors: most shifts in a week", s.mentorMaxShiftsPerWeek, "0 turns it off")}
+          {num("mentorLongRunDays", "Mentors: days in a row that are too many", s.mentorLongRunDays, "0 turns it off")}
         </fieldset>
         <fieldset className={group}>
           <legend className={legend}>Slack reminders</legend>

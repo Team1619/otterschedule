@@ -36,7 +36,7 @@ export async function RepeatWeekly({
   backHref,
 }: {
   person: WeekPerson;
-  season: { id: string; endDate: Date; minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number };
+  season: { id: string; endDate: Date; minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; mentorMaxShiftsPerWeek: number; longRunDays: number; mentorLongRunDays: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number };
   from: Date;
   params: Params;
   mode: "self" | "planner";
@@ -70,9 +70,9 @@ export async function RepeatWeekly({
   const chosen = previewing ? parseSlots((k) => one(k), chosenValues) : [];
   const plan = previewing && chosen.length ? await previewRepeat(person.id, season.id, chosen, iso(from)) : null;
 
-  // Weeks that would still break a weekly rule after adding (members only).
+  // Weeks that would still break a weekly rule after adding; for mentors, their maximum.
   let brokenWeeks: { week: string; messages: string[] }[] = [];
-  if (plan && person.kind === "MEMBER") {
+  if (plan) {
     const shifts = await prisma.shift.findMany({ where: { seasonId: season.id, localDate: { gte: from } } });
     const mine = await prisma.signup.findMany({ where: { personId: person.id, shiftId: { in: shifts.map((s) => s.id) } } });
     const ruleShifts = shifts.map((s) => ({ id: s.id, localDate: iso(s.localDate), status: s.status }));

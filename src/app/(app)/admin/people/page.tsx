@@ -25,7 +25,7 @@ export default async function AdminPeoplePage({ searchParams }: { searchParams: 
     },
     orderBy: { displayName: "asc" },
     take: 200,
-    select: { id: true, displayName: true, pronouns: true, email: true, kind: true, active: true, pending: true, isPlanner: true, isAdmin: true, isMealCoordinator: true, photo: { select: { hash: true } } },
+    select: { id: true, displayName: true, pronouns: true, email: true, kind: true, active: true, pending: true, isPlanner: true, isAdmin: true, isMealCoordinator: true, isTeamLead: true, photo: { select: { hash: true } } },
   });
   return (
     <section className="space-y-6">
@@ -64,6 +64,7 @@ export default async function AdminPeoplePage({ searchParams }: { searchParams: 
                 supporting={[
                   KIND_WORD[p.kind],
                   p.isPlanner ? "Planner" : null,
+                  p.isTeamLead ? "Team lead" : null,
                   p.isMealCoordinator ? "Meal coordinator" : null,
                   p.isAdmin ? "Admin" : null,
                   p.pending ? "Waiting for approval" : null,

@@ -7,11 +7,12 @@ import { Card, EmptyState, Icon, type IconName, LinkButton, MentorSeats } from "
 import { computeChanges } from "@/lib/calendar/apply";
 import { changeCount } from "@/lib/calendar/generate";
 import { loadCoverage } from "@/lib/coverage/load";
+import { peopleInView, worthACheckIn } from "@/lib/coverage/workload";
 import { prisma } from "@/lib/db";
 import { formatDateOnly, formatLongDate, formatTime, parseDateOnly, zonedDate } from "@/lib/dates";
 import { dayWord, mondayOfDate, seasonLine, weekOfLabel, weekStrip } from "@/lib/home";
 import { KIND_WORD, LEAD_WORD } from "@/lib/people/profile";
-import { canHaveCalendarLink, canSeeMentorFlag, canSignUp, canViewMeals, isAdmin, isPlanner, viewableSubteamIds, type Viewer } from "@/lib/permissions";
+import { canHaveCalendarLink, canSeeMentorFlag, canSignUp, canViewMeals, canViewWorkload, isAdmin, isPlanner, ownSubteamIds, seesEverySubteam, type Viewer } from "@/lib/permissions";
 import { mealCounts, type Meal } from "@/lib/rules/meals";
 import { checkWeek } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
@@ -268,11 +269,7 @@ async function ThisWeek({ viewer, season, today }: { viewer: Viewer; season: Sea
           <Icon name={ok ? "check_circle" : summary.warnings.length ? "warning" : "info"} size={20} className={cn("mt-px shrink-0", ok ? "text-success" : summary.warnings.length ? "text-warning" : "")} />
           <span>
             {summary.planned} {summary.planned === 1 ? "shift" : "shifts"} this week
-            {summary.checked
-              ? ok
-                ? ", and that meets your weekly minimum."
-                : `. ${summary.warnings.map((w) => w.message).join(" ")}`
-              : "."}
+            {ok ? ", and that meets your weekly minimum." : [".", ...summary.warnings.map((w) => w.message)].join(" ")}
           </span>
         </p>
       </Card>
@@ -401,7 +398,7 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
 
   // Subteams they lead or mentor: members who have not signed up at all. Planners see it on My subteam.
   if (!planner) {
-    const ids = viewableSubteamIds(viewer);
+    const ids = ownSubteamIds(viewer);
     for (const id of ids) {
       const missing = await prisma.person.count({
         where: {
@@ -417,7 +414,21 @@ async function NeedsAttention({ viewer, season, today }: { viewer: Viewer; seaso
     }
   }
 
-  const relevant = planner || canSeeMentorFlag(viewer) || viewableSubteamIds(viewer).length > 0 || items.length > 0 || isAdmin(viewer);
+  // Who is signed up for too much from this week on: planners and team leads see one line for
+  // everyone they may see, others one for each subteam they lead or mentor. Never themselves.
+  if (canViewWorkload(viewer)) {
+    const heavy = (await worthACheckIn(season, await peopleInView(viewer, season.id), today)).filter((p) => p.id !== viewer.id);
+    const line = (n: number, where: string, subteam: string) =>
+      n && items.push({ key: `heavy-${subteam}`, icon: "warning", text: `${n} ${n === 1 ? "person" : "people"}${where} signed up for a lot: worth a check-in`, href: `/coverage/workload?subteam=${subteam}`, tone: "warning" });
+    if (seesEverySubteam(viewer)) line(heavy.length, "", "all");
+    else {
+      for (const m of viewer.memberships.filter((x) => ownSubteamIds(viewer).includes(x.subteam.id))) {
+        line(heavy.filter((p) => p.memberships.some((x) => x.subteam.id === m.subteam.id)).length, ` on ${m.subteam.name}`, m.subteam.id);
+      }
+    }
+  }
+
+  const relevant = planner || canSeeMentorFlag(viewer) || ownSubteamIds(viewer).length > 0 || items.length > 0 || isAdmin(viewer);
   if (!relevant) return null;
 
   return (

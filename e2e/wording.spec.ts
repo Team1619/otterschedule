@@ -13,6 +13,9 @@ const ROUTES = [
   "/calendar?view=week&date=2027-02-08",
   "/calendar?view=month&date=2027-02-01",
   "/coverage?week=2027-02-01",
+  "/coverage/day?date=2027-02-06",
+  "/coverage/workload",
+  "/coverage/handoffs?week=2027-02-01",
   "/subteam",
   "/meals",
   "/meals/2027-02-06",
@@ -47,6 +50,7 @@ async function idRoutes(): Promise<string[]> {
     return [
       `/planner/people/${person.rows[0].id}?week=2027-02-01`,
       `/coverage/shift/${shift.rows[0].id}`,
+      `/coverage/person/${person.rows[0].id}`,
       `/subteam/export?subteam=${subteam.rows[0].id}`,
     ];
   });

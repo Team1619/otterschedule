@@ -3,6 +3,7 @@ import { cache } from "react";
 import { buttonVariants, ChipRow, Disclosure, EmptyState, Icon, IconLink, LinkChip } from "@/components/m3";
 import { byWeek, dayList, shortDate, weekLabel, type WeekGroup } from "@/lib/coverage/by-week";
 import { PageHeader } from "@/components/page-header";
+import { CoverageViews } from "@/components/coverage-views";
 import { MentorFlag } from "@/components/mentor-flag";
 import { TargetCount } from "@/components/target-count";
 import { targetsOf, type MemberTargets } from "@/lib/rules/targets";
@@ -64,6 +65,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   return (
     <section className="space-y-4">
       <PageHeader title="Coverage">Who is coming to each shift. Tap a shift to see the names.</PageHeader>
+      <CoverageViews viewer={viewer} view="shift" date={sp.week ? iso(days[0]) : undefined} subteam={subteam?.id} />
       <div className="space-y-2">
         {showFlag && <MentorGaps seasonId={season.id} min={season.minMentorsPerShift} startDate={season.startDate} endDate={season.endDate} />}
         <MemberGaps
@@ -106,9 +108,19 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           if (list.length === 0) return null;
           return (
             <li key={iso(d)} data-date={iso(d)} className="space-y-2">
-              <h2 className="text-title-s text-on-surface-variant">
-                {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-title-s text-on-surface-variant">
+                  {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
+                </h2>
+                <Link
+                  href={`/coverage/day?date=${iso(d)}${subteam ? `&subteam=${subteam.id}` : ""}`}
+                  className="touch-target focus-ring relative rounded-shape-xs text-label-l text-primary underline-offset-2 hover:underline"
+                  data-testid="day-link"
+                >
+                  Everyone this day
+                  <span className="sr-only">, {shortDate(iso(d))}</span>
+                </Link>
+              </div>
               <ul className="space-y-2">
                 {list.map((s) => {
                   const c = coverage.get(s.id)!;

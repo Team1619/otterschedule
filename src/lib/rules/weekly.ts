@@ -5,7 +5,8 @@
  * - more than the maximum (soft warning).
  * Skipped in weeks with fewer shifts on the calendar than the season threshold (5), such as
  * the Duluth travel week. The weekday check applies only when the week's calendar has a shift
- * on one of those days (kickoff week may not). Mentors and volunteers are never checked.
+ * on one of those days (kickoff week may not). Mentors are only checked against their own
+ * maximum; volunteers never.
  */
 import { parseDateOnly, weekdayList, weekdayOf } from "@/lib/dates";
 import { mondayOf } from "@/lib/calendar/weeks";
@@ -41,7 +42,13 @@ export function checkWeek(
   const mine = signups.filter((s) => s.personId === person.id && counts(s) && byId.has(s.shiftId));
   const planned = mine.length;
   const summary: WeekSummary = { week, calendarShifts: inWeek.length, planned, checked: false, warnings: [] };
-  if (person.kind !== "MEMBER" || inWeek.length < t.minCalendarShiftsForWeeklyCheck) return summary;
+  if (person.kind === "VOLUNTEER" || inWeek.length < t.minCalendarShiftsForWeeklyCheck) return summary;
+  const max = person.kind === "MENTOR" ? t.mentorMaxShiftsPerWeek : t.maxShiftsPerWeek;
+  const over: Warning[] =
+    max > 0 && planned > max
+      ? [{ rule: "WEEKLY_MAXIMUM", scope: week, shortBy: planned - max, message: `${planned} shifts is more than ${max} a week.` }]
+      : [];
+  if (person.kind === "MENTOR") return { ...summary, warnings: over };
   summary.checked = true;
 
   const min = person.isLeadOrAssistant ? t.leadMinShiftsPerWeek : t.minShiftsPerWeek;
@@ -64,13 +71,6 @@ export function checkWeek(
       });
     }
   }
-  if (planned > t.maxShiftsPerWeek) {
-    summary.warnings.push({
-      rule: "WEEKLY_MAXIMUM",
-      scope: week,
-      shortBy: planned - t.maxShiftsPerWeek,
-      message: `${planned} shifts is more than ${t.maxShiftsPerWeek} a week.`,
-    });
-  }
+  summary.warnings.push(...over);
   return summary;
 }

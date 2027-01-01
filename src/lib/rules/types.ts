@@ -5,6 +5,8 @@ export interface Thresholds {
   minShiftsPerWeek: number;
   leadMinShiftsPerWeek: number;
   maxShiftsPerWeek: number;
+  /** Mentors' own weekly maximum; 0 is off. */
+  mentorMaxShiftsPerWeek: number;
   /** 0 = Sunday ... 6 = Saturday. A member needs a shift on one of these days; empty is off. */
   requiredWeekdays: number[];
   minCalendarShiftsForWeeklyCheck: number;

@@ -107,6 +107,9 @@ model Person {
   /// (migration planner_must_be_mentor). Planners are never members.
   isPlanner         Boolean     @default(false)
   isMealCoordinator Boolean     @default(false)
+  /// A member in a team-wide leadership role (captain, president, ...): sees what a subteam's
+  /// member lead sees, for everyone. Means nothing on a mentor or volunteer.
+  isTeamLead        Boolean     @default(false)
   /// Runs the app itself (Admin screens: team, notifications, admins). Any kind of person;
   /// grants no access to people's data. ADMIN_EMAILS in the environment also makes admins.
   isAdmin           Boolean     @default(false)
@@ -305,6 +308,12 @@ model Season {
   minShiftsPerWeek                Int    @default(3)
   leadMinShiftsPerWeek            Int    @default(4)
   maxShiftsPerWeek                Int    @default(7)
+  /// Days in a row with a shift that count as a long run, flagged on Workload.
+  longRunDays                     Int    @default(6)
+  /// The same two limits for mentors, who have no weekly minimum. 0 turns a limit off (also
+  /// for longRunDays).
+  mentorMaxShiftsPerWeek          Int    @default(7)
+  mentorLongRunDays               Int    @default(6)
   /// 0 = Sunday ... 6 = Saturday. Members need a shift on at least one of these days each
   /// week (when the week's calendar has one). Empty turns the rule off.
   requiredWeekdays                Int[]  @default([2, 4])

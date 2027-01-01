@@ -24,6 +24,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       kind: true,
       isPlanner: true,
       isMealCoordinator: true,
+      isTeamLead: true,
       isAdmin: true,
       pending: true,
       onboarded: true,

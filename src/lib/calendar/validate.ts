@@ -31,6 +31,9 @@ const LABELS: Record<string, string> = {
   minShiftsPerWeek: "Member minimum shifts per week",
   leadMinShiftsPerWeek: "Lead minimum shifts per week",
   maxShiftsPerWeek: "Member maximum shifts per week",
+  longRunDays: "Member days in a row",
+  mentorMaxShiftsPerWeek: "Mentor maximum shifts per week",
+  mentorLongRunDays: "Mentor days in a row",
   minCalendarShiftsForWeeklyCheck: "Skip weekly checks below",
   lateDropWindowHours: "Late-drop window",
   weekdays: "Days",
@@ -58,6 +61,9 @@ export const seasonSchema = z
     minShiftsPerWeek: intIn(0, 20),
     leadMinShiftsPerWeek: intIn(0, 20),
     maxShiftsPerWeek: intIn(1, 30),
+    longRunDays: intIn(0, 60),
+    mentorMaxShiftsPerWeek: intIn(0, 30),
+    mentorLongRunDays: intIn(0, 60),
     requiredWeekdays: z.array(intIn(0, 6)).transform((d) => [...new Set(d)].sort()),
     minCalendarShiftsForWeeklyCheck: intIn(0, 30),
     lateDropWindowHours: intIn(0, 168),
@@ -71,6 +77,7 @@ export const seasonSchema = z
     if (s.signupDeadline < s.signupOpens) issue("Signup deadline must be on or after signup opens.");
     if (s.signupOpens > s.endDate) issue("Signup must open before the season ends.");
     if (s.maxShiftsPerWeek < s.minShiftsPerWeek) issue("Member maximum must be at least the member minimum.");
+    if (s.longRunDays === 1 || s.mentorLongRunDays === 1) issue("Days in a row must be at least 2, or 0 to turn it off.");
     if (s.maxShiftsPerWeek < s.leadMinShiftsPerWeek) issue("Member maximum must be at least the lead minimum.");
   });
 

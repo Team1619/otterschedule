@@ -13,6 +13,9 @@ const season = {
   minShiftsPerWeek: "3",
   leadMinShiftsPerWeek: "4",
   maxShiftsPerWeek: "7",
+  longRunDays: "7",
+  mentorMaxShiftsPerWeek: "5",
+  mentorLongRunDays: "5",
   requiredWeekdays: [2, 4],
   minCalendarShiftsForWeeklyCheck: "5",
   lateDropWindowHours: "24",
@@ -39,6 +42,8 @@ describe("season settings", () => {
     expect(errorsOf(validateSeason({ ...season, maxShiftsPerWeek: "2" }))).toMatch(/maximum/);
     expect(errorsOf(validateSeason({ ...season, minMentorsPerShift: "0" }))).toMatch(/mentors/i);
     expect(validateSeason({ ...season, minShiftsPerWeek: "three" }).ok).toBe(false);
+    expect(validateSeason({ ...season, longRunDays: "0", mentorMaxShiftsPerWeek: "0", mentorLongRunDays: "0" }).ok).toBe(true); // off
+    expect(errorsOf(validateSeason({ ...season, mentorLongRunDays: "1" }))).toMatch(/at least 2/);
   });
 
   it("takes any set of required weekdays, sorted and without repeats, and checks the reminder time", () => {

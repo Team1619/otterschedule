@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  canManageSubteam,
+  canSeeSeasonOf,
   canViewSubteam,
+  canViewWorkload,
+  isTeamLead,
   canHaveCalendarLink,
   canSeeDroppedList,
   canSeeEmails,
@@ -27,6 +31,7 @@ function viewer(over: Partial<Viewer> = {}, roles: MembershipRole[] = ["NONE"]):
     kind: "MEMBER",
     isPlanner: false,
     isMealCoordinator: false,
+    isTeamLead: false,
     isAdmin: false,
     pending: false,
     onboarded: true,
@@ -189,6 +194,73 @@ describe("permissions", () => {
     ]);
     expect(hrefs(viewer({}, ["LEAD"]))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
     expect(hrefs(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toEqual(["/", "/meals"]);
+  });
+});
+
+describe("team leads", () => {
+  const lead = viewer({ isTeamLead: true });
+
+  it("see what a subteam's member lead sees, for every subteam", () => {
+    expect(canViewSubteam(lead, "s9")).toBe(true);
+    expect(canSeeMentorFlag(lead)).toBe(true);
+    expect(canSeeDroppedList(lead)).toBe(true);
+    expect(hrefs(lead)).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
+  });
+
+  it("only look: no subteam tools, reasons, emails, meals, food needs or planner screens", () => {
+    expect(canManageSubteam(lead, "s0")).toBe(false);
+    expect(canManageSubteam(viewer({ isTeamLead: true }, ["LEAD"]), "s0")).toBe(true); // also leads that one
+    expect(canSeeReasonsAndNotes(lead)).toBe(false);
+    expect(canSeeEmails(lead)).toBe(false);
+    expect(canViewMeals(lead)).toBe(false);
+    expect(canSeeFoodNeeds(lead)).toBe(false);
+    expect(isPlanner(lead)).toBe(false);
+  });
+
+  it("the flag means nothing on a mentor, a volunteer, or someone waiting for approval", () => {
+    expect(isTeamLead(viewer({ isTeamLead: true, kind: "MENTOR" }))).toBe(false);
+    expect(isTeamLead(viewer({ isTeamLead: true, kind: "VOLUNTEER" }, []))).toBe(false);
+    expect(isTeamLead(viewer({ isTeamLead: true, pending: true }))).toBe(false);
+  });
+});
+
+describe("other people's seasons and workload", () => {
+  const member = (...subteamIds: string[]) => ({ id: "other", kind: "MEMBER" as const, subteamIds });
+  const mentor = { id: "other", kind: "MENTOR" as const, subteamIds: ["s0"] };
+
+  it("mentors and team leads see every member, but not another mentor", () => {
+    for (const v of [viewer({ kind: "MENTOR" }, []), viewer({ isTeamLead: true })]) {
+      expect(canViewWorkload(v)).toBe(true);
+      expect(canSeeSeasonOf(v, member("s9"))).toBe(true);
+      expect(canSeeSeasonOf(v, mentor)).toBe(false);
+    }
+  });
+
+  it("member leads and assistant leads see the members on the subteams they lead", () => {
+    const v = viewer({}, ["NONE", "ASSISTANT_LEAD"]); // leads s1, a plain member of s0
+    expect(canViewWorkload(v)).toBe(true);
+    expect(canSeeSeasonOf(v, member("s7", "s1"))).toBe(true);
+    expect(canSeeSeasonOf(v, member("s0"))).toBe(false);
+    expect(canSeeSeasonOf(v, { ...mentor, subteamIds: ["s1"] })).toBe(false);
+  });
+
+  it("other members see only their own", () => {
+    expect(canViewWorkload(viewer())).toBe(false);
+    expect(canSeeSeasonOf(viewer(), member("s0"))).toBe(false);
+    expect(canSeeSeasonOf(viewer(), { ...member("s0"), id: "p1" })).toBe(true);
+  });
+
+  it("planners and admins see mentors too; volunteers have no season", () => {
+    for (const v of [viewer({ kind: "MENTOR", isPlanner: true }), viewer({ kind: "VOLUNTEER", isAdmin: true }, [])]) {
+      expect(canSeeSeasonOf(v, mentor)).toBe(true);
+      expect(canSeeSeasonOf(v, { id: "v", kind: "VOLUNTEER", subteamIds: [] })).toBe(false);
+    }
+  });
+
+  it("nobody waiting for approval sees any, and neither do meal coordinators", () => {
+    expect(canViewWorkload(viewer({ kind: "MENTOR", pending: true }))).toBe(false);
+    expect(canSeeSeasonOf(viewer({ kind: "MENTOR", pending: true }), member("s0"))).toBe(false);
+    expect(canViewWorkload(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toBe(false);
   });
 });
 

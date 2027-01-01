@@ -177,7 +177,7 @@ async function plannerWarnings(
   actor: Actor,
   confirmed: boolean,
   person: Awaited<ReturnType<typeof loadPerson>>,
-  season: { minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number },
+  season: { minMentorsPerShift: number; minShiftsPerWeek: number; leadMinShiftsPerWeek: number; maxShiftsPerWeek: number; mentorMaxShiftsPerWeek: number; requiredWeekdays: number[]; minCalendarShiftsForWeeklyCheck: number },
   affectedShiftIds: string[],
   change: (before: RuleSignup[]) => RuleSignup[],
   cap: Warning[] = [],

@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { Checkbox, Disclosure, TextField } from "@/components/m3";
+import { MemberTargetsForm, targetsText } from "@/components/member-targets";
 import { PageHeader } from "@/components/page-header";
 import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
@@ -10,12 +11,10 @@ import { NoSeason } from "@/components/no-season";
 import {
   addSubteam,
   archiveSubteamAction,
-  clearMemberTargets,
   deleteSubteam,
   renameSubteam,
   restoreSubteam,
   testSubteamWebhook,
-  updateMemberTargets,
   updateSubteam,
 } from "./actions";
 
@@ -53,7 +52,7 @@ export default async function SubteamsPage() {
         </p>
         <p className="mt-2">
           The core subteams have member targets per shift, members only: below the minimum shows as a warning on
-          Coverage, the goal and optimal show as met, and the cap warns anyone signing up past it (it never blocks).
+          Coverage, the goal and optimal show as met, and the cap warns anyone signing up past it (it never blocks). Each subteam&apos;s leads and mentors can change theirs on My subteam.
         </p>
       </PageHeader>
       <ActionForm action={addSubteam} submitLabel="Add subteam" submitVariant="tonal" submitIcon="add" testId="add-subteam" resetOnSuccess className="flex flex-wrap items-center gap-2 space-y-0 [&>[role=alert]]:basis-full [&>[role=status]]:basis-full">
@@ -74,7 +73,7 @@ export default async function SubteamsPage() {
                     </span>
                     {t && (
                       <span className="block" data-testid="targets-summary">
-                        Members per shift: minimum {t.min} · goal {t.goal} · optimal {t.optimal} · cap {t.cap}
+                        Members per shift: {targetsText(t)}
                       </span>
                     )}
                   </>
@@ -111,58 +110,7 @@ export default async function SubteamsPage() {
                       <input type="hidden" name="id" value={s.id} />
                     </ActionForm>
                   )}
-                  {t && (
-                    <ActionForm action={updateMemberTargets} submitLabel="Save targets" testId={`targets-${s.name}`}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <p className="text-title-s text-on-surface">Members per shift</p>
-                      <div className="grid grid-cols-2 gap-3 medium:grid-cols-4">
-                        {(
-                          [
-                            ["memberMin", "Minimum", t.min],
-                            ["memberGoal", "Goal", t.goal],
-                            ["memberOptimal", "Optimal", t.optimal],
-                            ["memberCap", "Cap", t.cap],
-                          ] as const
-                        ).map(([name, label, value]) => (
-                          <TextField
-                            key={name}
-                            label={label}
-                            name={name}
-                            type="number"
-                            min={0}
-                            max={99}
-                            step={1}
-                            required
-                            defaultValue={value}
-                          />
-                        ))}
-                      </div>
-                    </ActionForm>
-                  )}
-                  {t ? (
-                    <ActionForm action={clearMemberTargets} submitLabel="Remove targets" submitVariant="text" className="space-y-0">
-                      <input type="hidden" name="id" value={s.id} />
-                    </ActionForm>
-                  ) : (
-                    <ActionForm action={updateMemberTargets} submitLabel="Add member targets" submitVariant="tonal" testId={`add-targets-${s.name}`}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <p className="text-body-m text-on-surface-variant">
-                        Members per shift. With targets, this subteam shows on Coverage against them and warns at the cap.
-                      </p>
-                      <div className="grid grid-cols-2 gap-3 medium:grid-cols-4">
-                        {(
-                          [
-                            ["memberMin", "Minimum"],
-                            ["memberGoal", "Goal"],
-                            ["memberOptimal", "Optimal"],
-                            ["memberCap", "Cap"],
-                          ] as const
-                        ).map(([name, label]) => (
-                          <TextField key={name} label={label} name={name} type="number" min={0} max={99} step={1} required />
-                        ))}
-                      </div>
-                    </ActionForm>
-                  )}
+                  <MemberTargetsForm subteam={s} targets={t} />
                   <div className="border-t border-outline-variant pt-4">
                     {s._count.memberships || s._count.signups ? (
                       <ActionForm
