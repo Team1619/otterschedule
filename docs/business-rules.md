@@ -33,7 +33,7 @@ blocks a signup, a drop or a planner's edit.
 | Handoff | A subteam's members on a shift, against those on the subteam's shift before it (shifts with none of them are skipped) | No member is on both, and the two shifts do not overlap in time, so the groups never meet | Flagged on Coverage → Handoffs; upcoming ones listed on My subteam. Mentors are not counted |
 | Quiet weeks | Shifts on the week's calendar | Fewer than `minCalendarShiftsForWeeklyCheck` (5) | The weekly checks are skipped for that week |
 | Subteam minimum | Members under the subteam on the shift | Below the subteam's `min` | Amber count on Coverage; listed under Member gaps. No Slack message |
-| Subteam cap | Same count | At the subteam's `cap` | "At cap" on Sign up and a confirm before signing up; a planner is warned; Repeat weekly still adds the date and lists it |
+| Subteam cap | Same count | At the subteam's `cap` | "At cap" on Schedule and a confirm before signing up; a planner is warned; Repeat weekly still adds the date and lists it |
 | Lead present | Signups by the subteam's lead or assistant lead on a meeting day | Neither signed up for any shift that day | Listed under Days without the lead on Coverage, for the subteams the viewer can open on My subteam |
 | Skill gap | Required skills held by people signed up | Nobody on the shift holds one | Listed on My subteam for subteams with required skills |
 | Not signed up | A member's signups this season | None | Listed under Not signed up yet on My subteam, for every subteam they are on |
@@ -69,11 +69,15 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
   through the deadline, even when Repeat weekly stays open after it (leaving a shift is then a
   drop, with a reason); planners any time. After the deadline a mentor's undo that leaves a
   shift below the mentor minimum still alerts planners.
+- **Schedule** is one screen with three views. Week is where people sign up, change, drop and
+  repeat weekly; Month and Season (one's own season map) are ways to find a week. Planners also
+  have Edit on each shift there. An admin who cannot sign up sees the same shifts without the
+  controls. None of the views shows who else is coming or a mentor flag: that is Coverage.
 - People can also sign up **where they find a shift**, through the same service and rules:
   the button on a shift's page on Coverage (anyone who can sign up), on Coverage's week for
   shifts short of mentors and in Home's Needs attention (mentors). It signs up under the
-  subteam Sign up would start on; the shift's page lets someone on two or more subteams pick.
-  Already on the shift, the button is Change or drop, which opens Sign up at that shift.
+  subteam Schedule would start on; the shift's page lets someone on two or more subteams pick.
+  Already on the shift, the button is Change or drop, which opens Schedule at that shift.
   Coverage's **Needs mentors** filter shows only the open shifts short of mentors.
 - A sign-up made this way can be **undone** from its snackbar for 10 minutes, by the person
   who made it and only while nothing else changed it: the signup goes back to how it was (gone,
@@ -97,7 +101,7 @@ what the others allow.
 | | Member | Member lead or assistant lead | Team lead (a member) | Mentor | Planner (always a mentor) | Meal coordinator | Volunteer | Admin (anyone) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sign up, drop | yes | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
-| Calendar | yes | yes | yes | yes | yes | if member or mentor | no | yes |
+| Schedule: see the shifts | yes | yes | yes | yes | yes | if member or mentor | no | yes |
 | Coverage: counts and names | yes | yes | yes | yes | yes | if member or mentor | no | yes |
 | Mentor flag and Mentor gaps | no | yes | yes | yes | yes | if mentor or lead | no | yes |
 | Who dropped a shift | no | yes | yes | yes | yes | if mentor or lead | no | yes |

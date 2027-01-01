@@ -40,7 +40,7 @@ async function people() {
 }
 
 async function makeLink(page: Page): Promise<string> {
-  await page.goto("/my-shifts/calendar-link");
+  await page.goto("/schedule/calendar-link");
   const existing = page.getByTestId("calendar-url");
   if (!(await existing.count())) {
     await page.getByTestId("make-link").getByRole("button").click();
@@ -73,14 +73,14 @@ test("the parent calendar feed shows only the member's own shifts, follows drops
     for (const secret of ["SECRETNOTE", "SICK", a.name, b.name, ...emails]) expect(feed.body.includes(secret), secret).toBe(false);
 
     // Dropping the Tuesday removes it on the next refresh.
-    await page.goto("/my-shifts?week=2027-02-08");
+    await page.goto("/schedule?week=2027-02-08");
     const tue = page.locator('[data-date="2027-02-09"]').getByTestId("shift").first();
     await tue.getByTestId("drop").getByRole("button", { name: "Drop" }).click(); // through the deadline: no reason
     await expect(tue).toHaveAttribute("data-state", "open");
     expect((await fetchFeed(url)).body).not.toContain("VEVENT");
 
     // A new link replaces the old one.
-    await page.goto("/my-shifts/calendar-link");
+    await page.goto("/schedule/calendar-link");
     await page.getByTestId("reset-link").getByRole("button", { name: "Make a new link" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Make a new link" }).click();
     await expect(page.getByTestId("calendar-url")).not.toHaveValue(url);
@@ -143,12 +143,12 @@ test("a mentor makes their own calendar link: Google and webcal buttons carry it
 
 test("a member's calendar page says they can share it with parents; a volunteer has none", async ({ page }) => {
   await signInAs(page, "member");
-  await page.goto("/my-shifts/calendar-link");
+  await page.goto("/schedule/calendar-link");
   await expect(page.getByTestId("parents-note")).toContainText("share this link with your parents");
 
   await signInAs(page, "admin"); // the quick admin is a volunteer
   await expect(page.getByTestId("my-calendar-link")).toHaveCount(0);
-  const res = await page.goto("/my-shifts/calendar-link");
+  const res = await page.goto("/schedule/calendar-link");
   expect(res?.status()).toBe(404);
 });
 

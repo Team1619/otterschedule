@@ -3,14 +3,14 @@
 import { ActionForm } from "@/components/action-form";
 import { LinkButton, Select } from "@/components/m3";
 import { showSnackbar } from "@/components/snackbar-host";
-import { signUp, undoSignUp } from "@/app/(app)/my-shifts/actions";
+import { signUp, undoSignUp } from "@/app/(app)/schedule/actions";
 import type { ShiftSignUpProps } from "@/lib/signups/quick";
 import { cn } from "@/lib/utils";
 
 /**
  * Sign up for one shift where you found it (a shift's page, Coverage, Home), through the same
- * action, rules and cap question as Sign up. Afterwards a snackbar offers Undo. Already on the
- * shift: Change or drop, which opens Sign up at that shift. `full` (the shift's page) lets
+ * action, rules and cap question as Schedule. Afterwards a snackbar offers Undo. Already on the
+ * shift: Change or drop, which opens Schedule at that shift. `full` (the shift's page) lets
  * someone on two or more subteams pick one; `compact` signs up under the usual one and says which.
  */
 export function ShiftSignUp({ variant = "compact", className, ...p }: ShiftSignUpProps & { variant?: "full" | "compact"; className?: string }) {

@@ -1,13 +1,14 @@
 import { ActionForm, type Confirm } from "@/components/action-form";
-import { buttonVariants, Icon, IconLink, LinkButton, Radio, Select, TextField, WeekPicker } from "@/components/m3";
-import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/my-shifts/actions";
+import { buttonVariants, Icon, LinkButton, Radio, Select, TextField } from "@/components/m3";
+import { WeekNav } from "@/components/week-nav";
+import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/schedule/actions";
 import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/app/(app)/planner/people/actions";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { iso, weekDays } from "@/lib/calendar/weeks";
 import { loadWorkloads } from "@/lib/coverage/workload";
 import { longestRun, runText } from "@/lib/coverage/workload-text";
 import { prisma } from "@/lib/db";
-import { addDays, formatTime, hasStarted, weekdayOf, zonedDate } from "@/lib/dates";
+import { formatTime, hasStarted, weekdayOf, zonedDate } from "@/lib/dates";
 import { mentorCount } from "@/lib/rules/two-mentors";
 import { atCap, targetsOf } from "@/lib/rules/targets";
 import { checkWeek } from "@/lib/rules/weekly";
@@ -57,14 +58,17 @@ export async function PersonWeek({
   mode,
   basePath,
   focusShiftId,
+  canEditShifts = false,
 }: {
   person: WeekPerson;
   season: Season;
   week: Date;
   mode: "self" | "planner";
   basePath: string;
-  /** A shift to scroll to and mark, when arriving from a link to it (the Calendar). */
+  /** A shift to scroll to and mark, when arriving from a link to it (Coverage, Home). */
   focusShiftId?: string;
+  /** Planners on their own Schedule: a link to change each shift itself. */
+  canEditShifts?: boolean;
 }) {
   const days = weekDays(week);
   const markers = dayMarkers(
@@ -177,6 +181,7 @@ export async function PersonWeek({
     : { add: signUp, drop, late: runningLate, sub: switchSubteam };
   // Through the signup deadline a drop needs no reason and nobody is notified.
   const now = new Date();
+  const today = zonedDate(now, season.timeZone);
   const reasonNeeded = afterDeadline(season, now);
   // Repeat weekly: for oneself only through the signup deadline, unless an admin keeps it open;
   // planners keep it.
@@ -194,36 +199,12 @@ export async function PersonWeek({
     ),
   ];
 
-  const prev = addDays(days[0], -7);
-  const next = addDays(days[0], 7);
-  const inSeason = (d: Date) => d <= season.endDate && addDays(d, 6) >= season.startDate;
-  const weekHref = (d: Date) => `${basePath}?week=${iso(d)}`;
-
   const dropConfirm = shortAfterDropConfirm;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <nav className="flex flex-1 items-center justify-between gap-1" aria-label="Week">
-          {inSeason(prev) ? (
-            <IconLink href={weekHref(prev)} icon="chevron_left" label="Previous week" />
-          ) : (
-            <span className="size-10" />
-          )}
-          <WeekPicker
-            label={`${days[0].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} – ${days[6].toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}`}
-            week={iso(days[0])}
-            bounds={{ min: iso(season.startDate), max: iso(season.endDate) }}
-            today={zonedDate(new Date(), season.timeZone)}
-            marked={signedUpDays}
-            hrefPrefix={`${basePath}?week=`}
-          />
-          {inSeason(next) ? (
-            <IconLink href={weekHref(next)} icon="chevron_right" label="Next week" />
-          ) : (
-            <span className="size-10" />
-          )}
-        </nav>
+        <WeekNav monday={days[0]} season={season} basePath={basePath} marked={signedUpDays} />
         {showRepeat ? (
           <LinkButton href={`${basePath}/repeat`} variant="tonal" icon="repeat" data-testid="repeat-link">
             Repeat weekly
@@ -266,8 +247,9 @@ export async function PersonWeek({
           const list = shifts.filter((s) => iso(s.localDate) === iso(d));
           return (
             <li key={iso(d)} data-date={iso(d)} className="space-y-2">
-              <h2 className="text-title-s text-on-surface-variant">
+              <h2 className={cn("text-title-s", iso(d) === today ? "text-primary" : "text-on-surface-variant")}>
                 {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" })}
+                {iso(d) === today ? " · Today" : ""}
                 {dayLabel(markers.get(iso(d)), list.length) && (
                   <span data-testid="day-label"> · {dayLabel(markers.get(iso(d)), list.length)}</span>
                 )}
@@ -339,6 +321,18 @@ export async function PersonWeek({
                               <span className="text-label-m text-on-surface-variant">
                                 Dropped{my.reason ? ` (${REASON_LABEL[my.reason]})` : ""}
                               </span>
+                            )}
+                            {/* The shift itself, for planners: secondary to signing up. */}
+                            {canEditShifts && !started && (
+                              <LinkButton
+                                href={`/planner/shifts/${s.id}`}
+                                variant="text"
+                                icon="edit"
+                                className={cn("-my-1 -mr-3", active && "text-on-secondary-container")}
+                                data-testid="edit-shift"
+                              >
+                                Edit
+                              </LinkButton>
                             )}
                           </span>
                         </div>

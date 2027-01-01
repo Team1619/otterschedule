@@ -1,5 +1,5 @@
 /**
- * The personal season map at the top of the Calendar. Pure. One row per week, Monday to Sunday, from the week of the season's first day
+ * The personal season map (Schedule → Season). Pure. One row per week, Monday to Sunday, from the week of the season's first day
  * to the week of its last. Each day has three zones (morning, afternoon, evening), filled
  * where the viewer is signed up. Only the viewer's own shifts: no coverage of any kind.
  *

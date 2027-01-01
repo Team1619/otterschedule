@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
+import { plannerResetCalendarLink } from "@/app/(app)/schedule/calendar-link/actions";
 import { plannerRemovePhoto, plannerSubteamsToRoster } from "@/app/(app)/planner/people/actions";
 import { ActionForm } from "@/components/action-form";
 import { Avatar, photoUrl } from "@/components/avatar";

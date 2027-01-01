@@ -272,7 +272,7 @@ export default async function SettingsPage() {
 
       {canHaveCalendarLink(viewer) && (
         <Card variant="outlined" className="p-4">
-          <Link href="/my-shifts/calendar-link" className="focus-ring inline-flex items-center gap-2 rounded-shape-sm text-title-m text-primary">
+          <Link href="/schedule/calendar-link" className="focus-ring inline-flex items-center gap-2 rounded-shape-sm text-title-m text-primary">
             <Icon name="calendar_month" size={20} />
             My calendar: your shifts in Google Calendar or your phone
             <Icon name="chevron_right" size={20} />

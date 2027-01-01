@@ -42,7 +42,7 @@ test("the season map shows the whole season and only the viewer's own shifts", a
     await signUp(mentor.id, mentor.subteamId, "2027-02-04", "E"); // someone else's shift
 
     await signInAsId(page, member.id);
-    await page.goto("/calendar");
+    await page.goto("/schedule?view=season");
     const map = page.getByTestId("season-map");
     await expect(map.getByTestId("map-subtitle")).toHaveText("Jan 9 – May 4, 2027 · Signup deadline Apr 30");
 
@@ -79,24 +79,20 @@ test("the season map shows the whole season and only the viewer's own shifts", a
     // No coverage on the map.
     await expect(map).not.toContainText(/mentors?\b|members?\b|at HQ/i);
 
-    // Tapping a week moves the week view below.
-    await weeks.filter({ has: page.locator('[data-day="2027-02-02"]') }).click();
-    await expect(page).toHaveURL(/view=week&date=2027-02-01/);
-    await expect(page.getByTestId("calendar-title")).toHaveText("Week of Feb 1");
-    await expect(map.locator('[data-week="2027-02-01"]')).toHaveAttribute("aria-current", "true");
-    await expect(page.getByTestId("calendar-title")).toBeInViewport();
     await expect(map.getByRole("link", { name: "Week of Feb 1: 1 shift", exact: true })).toBeVisible();
     await expect(map.getByRole("link", { name: "Week of Mar 1, Lake Superior Regional: 0 shifts", exact: true })).toBeVisible();
     await expect(map.getByRole("link", { name: "Week of Jan 4, Kickoff: 1 shift", exact: true })).toBeVisible();
 
-    // The team calendar's own links stay on the team calendar, below the map.
-    await page.getByRole("link", { name: "Next week" }).click();
-    await expect(page.getByTestId("calendar-title")).toHaveText("Week of Feb 8");
-    await expect(page.getByTestId("calendar-title")).toBeInViewport();
+    // Tapping a week opens it in the week view, where they sign up; Season comes back to it.
+    await weeks.filter({ has: page.locator('[data-day="2027-02-02"]') }).click();
+    await expect(page).toHaveURL(/\/schedule\?week=2027-02-01$/);
+    await expect(page.locator('[data-date="2027-02-02"]').getByTestId("shift").first()).toHaveAttribute("data-state", "signed-up");
+    await page.getByTestId("schedule-views").getByRole("link", { name: "Season" }).click();
+    await expect(map.locator('[data-week="2027-02-01"]')).toHaveAttribute("aria-current", "true");
 
     // The mentor sees their own shift, not the member's.
     await signInAsId(page, mentor.id);
-    await page.goto("/calendar");
+    await page.goto("/schedule?view=season");
     await expect(page.getByTestId("season-map").locator('[data-filled="true"]')).toHaveCount(1);
     await expect(
       page.locator('[data-testid="map-day"][data-day="2027-02-04"] [data-filled="true"]'),

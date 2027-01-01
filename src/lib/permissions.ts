@@ -73,7 +73,7 @@ export function canViewCoverage(v: Pick<Viewer, "kind"> & Who): boolean {
   return canSignUp(v) || admin(v);
 }
 
-/** The team calendar: everyone who signs up, and admins. */
+/** Schedule: everyone who signs up; and admins, who see the shifts without the controls. */
 export function canViewCalendar(v: Pick<Viewer, "kind"> & Who): boolean {
   return canSignUp(v) || admin(v);
 }
@@ -215,8 +215,7 @@ export interface NavItem {
 
 export function navItemsFor(v: Viewer): NavItem[] {
   const items: NavItem[] = [{ href: "/", label: "Home" }];
-  if (canSignUp(v)) items.push({ href: "/my-shifts", label: "Sign up" });
-  if (canViewCalendar(v)) items.push({ href: "/calendar", label: "Calendar" });
+  if (canViewCalendar(v)) items.push({ href: "/schedule", label: "Schedule" });
   if (canViewCoverage(v)) items.push({ href: "/coverage", label: "Coverage" });
   if (canViewSomeSubteam(v)) items.push({ href: "/subteam", label: "My subteam" });
   if (canViewMeals(v)) items.push({ href: "/meals", label: "Meals" });

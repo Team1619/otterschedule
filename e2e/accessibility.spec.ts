@@ -8,7 +8,7 @@ test.describe.configure({ timeout: 240_000 });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const ROUTES: Record<string, string[]> = {
-  member: ["/", "/my-shifts?week=2027-02-01", "/my-shifts/repeat", "/my-shifts/calendar-link", "/calendar?view=week&date=2027-02-08", "/calendar?view=month&date=2027-02-01", "/coverage?week=2027-02-01", "/settings"],
+  member: ["/", "/schedule?week=2027-02-01", "/schedule/repeat", "/schedule/calendar-link", "/schedule?view=season", "/schedule?view=month&date=2027-02-01", "/coverage?week=2027-02-01", "/settings"],
   "member-lead": ["/subteam", "/coverage?week=2027-02-01", "/coverage/day?date=2027-02-06", "/coverage/workload", "/coverage/handoffs?week=2027-02-01"],
   planner: [
     "/planner",
@@ -83,7 +83,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 844 });
       await signInAs(page, "member");
       await context.addCookies([{ name: "theme", value: theme, url: "http://localhost:3000" }]);
-      await page.goto("/my-shifts?week=2027-02-01");
+      await page.goto("/schedule?week=2027-02-01");
       await page.getByTestId("week-picker").click();
       await expect(page.getByTestId("week-picker-dialog")).toBeVisible();
       await settle(page);

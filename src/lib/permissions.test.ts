@@ -64,7 +64,7 @@ describe("admins", () => {
     expect(canViewMeals(v)).toBe(true);
     expect(canViewSubteam(v, "any")).toBe(true);
     expect(canSignUp(v)).toBe(false);
-    expect(hrefs(v)).toEqual(["/", "/calendar", "/coverage", "/subteam", "/meals", "/planner", "/admin"]);
+    expect(hrefs(v)).toEqual(["/", "/schedule", "/coverage", "/subteam", "/meals", "/planner", "/admin"]);
   });
 
   it("a pending person can do nothing yet, even with flags set", () => {
@@ -180,19 +180,18 @@ describe("permissions", () => {
   });
 
   it("builds navigation per role", () => {
-    expect(hrefs(viewer())).toEqual(["/", "/my-shifts", "/calendar", "/coverage"]);
-    expect(hrefs(viewer({ kind: "MENTOR" }))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
-    expect(hrefs(viewer({ kind: "MENTOR" }, []))).toEqual(["/", "/my-shifts", "/calendar", "/coverage"]); // on no subteam
+    expect(hrefs(viewer())).toEqual(["/", "/schedule", "/coverage"]);
+    expect(hrefs(viewer({ kind: "MENTOR" }))).toEqual(["/", "/schedule", "/coverage", "/subteam"]);
+    expect(hrefs(viewer({ kind: "MENTOR" }, []))).toEqual(["/", "/schedule", "/coverage"]); // on no subteam
     expect(hrefs(viewer({ kind: "MENTOR", isPlanner: true }))).toEqual([
       "/",
-      "/my-shifts",
-      "/calendar",
+      "/schedule",
       "/coverage",
       "/subteam",
       "/meals",
       "/planner",
     ]);
-    expect(hrefs(viewer({}, ["LEAD"]))).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
+    expect(hrefs(viewer({}, ["LEAD"]))).toEqual(["/", "/schedule", "/coverage", "/subteam"]);
     expect(hrefs(viewer({ kind: "VOLUNTEER", isMealCoordinator: true }, []))).toEqual(["/", "/meals"]);
   });
 });
@@ -204,7 +203,7 @@ describe("team leads", () => {
     expect(canViewSubteam(lead, "s9")).toBe(true);
     expect(canSeeMentorFlag(lead)).toBe(true);
     expect(canSeeDroppedList(lead)).toBe(true);
-    expect(hrefs(lead)).toEqual(["/", "/my-shifts", "/calendar", "/coverage", "/subteam"]);
+    expect(hrefs(lead)).toEqual(["/", "/schedule", "/coverage", "/subteam"]);
   });
 
   it("only look: no subteam tools, reasons, emails, meals, food needs or planner screens", () => {

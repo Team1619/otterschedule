@@ -73,9 +73,9 @@ test("coverage lives on the Coverage tab only; the flag and Mentor gaps are hidd
     await page.goto(`/coverage?week=${TUE}&subteam=${c.members[0].subteam}`);
     await expect(counts(page, c.tue).getByTestId("counts")).toContainText(": 0 mentors, 2 members");
 
-    // A mentor drops: they are warned first, and Sign up shows no flag.
+    // A mentor drops: they are warned first, and Schedule shows no flag.
     await signInAsId(page, c.mentors[0].id);
-    await page.goto(`/my-shifts?week=${TUE}`);
+    await page.goto(`/schedule?week=${TUE}`);
     const tue = page.locator(`[data-date="${TUE}"]`).getByTestId("shift").first();
     // The warning comes only when dropping: no standing flag on the shift.
     await expect(tue.getByTestId("mentor-drop-warning")).toHaveCount(0);
@@ -87,10 +87,8 @@ test("coverage lives on the Coverage tab only; the flag and Mentor gaps are hidd
     await expect(tue).toHaveAttribute("data-state", "open");
     await expect(page.getByTestId("mentor-flag")).toHaveCount(0);
 
-    // Calendar: no flag and no month marker.
-    await page.goto(`/calendar?view=week&date=${TUE}`);
-    await expect(page.getByTestId("mentor-flag")).toHaveCount(0);
-    await page.goto(`/calendar?view=month&date=${TUE}`);
+    // The month has no marker either.
+    await page.goto(`/schedule?view=month&date=${TUE}`);
     await expect(page.getByTestId("month-flag")).toHaveCount(0);
 
     // The mentor, and a member lead, see the flag and Mentor gaps on Coverage.
@@ -232,8 +230,8 @@ test("no page a member or member lead can fetch contains other people's reasons,
     const routes = [
       `/coverage?week=${TUE}`,
       `/coverage/shift/${c.tue}`,
-      `/my-shifts?week=${TUE}`,
-      `/calendar?view=week&date=${TUE}`,
+      `/schedule?week=${TUE}`,
+      `/schedule?view=month&date=${TUE}`,
       "/subteam",
       "/",
     ];

@@ -6,12 +6,13 @@ test.describe.configure({ timeout: 120_000 });
 // Example season data: competition days read their name, spring break has no meals,
 // Apr 26 is a full day, Mon May 3 has no meeting and Tue May 4 ends the season.
 
-test("competition days read 'No shifts – <name>' on the Calendar and on Sign up; other empty days read 'No shifts'", async ({ page }) => {
-  await signInAs(page, "member");
-  for (const path of ["/calendar?view=week&date=", "/my-shifts?week="]) {
+test("competition days read 'No shifts – <name>' on Schedule, signing up or reading; other empty days read 'No shifts'", async ({ page }) => {
+  const path = "/schedule?week=";
+  for (const who of ["member", "admin"]) {
+    await signInAs(page, who);
     await page.goto(`${path}2027-03-01`);
     for (const d of ["2027-03-02", "2027-03-04", "2027-03-07"]) {
-      await expect(page.locator(`[data-date="${d}"]`).getByTestId("no-shifts"), `${path} ${d}`).toHaveText("No shifts – Lake Superior Regional");
+      await expect(page.locator(`[data-date="${d}"]`).getByTestId("no-shifts"), `${who} ${d}`).toHaveText("No shifts – Lake Superior Regional");
     }
     await page.goto(`${path}2027-03-08`);
     await expect(page.locator('[data-date="2027-03-08"]').getByTestId("no-shifts")).toHaveText("No shifts – Lake Superior Regional");
@@ -28,11 +29,12 @@ test("competition days read 'No shifts – <name>' on the Calendar and on Sign u
   }
 });
 
-test("special dates are labelled beside the date on the Calendar and on Sign up", async ({ page }) => {
-  await signInAs(page, "member");
-  for (const path of ["/calendar?view=week&date=", "/my-shifts?week="]) {
+test("special dates are labelled beside the date on Schedule, signing up or reading", async ({ page }) => {
+  const path = "/schedule?week=";
+  for (const who of ["member", "admin"]) {
+    await signInAs(page, who);
     await page.goto(`${path}2027-01-18`);
-    await expect(page.locator('[data-date="2027-01-18"]').getByTestId("day-label"), path).toHaveText("· Martin Luther King Jr. Day");
+    await expect(page.locator('[data-date="2027-01-18"]').getByTestId("day-label"), who).toHaveText("· Martin Luther King Jr. Day");
     await expect(page.locator('[data-date="2027-01-19"]').getByTestId("day-label")).toHaveCount(0); // an ordinary Tuesday
     await page.goto(`${path}2027-03-15`);
     await expect(page.getByTestId("day-label")).toHaveText(Array(5).fill("· Spring break"));
@@ -70,7 +72,7 @@ test("a planner turns a full day's meals off and on again", async ({ page }) => 
     await expect(mlk).toContainText("no meals");
     await applyChanges(page);
     expect(await mealsOn("2027-01-18")).toBe(0);
-    await page.goto("/calendar?view=week&date=2027-01-18");
+    await page.goto("/schedule?week=2027-01-18");
     await expect(page.locator('[data-date="2027-01-18"]')).not.toContainText(/Lunch|Dinner/);
   } finally {
     await page.goto("/planner/special-dates");

@@ -22,7 +22,7 @@ test("repeat weekly: preview, holidays listed, apply, and a second run adds noth
   try {
     await signInAsId(page, a.id);
     // From any week, the button fills the whole season.
-    await page.goto("/my-shifts?week=2027-02-15");
+    await page.goto("/schedule?week=2027-02-15");
     await expect(page.getByTestId("repeat-link")).toHaveText("Repeat weekly");
     await page.getByTestId("repeat-link").click();
     const pick = page.getByTestId("repeat-pick");
@@ -45,15 +45,15 @@ test("repeat weekly: preview, holidays listed, apply, and a second run adds noth
     const n = Number((await preview.locator("h2").innerText()).match(/Adds (\d+)/)![1]);
     await page.getByTestId("repeat-apply").getByRole("button").click();
     await expect(page.getByTestId("added-notice")).toContainText(`Added ${n} shifts`);
-    await expect(page).toHaveURL(/\/my-shifts\?week=2027-01-04/);
+    await expect(page).toHaveURL(/\/schedule\?week=2027-01-04/);
 
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(shift(page, "2027-02-02")).toHaveAttribute("data-state", "signed-up");
     await expect(shift(page, "2027-02-06", 0)).toHaveAttribute("data-state", "signed-up");
     await expect(shift(page, "2027-02-04")).toHaveAttribute("data-state", "open");
 
     // Running it again adds nothing, and still nothing is pre-ticked.
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     const again = page.getByTestId("repeat-pick");
     await expect(again.locator('input[type="checkbox"]:checked')).toHaveCount(0);
     await again.getByLabel("Tue · Weekday evening").check();
@@ -75,14 +75,14 @@ test("after the signup deadline: Repeat weekly is gone for members (planners kee
   await withDb((db) => db.query(`update "Season" set "signupDeadline" = '2026-11-01T06:59:59Z' where "isActive"`));
   try {
     await signInAsId(page, a.id);
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(page.getByTestId("repeat-link")).toHaveCount(0);
     // Stopping a weekly shift stays open.
     await expect(page.getByTestId("stop-link")).toHaveText("Stop repeating");
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     await expect(page.getByTestId("repeat-closed")).toContainText("Repeat weekly closed at the signup deadline");
 
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     const tue = shift(page, "2027-02-02");
     await tue.getByTestId("sign-up").getByRole("button").click();
     await expect(tue).toHaveAttribute("data-state", "signed-up");
@@ -103,7 +103,7 @@ test("after the signup deadline: Repeat weekly is gone for members (planners kee
 
     // A mentor's drop that leaves fewer than two mentors: warned in the drop form, then asked.
     await signInAsId(page, mentor);
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     const fri = shift(page, "2027-02-05");
     await fri.getByTestId("sign-up").getByRole("button").click();
     await expect(fri).toHaveAttribute("data-state", "signed-up");
@@ -144,11 +144,11 @@ test("an admin keeps Repeat weekly open after the signup deadline; its undo stay
 
     await signInAsId(page, a.id);
     await expect(card.getByRole("link", { name: "Repeat weekly" })).toBeVisible();
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(page.getByTestId("repeat-link")).toHaveText("Repeat weekly");
     await repeatSlots(page, ["Tue · Weekday evening"]);
     await expect(page.getByTestId("undo-repeat")).toHaveCount(0);
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     await expect(page.getByTestId("repeat-pick")).toBeVisible();
     await expect(page.getByTestId("last-run")).toHaveCount(0);
   } finally {
@@ -160,9 +160,9 @@ test("an admin keeps Repeat weekly open after the signup deadline; its undo stay
   }
 });
 
-/** Repeat weekly for oneself, from Sign up; returns how many shifts it added. */
+/** Repeat weekly for oneself, from Schedule; returns how many shifts it added. */
 async function repeatSlots(page: Page, slots: string[]) {
-  await page.goto("/my-shifts/repeat");
+  await page.goto("/schedule/repeat");
   const pick = page.getByTestId("repeat-pick");
   for (const s of slots) await pick.getByLabel(s).check();
   await pick.getByRole("button", { name: "Preview" }).click();
@@ -178,7 +178,7 @@ test("undo Repeat weekly: from the notice, and later from Repeat weekly", async 
   try {
     await signInAsId(page, a.id);
     // A shift signed up for by hand is not part of the run.
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await shift(page, "2027-02-04").getByTestId("sign-up").getByRole("button").click();
     await expect(shift(page, "2027-02-04")).toHaveAttribute("data-state", "signed-up");
 
@@ -188,20 +188,20 @@ test("undo Repeat weekly: from the notice, and later from Repeat weekly", async 
     await expect(ask).toContainText("Undo Repeat weekly?");
     await ask.getByRole("button", { name: `Remove ${n} shifts` }).click();
     await expect(page.getByTestId("undone-notice")).toHaveText(`Removed ${n} shifts: Repeat weekly is undone.`);
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(shift(page, "2027-02-02")).toHaveAttribute("data-state", "open");
     await expect(shift(page, "2027-02-02")).not.toContainText("Dropped"); // as if never signed up
     await expect(shift(page, "2027-02-04")).toHaveAttribute("data-state", "signed-up");
 
     // Later: the last run can be undone from Repeat weekly.
     const m = await repeatSlots(page, ["Sat · Saturday morning"]);
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     const last = page.getByTestId("last-run");
     await expect(last).toContainText(`still has ${m} shifts that can be undone`);
     await last.getByRole("button", { name: "Undo" }).click();
     await page.getByRole("dialog").getByRole("button", { name: `Remove ${m} shifts` }).click();
     await expect(page.getByTestId("undone-notice")).toContainText(`Removed ${m} shifts`);
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     await expect(page.getByTestId("last-run")).toHaveCount(0);
   } finally {
     await clearSignups([a.id]);
@@ -216,7 +216,7 @@ test("stop repeating: preview by slot, drop them all, and after the deadline one
     await signInAsId(page, a.id);
     await repeatSlots(page, ["Tue · Weekday evening", "Sat · Saturday morning"]);
 
-    await page.goto("/my-shifts/repeat");
+    await page.goto("/schedule/repeat");
     await page.getByTestId("repeat-mode").getByRole("link", { name: "Stop repeating" }).click();
     const pick = page.getByTestId("stop-pick");
     await expect(pick.locator("label", { hasText: "Tue · Weekday evening" }).getByTestId("slot-count")).toContainText(/6:00 pm–9:00 pm · \d+ shifts coming up/);
@@ -232,7 +232,7 @@ test("stop repeating: preview by slot, drop them all, and after the deadline one
     await page.getByTestId("stop-apply").getByRole("button", { name: `Drop ${n} shifts` }).click();
     await page.getByRole("dialog").getByRole("button", { name: `Drop ${n} shifts` }).click();
     await expect(page.getByTestId("dropped-notice")).toHaveText(`Dropped ${n} shifts. Stopped repeating.`);
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(shift(page, "2027-02-02")).toHaveAttribute("data-state", "open");
     await expect(shift(page, "2027-02-06", 0)).toHaveAttribute("data-state", "signed-up");
 
@@ -249,7 +249,7 @@ test("stop repeating: preview by slot, drop them all, and after the deadline one
     await form.getByRole("button", { name: /^Drop \d+ shifts$/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: /^Drop \d+ shifts$/ }).click();
     await expect(page.getByTestId("dropped-notice")).toBeVisible();
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(shift(page, "2027-02-06", 0)).toContainText("Dropped (Sick)");
   } finally {
     await withDb((db) => db.query(`update "Season" set "signupDeadline" = $1 where "isActive"`, [deadline]));

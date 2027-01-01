@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // A calendar link's address contains its secret token: never write those requests to the log.
   logging: { incomingRequests: { ignore: [/^\/cal\//] } },
+  // Sign up (/my-shifts) and Calendar (/calendar) became Schedule: old bookmarks and Slack links
+  // keep working. The query comes along, so they open the same week or month.
+  async redirects() {
+    return [
+      { source: "/my-shifts/:path*", destination: "/schedule/:path*", permanent: false },
+      { source: "/calendar", destination: "/schedule", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

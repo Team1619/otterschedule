@@ -1,6 +1,6 @@
 /**
- * How a day's special date shows on the Calendar's week view and on Sign up (requirements
- * doc, "Days with no shifts" and Calendar: "special dates labelled"). Pure.
+ * How a day's special date shows on Schedule (requirements
+ * doc, "Days with no shifts" and "special dates labelled"). Pure.
  * - A No meeting date with a label, such as a competition, reads "No shifts – <label>" on
  *   every day of the block; any other day without shifts reads "No shifts".
  * - A day that lists shifts carries its special date's label next to the date instead: a

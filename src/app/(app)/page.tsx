@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShiftSignUp } from "@/components/shift-sign-up";
 import { quickSignUps, type ShiftSignUpProps } from "@/lib/signups/quick";
-import { runningLate } from "@/app/(app)/my-shifts/actions";
+import { runningLate } from "@/app/(app)/schedule/actions";
 import { ActionForm } from "@/components/action-form";
 import { Card, EmptyState, Icon, type IconName, LinkButton, MentorSeats } from "@/components/m3";
 import { computeChanges } from "@/lib/calendar/apply";
@@ -80,7 +80,7 @@ export default async function HomePage() {
             {viewer.isMealCoordinator && canViewMeals(viewer) && <NextMeals season={season} today={today} />}
             {canHaveCalendarLink(viewer) && (
               <Link
-                href="/my-shifts/calendar-link"
+                href="/schedule/calendar-link"
                 className="state-layer focus-ring flex items-center gap-3 rounded-shape-md px-2 py-2 text-body-l text-on-surface"
                 data-testid="my-calendar-link"
               >
@@ -127,14 +127,14 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
       <Card variant="filled" className="space-y-3 p-5" data-testid={any ? "home-nothing-ahead" : "home-not-signed-up"}>
         <h2 className="text-title-l text-on-surface">{any ? "No more shifts ahead" : "You haven't signed up for the season yet"}</h2>
         <p className="text-body-m text-on-surface-variant">
-          {any ? "Add more on Sign up." : `${deadlineLine}${repeat ? " Repeat weekly fills the whole season in one go." : ""}`}
+          {any ? "Add more on Schedule." : `${deadlineLine}${repeat ? " Repeat weekly fills the whole season in one go." : ""}`}
         </p>
         <div className="flex flex-wrap gap-2">
-          <LinkButton href="/my-shifts" icon="event_available" data-testid="home-sign-up">
+          <LinkButton href="/schedule" icon="event_available" data-testid="home-sign-up">
             Sign up
           </LinkButton>
           {!any && repeat && (
-            <LinkButton href="/my-shifts/repeat" variant="tonal" icon="repeat">
+            <LinkButton href="/schedule/repeat" variant="tonal" icon="repeat">
               Repeat weekly
             </LinkButton>
           )}
@@ -193,7 +193,7 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
             </ActionForm>
           )}
           {/* On-container, not primary: primary sits too close to the container's own color. */}
-          <LinkButton href={`/my-shifts?week=${mondayOfDate(date)}`} variant="text" icon="edit" className="text-on-secondary-container">
+          <LinkButton href={`/schedule?week=${mondayOfDate(date)}`} variant="text" icon="edit" className="text-on-secondary-container">
             Change or drop
           </LinkButton>
         </div>
@@ -233,8 +233,8 @@ async function ThisWeek({ viewer, season, today }: { viewer: Viewer; season: Sea
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-title-m text-on-surface">This week</h2>
-        <Link href={`/my-shifts?week=${monday}`} className="focus-ring rounded-shape-sm text-label-l text-primary">
-          Open in Sign up
+        <Link href={`/schedule?week=${monday}`} className="focus-ring rounded-shape-sm text-label-l text-primary">
+          Open in Schedule
         </Link>
       </div>
       <Card variant="outlined" className="space-y-4 p-4" data-testid="home-week">
@@ -293,7 +293,7 @@ async function SeasonSoFar({ viewer, season, today }: { viewer: Viewer; season: 
     isLeadOrAssistant: viewer.kind === "MEMBER" && viewer.memberships.some((m) => m.role === "LEAD" || m.role === "ASSISTANT_LEAD"),
   };
   const upcoming = [...new Set(ruleShifts.map((r) => mondayOfDate(r.localDate)))].filter((w) => plusDays(w, 6) >= (today > start ? today : start)).sort();
-  // Short of a weekly minimum or a required weekday; going over the maximum is only a note on Sign up.
+  // Short of a weekly minimum or a required weekday; going over the maximum is only a note on Schedule.
   const short = viewer.kind === "MEMBER" && count > 0
     ? upcoming.filter((w) => checkWeek(person, w, ruleShifts, ruleSignups, season).warnings.some((x) => x.rule !== "WEEKLY_MAXIMUM"))
     : [];
@@ -306,7 +306,7 @@ async function SeasonSoFar({ viewer, season, today }: { viewer: Viewer; season: 
           <p className="min-w-0 flex-1 text-body-l text-on-surface">
             You&apos;re signed up for <span data-numeric>{count}</span> {count === 1 ? "shift" : "shifts"} this season.
           </p>
-          <LinkButton href="/my-shifts" variant="tonal" icon="event_available">
+          <LinkButton href="/schedule" variant="tonal" icon="event_available">
             Sign up
           </LinkButton>
         </div>
@@ -318,7 +318,7 @@ async function SeasonSoFar({ viewer, season, today }: { viewer: Viewer; season: 
             ) : (
               <span>
                 {short.length} {short.length === 1 ? "week falls" : "weeks fall"} short of your weekly minimum, starting with{" "}
-                <Link href={`/my-shifts?week=${short[0]}`} className="focus-ring rounded-shape-xs text-primary underline underline-offset-2">
+                <Link href={`/schedule?week=${short[0]}`} className="focus-ring rounded-shape-xs text-primary underline underline-offset-2">
                   {weekOfLabel(short[0])}
                 </Link>
                 .

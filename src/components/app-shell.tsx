@@ -14,12 +14,11 @@ import { teamLabel } from "@/lib/team-config";
 import { parseThemeMode, THEME_COOKIE } from "@/lib/theme/mode";
 
 /** Which destinations keep their place on a crowded phone bar, most important first. */
-const BAR_FIRST = ["/", "/my-shifts", "/coverage", "/planner", "/calendar", "/subteam", "/meals", "/admin"];
+const BAR_FIRST = ["/", "/schedule", "/coverage", "/planner", "/subteam", "/meals", "/admin"];
 
 const ICONS: Record<string, IconName> = {
   "/": "home",
-  "/my-shifts": "event_available",
-  "/calendar": "calendar_month",
+  "/schedule": "event_available",
   "/coverage": "fact_check",
   "/subteam": "groups",
   "/meals": "restaurant",

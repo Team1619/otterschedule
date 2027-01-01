@@ -68,7 +68,7 @@ function Day({ day, column }: { day: MapDay; column: number }) {
 /**
  * The personal season map: the whole season at a
  * glance, filled only where the viewer is signed up. No coverage of any kind. Tapping a week
- * opens it in the week view below.
+ * opens it in the week view.
  */
 export async function SeasonMap({
   viewerId,
@@ -134,7 +134,7 @@ export async function SeasonMap({
             return (
               <li key={w.monday}>
                 <Link
-                  href={`/calendar?view=week&date=${w.monday}#team-calendar`}
+                  href={`/schedule?week=${w.monday}`}
                   data-testid="map-week"
                   data-week={w.monday}
                   aria-current={selectedMonday === w.monday ? "true" : undefined}
@@ -200,7 +200,7 @@ export async function SeasonMap({
           <span className="size-3 rounded-[3px] ring-2 ring-on-surface" /> Today
         </li>
       </ul>
-      <p className="text-body-s text-on-surface-variant">Each day: morning, afternoon and evening, top to bottom. Tap a week to see it below.</p>
+      <p className="text-body-s text-on-surface-variant">Each day: morning, afternoon and evening, top to bottom. Tap a week to open it.</p>
     </div>
   );
 }

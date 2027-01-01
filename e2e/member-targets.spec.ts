@@ -42,7 +42,7 @@ test("a member sees At cap, is warned, and can sign up anyway; Repeat weekly lis
   try {
     for (const o of f.others) await insert(o.id, f.shift, f.subteam);
     await signInAsId(page, f.tester.id);
-    await page.goto(`/my-shifts?week=${TUE}`);
+    await page.goto(`/schedule?week=${TUE}`);
     const tue = page.locator(`[data-date="${TUE}"]`).getByTestId("shift").first();
     await expect(tue.getByTestId("at-cap")).toHaveText("At cap");
     await expect(page.locator(`[data-date="2027-02-18"]`).getByTestId("at-cap")).toHaveCount(0);
@@ -55,7 +55,7 @@ test("a member sees At cap, is warned, and can sign up anyway; Repeat weekly lis
     await expect(tue).toHaveAttribute("data-state", "signed-up");
 
     // Repeat weekly adds capped dates anyway and lists them.
-    await page.goto(`/my-shifts/repeat?from=2027-02-15`);
+    await page.goto(`/schedule/repeat?from=2027-02-15`);
     await page.getByTestId("repeat-pick").getByLabel("Thu · Weekday evening").check();
     await insert(f.others[0].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18'`))).rows[0].id, f.subteam);
     await insert(f.others[1].id, (await withDb((db) => db.query(`select id from "Shift" where "localDate" = '2027-02-18'`))).rows[0].id, f.subteam);

@@ -66,7 +66,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(ratio(await rgb(link.locator("svg"), "color"), cardBg)).toBeGreaterThanOrEqual(3);
 
       // Season map: each signed-up block against its day, and against a competition band.
-      await page.goto("/calendar?view=month&date=2027-03-01");
+      await page.goto("/schedule?view=season");
       const filled = page.locator('[data-testid="map-zone"][data-filled="true"]');
       await expect(filled).toHaveCount(2);
       const signedUp = await rgb(filled.first(), "backgroundColor");

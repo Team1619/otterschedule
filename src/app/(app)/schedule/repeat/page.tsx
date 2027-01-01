@@ -23,8 +23,8 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
   const stop = params.action === "stop";
   const header = (
     <>
-      <PageHeader title="Repeat weekly" back={{ href: "/my-shifts", label: "Sign up" }} />
-      <RepeatModeSwitch basePath="/my-shifts/repeat" stop={stop} />
+      <PageHeader title="Repeat weekly" back={{ href: "/schedule", label: "Schedule" }} />
+      <RepeatModeSwitch basePath="/schedule/repeat" stop={stop} />
     </>
   );
   // Stop repeating stays open after the signup deadline: it drops, with a reason, like single drops.
@@ -32,7 +32,7 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
     return (
       <section className="space-y-4">
         {header}
-        <StopRepeating person={person} season={season} params={params} mode="self" basePath="/my-shifts/repeat" backHref="/my-shifts" />
+        <StopRepeating person={person} season={season} params={params} mode="self" basePath="/schedule/repeat" backHref="/schedule" />
       </section>
     );
   }
@@ -46,7 +46,7 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
         <EmptyState icon="event_busy" title="Repeat weekly is closed">
           <p data-testid="repeat-closed">
             Repeat weekly closed at the signup deadline. Add or change single shifts on{" "}
-            <a href="/my-shifts" className="text-primary underline">
+            <a href="/schedule" className="text-primary underline">
               Sign up
             </a>
             , or stop a weekly shift with Stop repeating.
@@ -62,7 +62,7 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
       {header}
       {/* Undo closes at the deadline even when adding stays open. */}
       {!afterDeadline(season, now) && <LastRun personId={person.id} seasonId={season.id} mode="self" />}
-      <RepeatWeekly person={person} season={season} from={from} params={params} mode="self" basePath="/my-shifts/repeat" backHref="/my-shifts" />
+      <RepeatWeekly person={person} season={season} from={from} params={params} mode="self" basePath="/schedule/repeat" backHref="/schedule" />
     </section>
   );
 }

@@ -64,8 +64,7 @@ export function Interactive() {
         <AppNavigation
           destinations={[
             { href: "/dev/components", label: "Home", icon: "home" },
-            { href: "/my-shifts", label: "My shifts", icon: "event_available" },
-            { href: "/calendar", label: "Calendar", icon: "calendar_month" },
+            { href: "/schedule", label: "Schedule", icon: "event_available" },
             { href: "/coverage", label: "Coverage", icon: "groups" },
             { href: "/planner", label: "Planner", icon: "tune", badge: 4 },
             { href: "/meals", label: "Meals", icon: "restaurant", more: true },
