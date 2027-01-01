@@ -10,7 +10,7 @@ const LEAD_LABEL: Partial<Record<MembershipRole, string>> = {
 };
 
 /**
- * The role line: the person type, then each lead role with its subteam ("Fabrication Lead"),
+ * The role line: the person type, "Team lead" for a member who is one, then each lead role with its subteam ("Fabrication Lead"),
  * then "Planner", "Meal coordinator" and "Admin" where they apply. E.g. "Member · Fabrication Lead",
  * "Mentor · Robot Software Lead Mentor · Planner".
  */
@@ -18,6 +18,7 @@ export function roleLine(v: {
   kind: PersonKind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  isTeamLead?: boolean;
   isAdmin?: boolean;
   memberships: { role: MembershipRole; isPrimary: boolean; subteam: { name: string } }[];
 }): string {
@@ -26,6 +27,7 @@ export function roleLine(v: {
     .flatMap((m) => (LEAD_LABEL[m.role] ? [`${m.subteam.name} ${LEAD_LABEL[m.role]}`] : []));
   return [
     kindLabel(v.kind),
+    ...(v.isTeamLead && v.kind === "MEMBER" ? ["Team lead"] : []),
     ...leads,
     // Planner rights need a mentor: a flag on anyone else means nothing.
     ...(v.isPlanner && v.kind === "MENTOR" ? ["Planner"] : []),

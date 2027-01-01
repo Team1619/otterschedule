@@ -11,6 +11,9 @@
     "minShiftsPerWeek": 3,
     "leadMinShiftsPerWeek": 4,
     "maxShiftsPerWeek": 7,
+    "longRunDays": 6,
+    "mentorMaxShiftsPerWeek": 7,
+    "mentorLongRunDays": 6,
     "requiredWeekdays": [
       2,
       4

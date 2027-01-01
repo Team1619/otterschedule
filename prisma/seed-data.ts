@@ -31,6 +31,7 @@ export interface SeedPerson {
   kind: Kind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  isTeamLead?: boolean;
   isAdmin?: boolean;
   approvedBy: string | null;
   memberships: SeedMembership[];
@@ -135,6 +136,8 @@ export function buildRoster(): SeedPerson[] {
     const secondary = i % 2 === 0 ? "Drive Team" : regular[(regular.indexOf(primary) + 5) % regular.length];
     p.memberships.push({ subteam: secondary, isPrimary: false, role: "NONE" });
   });
+  // One member in a team-wide leadership role (a captain, say), with no subteam lead role.
+  members[members.length - 1].isTeamLead = true;
   people.push(...members);
 
   // Mentors: one lead mentor per subteam (approved before joining; YPP is not tracked).

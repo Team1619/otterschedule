@@ -28,8 +28,10 @@ blocks a signup, a drop or a planner's edit.
 | Mentors present | Mentors signed up for the shift, any subteam | Fewer than `minMentorsPerShift` (2) | Flag and mentor seats on Coverage and the shift's roster; listed under Mentor gaps. After the signup deadline, any mentor drop that leaves the shift below the minimum alerts the planners' Slack channel, as does an in-app roster import that leaves upcoming shifts short. A mentor is warned before such a drop |
 | Weekly minimum | A member's planned shifts in the week | Fewer than `minShiftsPerWeek` (3), or `leadMinShiftsPerWeek` (4) for leads and assistant leads | Warning on the member's week; listed on their primary subteam's My subteam |
 | Required weekday | A member's shifts on `requiredWeekdays` (Tue, Thu) | None that week | Same as the weekly minimum. Skipped in weeks whose calendar has no shift on those days |
-| Weekly maximum | A member's planned shifts in the week | More than `maxShiftsPerWeek` (7) | Soft warning |
-| Quiet weeks | Shifts on the week's calendar | Fewer than `minCalendarShiftsForWeeklyCheck` (5) | The three weekly checks are skipped for that week |
+| Weekly maximum | A member's or mentor's planned shifts in the week | More than `maxShiftsPerWeek` (7) for members, `mentorMaxShiftsPerWeek` (7) for mentors | Soft warning on the person's week; flagged on Workload, their season page and, for upcoming weeks, under Worth a check-in on My subteam and counted in Home's Needs attention |
+| Long run | Days in a row on which a member or mentor has a shift | At least `longRunDays` (6) for members, `mentorLongRunDays` (6) for mentors | Warning on each week of Sign up it touches; flagged in the same places, until the run is over |
+| Handoff | A subteam's members on a shift, against those on the subteam's shift before it (shifts with none of them are skipped) | No member is on both, and the two shifts do not overlap in time, so the groups never meet | Flagged on Coverage → Handoffs; upcoming ones listed on My subteam. Mentors are not counted |
+| Quiet weeks | Shifts on the week's calendar | Fewer than `minCalendarShiftsForWeeklyCheck` (5) | The weekly checks are skipped for that week |
 | Subteam minimum | Members under the subteam on the shift | Below the subteam's `min` | Amber count on Coverage; listed under Member gaps. No Slack message |
 | Subteam cap | Same count | At the subteam's `cap` | "At cap" on Sign up and a confirm before signing up; a planner is warned; Repeat weekly still adds the date and lists it |
 | Lead present | Signups by the subteam's lead or assistant lead on a meeting day | Neither signed up for any shift that day | Listed under Days without the lead on Coverage, for the subteams the viewer can open on My subteam |
@@ -39,7 +41,11 @@ blocks a signup, a drop or a planner's edit.
 | Drop after the deadline | Any drop from the day after `signupDeadline` | On drop | A reason is required; the subteam's channel gets a message, marked late within `lateDropWindowHours` (24) of the start. Stop repeating sends one message per subteam for its batch, marked late when its first shift is within the window |
 | Planner override | A planner's edit newly breaks a rule, or makes one worse | On save | A dialog names each rule; saving anyway records the edit in the audit log with the planner's name |
 
-Subteam targets count members only, never mentors. They go up in order: minimum ≤ goal ≤
+The mentors' two limits and the members' long run are off at 0. A mentor going over shows only to
+that mentor, planners and admins, like the rest of their workload.
+
+Subteam targets count members only, never mentors. A subteam's leads, assistant leads and mentors
+set, change and remove them on My subteam; planners can on Planner → Subteams too. They go up in order: minimum ≤ goal ≤
 optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
 
 ## Signups
@@ -85,28 +91,45 @@ Every page and server action checks permission on the server. Hiding a navigatio
 never the only protection.
 
 A person holds several roles at once: a kind (member, mentor or volunteer), a lead role on a
-subteam, and any of the planner, meal coordinator and admin flags. Each column below adds to
+subteam, and any of the planner, team lead, meal coordinator and admin flags. Each column below adds to
 what the others allow.
 
-| | Member | Member lead or assistant lead | Mentor | Planner (always a mentor) | Meal coordinator | Volunteer | Admin (anyone) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Sign up, drop | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
-| Calendar | yes | yes | yes | yes | if member or mentor | no | yes |
-| Coverage: counts and names | yes | yes | yes | yes | if member or mentor | no | yes |
-| Mentor flag and Mentor gaps | no | yes | yes | yes | if mentor or lead | no | yes |
-| Who dropped a shift | no | yes | yes | yes | if mentor or lead | no | yes |
-| Drop reasons and notes | no | no | yes | yes | if mentor | no | yes |
-| My subteam | no | their subteams | their subteams | every subteam | no | no | every subteam |
-| Meals: counts and providers | no | no | no | yes | yes | no | yes |
-| A meal's day: who is eating, their diets and allergies | no | no | no | yes | yes | no | yes |
-| Own diets and allergies (Settings) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
-| Anyone's diets and allergies (person page) | no | no | no | yes | no | no | yes |
-| The allergy and diet lists (Meals → Diets and allergies) | no | no | no | yes | yes | no | yes |
-| Emails | no | no | no | yes | no | no | yes |
-| Planner screens and actions, Requests | no | no | no | yes | no | no | yes |
-| Admin screens | no | no | no | no | no | no | yes |
-| My calendar (personal feed) | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| | Member | Member lead or assistant lead | Team lead (a member) | Mentor | Planner (always a mentor) | Meal coordinator | Volunteer | Admin (anyone) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sign up, drop | yes | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| Calendar | yes | yes | yes | yes | yes | if member or mentor | no | yes |
+| Coverage: counts and names | yes | yes | yes | yes | yes | if member or mentor | no | yes |
+| Mentor flag and Mentor gaps | no | yes | yes | yes | yes | if mentor or lead | no | yes |
+| Who dropped a shift | no | yes | yes | yes | yes | if mentor or lead | no | yes |
+| Drop reasons and notes | no | no | no | yes | yes | if mentor | no | yes |
+| My subteam | no | their subteams | every subteam, look only | their subteams | every subteam | no | no | every subteam |
+| Workload and people's seasons | own only | members of their subteams | every member | every member | everyone | own only, if member or mentor | no | everyone |
+| Meals: counts and providers | no | no | no | no | yes | yes | no | yes |
+| A meal's day: who is eating, their diets and allergies | no | no | no | no | yes | yes | no | yes |
+| Own diets and allergies (Settings) | yes | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
+| Anyone's diets and allergies (person page) | no | no | no | no | yes | no | no | yes |
+| The allergy and diet lists (Meals → Diets and allergies) | no | no | no | no | yes | yes | no | yes |
+| Emails | no | no | no | no | yes | no | no | yes |
+| Planner screens and actions, Requests | no | no | no | no | yes | no | no | yes |
+| Admin screens | no | no | no | no | no | no | no | yes |
+| My calendar (personal feed) | yes | yes | yes | yes | yes | if member or mentor | no | if member or mentor |
 
+- **Team leads** are members in a team-wide leadership role, whatever the team calls it
+  (captain, president, ...). They see what a subteam's lead sees, for every subteam and every
+  member. They only look: a subteam's calendar link, member targets and Star Chart import stay
+  with that subteam's leads and mentors. Admins set the flag on Admin → People, or a roster
+  import does through the optional `team_lead` column; without the column an import leaves it
+  alone. Someone who becomes a mentor or volunteer loses it.
+- **Other people's seasons** (Coverage → Workload, and a person's season page) show shifts,
+  hours and the two warnings above: never reasons, notes, emails or dropped shifts. Member
+  leads see the members on the subteams they lead, primary or secondary. Mentors and team leads
+  see every member. Only planners and admins see another mentor's.
+  Hours count overlapping shifts once.
+- **Coverage → Handoffs** shows one subteam's members against a week's shifts and how many stay
+  on from each shift to the next. It is for the same people as Workload: member leads for the
+  subteams they lead, mentors and team leads for any. Names and shifts only.
+- **Coverage → By day** lists everyone coming on a day, once each, with their shifts. It shows
+  the names the shifts' own pages show, so everyone who sees Coverage can open it.
 - Planners are always mentors. The database refuses the planner flag on anyone else.
 - **Admins see and do everything**: every page, everyone's reasons, notes and emails, every
   planner screen and action, and the Admin screens (team and logo, sign-in, notifications,
@@ -132,7 +155,7 @@ what the others allow.
   the subteam back, without its members.
 - Admins manage everything about a person on Admin → People: shown and roster names,
   pronouns, email (a new one unlinks their sign-in and signs them out), picture, kind,
-  planner, meal coordinator and admin flags, subteams and lead roles, deactivating and
+  planner, team lead, meal coordinator and admin flags, subteams and lead roles, deactivating and
   reactivating, signing them out everywhere and their calendar link. Upcoming signups under a
   subteam they are removed from move to their primary one. Admins cannot remove their own
   admin rights or deactivate themselves. The next roster CSV import sets the roster fields
@@ -166,7 +189,7 @@ what the others allow.
   minimum or shows anyone's reasons. Approve a mentor only after FIRST screening; the approval
   is recorded with the planner's name.
 - A lead role must fit the kind: lead or assistant lead for members, lead mentor for mentors,
-  none for volunteers. Nobody can ask to be a planner, meal coordinator or admin.
+  none for volunteers. Nobody can ask to be a planner, team lead, meal coordinator or admin.
 - Later, people ask for another kind or lead role from Settings, and can withdraw the request.
 - On the roster means approved: a roster import lets in anyone waiting who is in the file, and
   never deactivates someone waiting who is not.

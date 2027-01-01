@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { withPronouns } from "@/lib/people/profile";
 import { ActionForm } from "@/components/action-form";
-import { buttonVariants, Card, ChipRow, Disclosure, Icon, LinkButton, LinkChip, TextArea, TextField } from "@/components/m3";
+import { buttonVariants, Card, ChipRow, Disclosure, Icon, LinkButton, LinkChip, ListItemLink, TextArea, TextField } from "@/components/m3";
+import { MemberTargetsForm, targetsText } from "@/components/member-targets";
 import { PageHeader } from "@/components/page-header";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { feedLinks } from "@/lib/calendar/subscribe";
@@ -11,10 +12,15 @@ import { skillGaps } from "@/lib/rules/skills";
 import { skillHolders } from "@/lib/skills/load";
 import { formatTime, hasStarted, weekdayList } from "@/lib/dates";
 import { loadCoverage } from "@/lib/coverage/load";
+import { weekLabel } from "@/lib/coverage/by-week";
+import { gapsByWeek, loadHandoffs, shiftLabel } from "@/lib/coverage/handoffs";
+import { peopleInView, worthACheckIn } from "@/lib/coverage/workload";
+import { limitsText } from "@/lib/coverage/workload-text";
+import { targetsOf } from "@/lib/rules/targets";
 import { iso, mondayOf } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";
 import { formatLongDate, parseDateOnly, zonedDate } from "@/lib/dates";
-import { canViewSomeSubteam, canViewSubteam, isPlanner, viewableSubteamIds } from "@/lib/permissions";
+import { canManageSubteam, canViewSomeSubteam, canViewSubteam, isPlanner, ownSubteamIds, seesEverySubteam, type Viewer } from "@/lib/permissions";
 import { notSignedUp, type SubteamMember } from "@/lib/rules/subteam-checks";
 import { checkWeek, weekOf } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
@@ -23,21 +29,26 @@ import { NoSeason } from "@/components/no-season";
 
 export const dynamic = "force-dynamic";
 
+const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 /**
  * Chase lists for one subteam: names only, never reasons or emails. For the
- * subteam's member lead and assistant lead, its mentors, and planners. Days
+ * subteam's member lead and assistant lead, its mentors, planners and team leads (who only look). Days
  * without the lead moved to the Coverage tab, and no coverage shows here.
  */
 export default async function SubteamPage({ searchParams }: { searchParams: Promise<{ subteam?: string }> }) {
   const viewer = await requireAllowed(canViewSomeSubteam);
   const season = await getActiveSeason();
   if (!season) return <NoSeason />;
-  const all = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  const mine = isPlanner(viewer) ? all : all.filter((s) => viewableSubteamIds(viewer).includes(s.id));
+  const all = await prisma.subteam.findMany({ where: { seasonId: season.id, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, memberMin: true, memberGoal: true, memberOptimal: true, memberCap: true } });
+  const own = ownSubteamIds(viewer);
+  const mine = seesEverySubteam(viewer) ? all : all.filter((s) => own.includes(s.id));
   const requested = (await searchParams).subteam;
   const subteam = requested ? all.find((s) => s.id === requested) : mine[0];
   if (!subteam || !canViewSubteam(viewer, subteam.id)) notFound();
 
+  const targets = targetsOf(subteam);
+  const manages = canManageSubteam(viewer, subteam.id);
   const today = zonedDate(new Date(), season.timeZone);
   const fromWeek = iso(mondayOf(parseDateOnly(today < iso(season.startDate) ? iso(season.startDate) : today)));
   const members = await prisma.subteamMembership.findMany({
@@ -93,6 +104,9 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
           <LinkButton href={`/coverage?subteam=${subteam.id}`} variant="tonal" icon="fact_check">
             Coverage, shift by shift
           </LinkButton>
+          <LinkButton href={`/coverage/workload?subteam=${subteam.id}`} variant="tonal" icon="groups">
+            Workload
+          </LinkButton>
           <a
             href={`/subteam/export?subteam=${subteam.id}`}
             className={buttonVariants({ variant: "outlined" })}
@@ -103,6 +117,22 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
           </a>
         </div>
       </div>
+
+      <Card variant="outlined" className="space-y-3" data-testid="subteam-targets">
+        <h2 className="text-title-m text-on-surface">Members per shift</h2>
+        <p className="text-body-m text-on-surface" data-testid="targets-summary">
+          {targets ? capitalize(targetsText(targets)) : "No targets set."}
+        </p>
+        <p className="text-body-m text-on-surface-variant">
+          Below the minimum, a shift is listed under Member gaps. The goal and optimal show as met on Coverage. At the cap, people are warned before
+          signing up; nobody is blocked. Mentors are not counted.
+        </p>
+        {manages && (
+          <Disclosure summary={targets ? "Change the targets" : "Set targets"} icon="edit">
+            <MemberTargetsForm subteam={subteam} targets={targets} />
+          </Disclosure>
+        )}
+      </Card>
 
       <Card variant="outlined" className="space-y-2" data-testid="not-signed-up">
         <h2 className="text-title-m text-on-surface">Not signed up yet ({missing.length})</h2>
@@ -146,11 +176,68 @@ export default async function SubteamPage({ searchParams }: { searchParams: Prom
         </ul>
       </Card>
 
-      <SkillCoverage subteamId={subteam.id} seasonId={season.id} ruleShifts={ruleShifts} ruleSignups={ruleSignups} />
+      <HeavyWeeks viewer={viewer} season={season} subteamId={subteam.id} today={today} />
 
-      <SubteamCalendarLink subteamId={subteam.id} />
+      <HandoffGaps season={season} subteamId={subteam.id} />
 
+      <SkillCoverage canImport={manages} subteamId={subteam.id} seasonId={season.id} ruleShifts={ruleShifts} ruleSignups={ruleSignups} />
+
+      {manages && <SubteamCalendarLink subteamId={subteam.id} />}
     </section>
+  );
+}
+
+/**
+ * People on this subteam with too much ahead: a week over their maximum, or a long run of days.
+ * Members; and mentors, for those who may see mentors' workloads (peopleInView).
+ */
+async function HeavyWeeks({ viewer, season, subteamId, today }: { viewer: Viewer; season: NonNullable<Awaited<ReturnType<typeof getActiveSeason>>>; subteamId: string; today: string }) {
+  const limits = limitsText(season, isPlanner(viewer));
+  if (!limits) return null;
+  const people = (await peopleInView(viewer, season.id)).filter((p) => p.memberships.some((m) => m.subteam.id === subteamId));
+  const heavy = await worthACheckIn(season, people, today);
+  return (
+    <Card variant="outlined" className="space-y-2" data-testid="heavy-weeks">
+      <h2 className="text-title-m text-on-surface">Worth a check-in ({heavy.length})</h2>
+      <p className="text-body-m text-on-surface-variant">
+        Signed up for too much from this week on: {limits}.
+      </p>
+      {heavy.length > 0 && (
+        <ul className="-mx-4 divide-y divide-outline-variant">
+          {heavy.map((p) => (
+            <ListItemLink key={p.id} href={`/coverage/person/${p.id}`} headline={withPronouns(p.displayName, p.pronouns)} supporting={p.warning} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Upcoming shifts where an all-new group of members takes over and nobody can hand the work on. */
+async function HandoffGaps({ season, subteamId }: { season: NonNullable<Awaited<ReturnType<typeof getActiveSeason>>>; subteamId: string }) {
+  const weeks = gapsByWeek((await loadHandoffs(season, subteamId)).handoffs);
+  const total = weeks.reduce((n, w) => n + w.items.length, 0);
+  const row = (w: (typeof weeks)[number]) => (
+    <ListItemLink
+      key={w.monday}
+      href={`/coverage/handoffs?week=${w.monday}&subteam=${subteamId}`}
+      headline={weekLabel(w.monday)}
+      supporting={w.items.map((h) => `${shiftLabel(h.from)} → ${shiftLabel(h.to)}`).join("; ")}
+    />
+  );
+  return (
+    <Card variant="outlined" className="space-y-2" data-testid="handoff-gaps">
+      <h2 className="text-title-m text-on-surface">Nobody carries over ({total})</h2>
+      <p className="text-body-m text-on-surface-variant">
+        Upcoming shifts where every member is new since the subteam&apos;s shift before, and the two groups never meet to hand off the work.
+      </p>
+      {weeks.length > 0 && <ul className="-mx-4 divide-y divide-outline-variant">{weeks.slice(0, 3).map(row)}</ul>}
+      {weeks.length > 3 && (
+        <Disclosure summary={`${weeks.length - 3} more ${weeks.length === 4 ? "week" : "weeks"}`}>
+          <ul className="-mx-4 -my-4 divide-y divide-outline-variant">{weeks.slice(3).map(row)}</ul>
+        </Disclosure>
+      )}
+    </Card>
   );
 }
 
@@ -188,11 +275,14 @@ async function SubteamCalendarLink({ subteamId }: { subteamId: string }) {
 }
 
 async function SkillCoverage({
+  canImport,
   subteamId,
   seasonId,
   ruleShifts,
   ruleSignups,
 }: {
+  /** Star Chart imports change things: not for team leads, who only look. */
+  canImport: boolean;
   subteamId: string;
   seasonId: string;
   ruleShifts: Parameters<typeof skillGaps>[0][];
@@ -241,28 +331,30 @@ async function SkillCoverage({
           </ul>
         </Disclosure>
       )}
-      <ActionForm
-        action={importStarChart}
-        submitLabel="Import Star Chart CSV"
-        submitVariant="tonal"
-        submitIcon="upload"
-        testId="star-chart-import"
-        confirm={{
-          title: "Replace the Star Chart sign-offs?",
-          body: "This replaces the current Star Chart sign-offs with the file's.",
-          confirmLabel: "Import",
-        }}
-      >
-        <input type="hidden" name="subteamId" value={subteamId} />
-        <TextField label="Star Chart CSV file" name="file" type="file" accept=".csv,text/csv" />
-        <TextArea
-          label="Or paste the CSV"
-          name="csv"
-          rows={3}
-          className="[&_textarea]:font-mono"
-          supportingText={`Header row: email,${s.requiredSkills.join(",")}`}
-        />
-      </ActionForm>
+      {canImport && (
+        <ActionForm
+          action={importStarChart}
+          submitLabel="Import Star Chart CSV"
+          submitVariant="tonal"
+          submitIcon="upload"
+          testId="star-chart-import"
+          confirm={{
+            title: "Replace the Star Chart sign-offs?",
+            body: "This replaces the current Star Chart sign-offs with the file's.",
+            confirmLabel: "Import",
+          }}
+        >
+          <input type="hidden" name="subteamId" value={subteamId} />
+          <TextField label="Star Chart CSV file" name="file" type="file" accept=".csv,text/csv" />
+          <TextArea
+            label="Or paste the CSV"
+            name="csv"
+            rows={3}
+            className="[&_textarea]:font-mono"
+            supportingText={`Header row: email,${s.requiredSkills.join(",")}`}
+          />
+        </ActionForm>
+      )}
     </Card>
   );
 }

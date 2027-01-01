@@ -25,6 +25,7 @@ export async function currentRoster(db: PrismaClient, seasonId: string): Promise
       active: true,
       isPlanner: true,
       isMealCoordinator: true,
+      isTeamLead: true,
       isAdmin: true,
       pending: true,
       allergens: true,
@@ -114,6 +115,8 @@ export async function applyRoster(
         kind: r.kind,
         isPlanner: r.planner,
         isMealCoordinator: r.mealCoordinator,
+        // Only members hold it: someone who becomes a mentor or volunteer loses it, column or not.
+        ...(r.kind !== "MEMBER" ? { isTeamLead: false } : r.teamLead === undefined ? {} : { isTeamLead: r.teamLead }),
         ...(r.admin === undefined ? {} : { isAdmin: r.admin }),
         active: true,
       });
@@ -140,7 +143,7 @@ export async function applyRoster(
           entityType: "Person",
           entityId: id,
           action: before.active ? "roster-update" : "roster-reactivate",
-          before: { displayName: before.displayName, kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, isAdmin: before.isAdmin, active: before.active },
+          before: { displayName: before.displayName, kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, isTeamLead: before.isTeamLead, isAdmin: before.isAdmin, active: before.active },
           after: { ...fields(row), memberships: membershipsOf(row) },
         });
       }

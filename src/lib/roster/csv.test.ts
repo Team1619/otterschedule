@@ -47,6 +47,13 @@ describe("reading the roster", () => {
     expect(r.errors.map((e) => e.message)).toEqual(["Only mentors can be planners.", "Only mentors can be planners."]);
   });
 
+  it("reads the optional team_lead column: members only, and left alone without the column", () => {
+    const withColumn = (...lines: string[]) => readRoster(["name,email,kind,primary_subteam,team_lead", ...lines].join("\n"), opts);
+    expect(withColumn("A B,a@team1619.test,member,Fabrication,yes", "C D,c@team1619.test,member,Fabrication,").rows.map((r) => r.teamLead)).toEqual([true, false]);
+    expect(withColumn("E F,e@team1619.test,mentor,Fabrication,yes").errors[0].message).toMatch(/Only members can be team leads/);
+    expect(read("A B,a@team1619.test,member,Fabrication,,,,").rows[0].teamLead).toBeUndefined();
+  });
+
   it("reports every problem with its line number", () => {
     const r = read(
       ",a@team1619.test,member,Fabrication,,,,",
@@ -80,8 +87,15 @@ describe("reading the roster", () => {
 });
 
 describe("preview diff", () => {
+  it("says who becomes a team lead, and nothing when the file has no such column", () => {
+    const row = (teamLead?: boolean) => ({ ...read("A B,a@team1619.test,member,Fabrication,,,,").rows[0], ...(teamLead === undefined ? {} : { teamLead }) });
+    expect(diffRoster([person({})], [row(true)]).update[0].changes).toEqual(["becomes a team lead"]);
+    expect(diffRoster([person({ isTeamLead: true })], [row(false)]).update[0].changes).toEqual(["no longer a team lead"]);
+    expect(diffRoster([person({ isTeamLead: true })], [row()]).unchanged).toBe(1);
+  });
+
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isTeamLead: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
     memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
@@ -113,7 +127,7 @@ describe("preview diff", () => {
 describe("what a person chose in Settings", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
     id: "p", email: "a@team1619.test", displayName: "Ace", rosterName: "A B", nameChosen: true, subteamsChosen: false, kind: "MEMBER", active: true, pending: false,
-    isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+    isPlanner: false, isMealCoordinator: false, isTeamLead: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
 
   it("a preferred name is not a change; a new roster name is", () => {
@@ -131,7 +145,7 @@ describe("what a person chose in Settings", () => {
 describe("people waiting for approval", () => {
   const pending = (over: Partial<CurrentPerson>): CurrentPerson => ({
     id: "w", email: "w@team1619.test", displayName: "W X", rosterName: "W X", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: true,
-    isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
+    isPlanner: false, isMealCoordinator: false, isTeamLead: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
   it("are never deactivated for being missing from the file", () => {
     expect(diffRoster([pending({})], []).deactivate).toEqual([]);
@@ -143,7 +157,7 @@ describe("people waiting for approval", () => {
 
 describe("the admin column", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "VOLUNTEER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isTeamLead: false, isAdmin: false, allergens: [], diets: [], foodNote: null, foodChosen: false,
     memberships: [], ...over,
   });
 
@@ -210,7 +224,7 @@ describe("several team domains", () => {
 
 describe("food columns", () => {
   const person = (over: Partial<CurrentPerson>): CurrentPerson => ({
-    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isAdmin: false,
+    id: "p", email: "a@team1619.test", displayName: "A B", rosterName: "A B", nameChosen: false, subteamsChosen: false, kind: "MEMBER", active: true, pending: false, isPlanner: false, isMealCoordinator: false, isTeamLead: false, isAdmin: false,
     allergens: [], diets: [], foodNote: null, foodChosen: false, memberships: [{ subteam: "Fabrication", isPrimary: true, role: "NONE" }], ...over,
   });
   const foodOptions = {

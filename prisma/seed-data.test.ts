@@ -9,6 +9,7 @@ describe("fake roster", () => {
     expect(roster.filter((p) => p.kind === "MENTOR" && !p.isPlanner)).toHaveLength(MENTOR_COUNT);
     expect(roster.filter((p) => p.isPlanner)).toHaveLength(PLANNER_COUNT);
     expect(roster.filter((p) => p.isMealCoordinator)).toHaveLength(1);
+    expect(roster.filter((p) => p.isTeamLead).map((p) => p.kind)).toEqual(["MEMBER"]);
   });
 
   it("uses only fake, unique emails", () => {

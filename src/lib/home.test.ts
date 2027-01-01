@@ -13,6 +13,11 @@ describe("the role line", () => {
     expect(roleLine({ ...base, kind: "MENTOR", memberships: [m("Robot Software", "LEAD_MENTOR")] })).toBe("Mentor · Robot Software Lead Mentor");
   });
 
+  it("names a team lead, who is always a member", () => {
+    expect(roleLine({ ...base, kind: "MEMBER", isTeamLead: true, memberships: [m("Strategy", "LEAD")] })).toBe("Member · Team lead · Strategy Lead");
+    expect(roleLine({ ...base, kind: "MENTOR", isTeamLead: true, memberships: [] })).toBe("Mentor");
+  });
+
   it("adds Planner and Meal coordinator where they apply", () => {
     expect(roleLine({ kind: "MENTOR", isPlanner: true, isMealCoordinator: false, memberships: [m("Systems", "NONE")] })).toBe("Mentor · Planner");
     expect(roleLine({ kind: "VOLUNTEER", isPlanner: false, isMealCoordinator: true, memberships: [] })).toBe("Volunteer · Meal coordinator");

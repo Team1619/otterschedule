@@ -11,6 +11,8 @@ export interface Viewer {
   kind: PersonKind;
   isPlanner: boolean;
   isMealCoordinator: boolean;
+  /** A member in a team-wide leadership role (captain, president, ...). See isTeamLead(). */
+  isTeamLead: boolean;
   /** Runs the app, and may see and do everything. From the person's flag or ADMIN_EMAILS. */
   isAdmin: boolean;
   /** Signed up themselves and waiting for approval: can only finish onboarding. */
@@ -76,9 +78,19 @@ export function canViewCalendar(v: Pick<Viewer, "kind"> & Who): boolean {
   return canSignUp(v) || admin(v);
 }
 
-/** Member lead or assistant lead of any subteam (a member's lead roles; mentors hold LEAD_MENTOR). */
-function isMemberLead(v: Pick<Viewer, "kind" | "memberships">): boolean {
-  return v.kind === "MEMBER" && v.memberships.some((m) => m.role === "LEAD" || m.role === "ASSISTANT_LEAD");
+/**
+ * Team leads: members in a team-wide leadership role, whatever the team calls it (captain,
+ * president, ...). They see what a subteam's member lead sees, for every subteam and member:
+ * never reasons, notes, emails, diets or mentors' workloads, and they change nothing a plain
+ * member could not. The flag means nothing on mentors, who already see every member.
+ */
+export function isTeamLead(v: Pick<Viewer, "kind" | "isTeamLead"> & Who): boolean {
+  return v.isTeamLead && v.kind === "MEMBER" && !v.pending;
+}
+
+/** Member lead or assistant lead of any subteam (mentors hold LEAD_MENTOR), or a team lead. */
+function isMemberLead(v: Pick<Viewer, "kind" | "memberships" | "isTeamLead"> & Who): boolean {
+  return isTeamLead(v) || (v.kind === "MEMBER" && v.memberships.some((m) => m.role === "LEAD" || m.role === "ASSISTANT_LEAD"));
 }
 
 /**
@@ -86,7 +98,7 @@ function isMemberLead(v: Pick<Viewer, "kind" | "memberships">): boolean {
  * assistant leads, mentors (including lead mentors) and planners. Members without a lead role
  * never see them.
  */
-export function canSeeMentorFlag(v: Pick<Viewer, "kind" | "memberships"> & Who): boolean {
+export function canSeeMentorFlag(v: Pick<Viewer, "kind" | "memberships" | "isTeamLead"> & Who): boolean {
   return v.kind === "MENTOR" || isMemberLead(v) || admin(v);
 }
 
@@ -99,7 +111,7 @@ export function canSeeReasonsAndNotes(v: Pick<Viewer, "kind"> & Who): boolean {
  * The list of who dropped a shift: mentors, planners, and member leads and
  * assistant leads. Member leads see the names, never the reason or note.
  */
-export function canSeeDroppedList(v: Pick<Viewer, "kind" | "memberships"> & Who): boolean {
+export function canSeeDroppedList(v: Pick<Viewer, "kind" | "memberships" | "isTeamLead"> & Who): boolean {
   return v.kind === "MENTOR" || isMemberLead(v) || admin(v);
 }
 
@@ -111,21 +123,64 @@ export function canSeeEmails(v: Pick<Viewer, "isPlanner" | "kind"> & Who): boole
 /**
  * A subteam's lists (My subteam, and its Days without the lead on Coverage):
  * the subteam's member lead and assistant lead, every mentor on the subteam (lead mentor
- * included), and planners for any subteam.
+ * included), and planners and team leads for any subteam.
  */
-export function canViewSubteam(v: Pick<Viewer, "isPlanner" | "kind" | "memberships"> & Who, subteamId: string): boolean {
-  return isPlanner(v) || viewableSubteamIds(v).includes(subteamId);
+export function canViewSubteam(v: Pick<Viewer, "isPlanner" | "kind" | "memberships" | "isTeamLead"> & Who, subteamId: string): boolean {
+  return seesEverySubteam(v) || ownSubteamIds(v).includes(subteamId);
 }
 
-/** The subteams a non-planner may open on My subteam. */
-export function viewableSubteamIds(v: Pick<Viewer, "kind" | "memberships">): string[] {
+/** Planners, admins and team leads open any subteam on My subteam. */
+export function seesEverySubteam(v: Pick<Viewer, "isPlanner" | "kind" | "isTeamLead"> & Who): boolean {
+  return isPlanner(v) || isTeamLead(v);
+}
+
+/**
+ * The tools on My subteam that change something or hand out a link (the subteam's calendar
+ * link, the Star Chart import): its leads, its mentors and planners. Team leads only look.
+ */
+export function canManageSubteam(v: Pick<Viewer, "isPlanner" | "kind" | "memberships"> & Who, subteamId: string): boolean {
+  return isPlanner(v) || ownSubteamIds(v).includes(subteamId);
+}
+
+/** The subteams someone leads, or mentors. */
+export function ownSubteamIds(v: Pick<Viewer, "kind" | "memberships">): string[] {
   return v.memberships
     .filter((m) => v.kind === "MENTOR" || m.role === "LEAD" || m.role === "ASSISTANT_LEAD")
     .map((m) => m.subteam.id);
 }
 
-export function canViewSomeSubteam(v: Pick<Viewer, "isPlanner" | "kind" | "memberships"> & Who): boolean {
-  return isPlanner(v) || viewableSubteamIds(v).length > 0;
+export function canViewSomeSubteam(v: Pick<Viewer, "isPlanner" | "kind" | "memberships" | "isTeamLead"> & Who): boolean {
+  return seesEverySubteam(v) || ownSubteamIds(v).length > 0;
+}
+
+/** Someone whose season or workload is looked at. */
+export interface SeasonSubject {
+  id: string;
+  kind: PersonKind;
+  subteamIds: string[];
+}
+
+/**
+ * Someone's shifts across the season and how heavy their weeks are (Workload and the person's
+ * season page). Planners and admins: everyone. Mentors and team leads: every member. A
+ * subteam's member lead and assistant lead: the members on it, primary or secondary. Everyone:
+ * their own. Only planners and admins see another mentor's.
+ */
+export function canSeeSeasonOf(v: Pick<Viewer, "id" | "isPlanner" | "kind" | "memberships" | "isTeamLead"> & Who, person: SeasonSubject): boolean {
+  if (v.pending || person.kind === "VOLUNTEER") return false;
+  if (isPlanner(v) || (v.id === person.id && canSignUp(v))) return true;
+  if (person.kind !== "MEMBER") return false;
+  return seesEveryMember(v) || (v.kind === "MEMBER" && ownSubteamIds(v).some((id) => person.subteamIds.includes(id)));
+}
+
+/** Mentors, team leads, planners and admins see every member's season. */
+export function seesEveryMember(v: Pick<Viewer, "isPlanner" | "kind" | "isTeamLead"> & Who): boolean {
+  return isPlanner(v) || isTeamLead(v) || (v.kind === "MENTOR" && !v.pending);
+}
+
+/** Workload: anyone who may see someone else's season. */
+export function canViewWorkload(v: Pick<Viewer, "isPlanner" | "kind" | "memberships" | "isTeamLead"> & Who): boolean {
+  return seesEveryMember(v) || (v.kind === "MEMBER" && !v.pending && ownSubteamIds(v).length > 0);
 }
 
 /** Meal headcounts (counts only, no individual details). */

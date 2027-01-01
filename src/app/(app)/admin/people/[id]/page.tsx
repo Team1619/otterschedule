@@ -46,7 +46,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
   return (
     <section className="space-y-6">
       <PageHeader title={withPronouns(p.displayName, p.pronouns)} back={{ href: "/admin/people", label: "People" }}>
-        {[KIND_WORD[p.kind], p.isPlanner ? "Planner" : null, p.isMealCoordinator ? "Meal coordinator" : null, p.isAdmin || viaServer ? "Admin" : null]
+        {[KIND_WORD[p.kind], p.isPlanner ? "Planner" : null, p.isTeamLead ? "Team lead" : null, p.isMealCoordinator ? "Meal coordinator" : null, p.isAdmin || viaServer ? "Admin" : null]
           .filter(Boolean)
           .join(" · ")}{" "}
         · {p.email}
@@ -99,7 +99,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         <h2 className="text-title-l text-on-surface">Roles</h2>
         <ActionForm action={adminUpdateRoles} testId="admin-roles-form" className="max-w-md">
           <input type="hidden" name="personId" value={p.id} />
-          <fieldset className="space-y-1">
+          <fieldset className="flex flex-col items-start gap-1">
             <legend className="mb-1 text-title-s text-on-surface">Kind</legend>
             {(["MEMBER", "MENTOR", "VOLUNTEER"] as const).map((k) => (
               <Radio key={k} name="kind" value={k} defaultChecked={p.kind === k}>
@@ -108,16 +108,21 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               </Radio>
             ))}
           </fieldset>
-          <Checkbox name="isPlanner" defaultChecked={p.isPlanner}>
-            Planner (mentors only)
-          </Checkbox>
-          <Checkbox name="isMealCoordinator" defaultChecked={p.isMealCoordinator}>
-            Meal coordinator
-          </Checkbox>
-          <Checkbox name="isAdmin" defaultChecked={p.isAdmin} disabled={self && p.isAdmin}>
-            Admin{self ? " (you can't remove your own)" : ""}
-            {viaServer ? " — also set on the server (ADMIN_EMAILS)" : ""}
-          </Checkbox>
+          <div className="flex flex-col items-start">
+            <Checkbox name="isPlanner" defaultChecked={p.isPlanner}>
+              Planner (mentors only)
+            </Checkbox>
+            <Checkbox name="isTeamLead" defaultChecked={p.isTeamLead}>
+              Team lead, such as a captain (members only). Sees every member&apos;s shifts and every subteam
+            </Checkbox>
+            <Checkbox name="isMealCoordinator" defaultChecked={p.isMealCoordinator}>
+              Meal coordinator
+            </Checkbox>
+            <Checkbox name="isAdmin" defaultChecked={p.isAdmin} disabled={self && p.isAdmin}>
+              Admin{self ? " (you can't remove your own)" : ""}
+              {viaServer ? " — also set on the server (ADMIN_EMAILS)" : ""}
+            </Checkbox>
+          </div>
           {self && p.isAdmin && <input type="hidden" name="isAdmin" value="on" />}
         </ActionForm>
       </Card>

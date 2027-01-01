@@ -9,6 +9,7 @@ const T: Thresholds = {
   minShiftsPerWeek: 3,
   leadMinShiftsPerWeek: 4,
   maxShiftsPerWeek: 7,
+  mentorMaxShiftsPerWeek: 5,
   requiredWeekdays: [2, 4],
   minCalendarShiftsForWeeklyCheck: 5,
 };
@@ -59,6 +60,15 @@ describe("weekly member checks", () => {
     );
     const off: Thresholds = { ...T, requiredWeekdays: [] };
     expect(rulesOf(checkWeek(member, WEEK, normalWeek, [su("mon"), su("satM"), su("sunA")], off))).toEqual([]);
+  });
+
+  it("holds mentors to their own maximum only, unless it is off", () => {
+    const mentor: WeeklyPerson = { ...member, kind: "MENTOR" };
+    const six = normalWeek.slice(0, 6).map((s) => su(s.id, { personKind: "MENTOR" }));
+    expect(rulesOf(checkWeek(mentor, WEEK, normalWeek, six, T))).toEqual(["WEEKLY_MAXIMUM"]);
+    expect(rulesOf(checkWeek(mentor, WEEK, normalWeek, six.slice(1), T))).toEqual([]);
+    expect(rulesOf(checkWeek(mentor, WEEK, normalWeek, six, { ...T, mentorMaxShiftsPerWeek: 0 }))).toEqual([]);
+    expect(rulesOf(checkWeek({ ...member, kind: "VOLUNTEER" }, WEEK, normalWeek, six, T))).toEqual([]);
   });
 
   it("warns above the maximum", () => {

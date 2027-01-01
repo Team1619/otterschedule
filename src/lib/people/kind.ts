@@ -16,6 +16,7 @@ export async function setKind(tx: Prisma.TransactionClient, personId: string, ki
       requestedKind: null,
       ...(kind === "MENTOR" && !before.approvedAt ? { approvedBy: approver, approvedAt: new Date() } : {}),
       ...(kind !== "MENTOR" ? { isPlanner: false } : {}),
+      ...(kind !== "MEMBER" ? { isTeamLead: false } : {}),
     },
   });
   if (kind === "VOLUNTEER") {

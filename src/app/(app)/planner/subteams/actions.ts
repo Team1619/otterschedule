@@ -7,7 +7,6 @@ import { prisma } from "@/lib/db";
 import { getActiveSeason } from "@/lib/season";
 import { requirePlanner } from "@/lib/session";
 import { isAllowedWebhook, sendSlack } from "@/lib/slack/send";
-import { targetErrors, targetsOf } from "@/lib/rules/targets";
 import { archiveSubteam as archive, cleanSubteamName } from "@/lib/subteams/manage";
 
 
@@ -52,33 +51,6 @@ export async function updateSubteam(_prev: ActionState, form: FormData): Promise
   return { ok: true, message: "Saved." };
 }
 
-/**
- * Member targets per shift: minimum, goal, optimal and cap. Setting them on a subteam
- * without any makes it a core subteam (Coverage colors, Member gaps, the cap warning).
- */
-export async function updateMemberTargets(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const viewer = await requirePlanner();
-  const subteam = await load(form);
-  if (!subteam) return { ok: false, message: "That subteam no longer exists." };
-  const before = targetsOf(subteam);
-  const num = (k: string) => {
-    const raw = String(form.get(k) ?? "").trim();
-    return raw === "" ? NaN : Number(raw);
-  };
-  const t = { min: num("memberMin"), goal: num("memberGoal"), optimal: num("memberOptimal"), cap: num("memberCap") };
-  const errors = targetErrors(t);
-  if (errors.length) return { ok: false, errors };
-  await prisma.$transaction(async (tx) => {
-    await tx.subteam.update({
-      where: { id: subteam.id },
-      data: { memberMin: t.min, memberGoal: t.goal, memberOptimal: t.optimal, memberCap: t.cap },
-    });
-    await audit(tx, { actorId: viewer.id, entityType: "Subteam", entityId: subteam.id, action: "member-targets", before, after: t });
-  });
-  revalidatePath("/", "layout");
-  return { ok: true, message: "Saved." };
-}
-
 export async function testSubteamWebhook(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requirePlanner();
   const subteam = await load(form);
@@ -90,19 +62,6 @@ export async function testSubteamWebhook(_prev: ActionState, form: FormData): Pr
     return { ok: false, message: "Slack did not accept the message. Check the webhook URL, then save it again." };
   }
   return { ok: true, message: "Sent. It should be in the channel now." };
-}
-
-/** Removes a subteam's member targets: it stops being a core subteam. */
-export async function clearMemberTargets(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const viewer = await requirePlanner();
-  const subteam = await load(form);
-  if (!subteam) return { ok: false, message: "That subteam no longer exists." };
-  await prisma.$transaction(async (tx) => {
-    await tx.subteam.update({ where: { id: subteam.id }, data: { memberMin: null, memberGoal: null, memberOptimal: null, memberCap: null } });
-    await audit(tx, { actorId: viewer.id, entityType: "Subteam", entityId: subteam.id, action: "member-targets-clear", before: targetsOf(subteam) });
-  });
-  revalidatePath("/", "layout");
-  return { ok: true, message: "Targets removed." };
 }
 
 const taken = (e: unknown) => typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "P2002";

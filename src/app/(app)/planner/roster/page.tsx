@@ -15,7 +15,7 @@ export default async function RosterPage() {
           <code>name, email, kind, primary_subteam, secondary_subteams, lead_role, planner, meal_coordinator</code>.
           Kind is member, mentor or volunteer; secondary subteams are separated by “;”; lead role is lead, assistant
           lead or lead mentor; planner and meal coordinator are “yes” or blank. Emails must be {domainList(rosterEmailDomains(), "@")} addresses.
-          Optional: <code>admin</code>, and <code>allergies</code>, <code>diets</code> and <code>food_note</code> for meals
+          Optional: <code>team_lead</code> and <code>admin</code> (“yes” or blank), and <code>allergies</code>, <code>diets</code> and <code>food_note</code> for meals
           (names from Meals → Diets and allergies, separated by “;”, such as “peanuts; tree nuts”). Diets and allergies someone set in the app
           are left alone. No other personal details.
         </p>

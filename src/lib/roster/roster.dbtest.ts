@@ -56,6 +56,28 @@ afterAll(async () => {
 });
 
 describe("roster import", () => {
+  it("leaves team leads alone without the column, sets them with it, and a new mentor loses it", async () => {
+    const lead = original.find((x) => x.kind === "MEMBER")!;
+    const flag = async () => (await prisma.person.findUniqueOrThrow({ where: { id: lead.id } })).isTeamLead;
+    const apply = (people: CurrentPerson[], teamLead?: boolean) =>
+      applyRoster(prisma, {
+        seasonId,
+        rows: rowsOf(toCsv(people)).map((r) => (r.email === lead.email && teamLead !== undefined ? { ...r, teamLead } : r)),
+        actor: { id: null },
+        allowLargeDeactivation: true,
+      });
+    try {
+      await apply(original, true);
+      expect(await flag()).toBe(true);
+      await apply(original.map((p) => (p.id === lead.id ? { ...p, rosterName: "Renamed Person" } : p)));
+      expect(await flag()).toBe(true);
+      await apply(original.map((p) => (p.id === lead.id ? { ...p, kind: "MENTOR", memberships: p.memberships.map((m) => ({ ...m, role: "NONE" as const })) } : p)));
+      expect(await flag()).toBe(false);
+    } finally {
+      await prisma.person.update({ where: { id: lead.id }, data: { isTeamLead: lead.isTeamLead } });
+    }
+  });
+
   it("sets diets and allergies from the food columns, but not for someone who set their own in the app", async () => {
     const [p, q] = original.filter((x) => x.kind === "MEMBER" && !x.foodChosen);
     const food = (x: CurrentPerson) => (x.id === p.id ? "peanuts; tree nuts,vegetarian,Severe" : x.id === q.id ? "milk,," : ",,");

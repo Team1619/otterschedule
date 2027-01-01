@@ -18,6 +18,7 @@ const timeZone = z.string().refine((tz) => {
   }
 }, "Use an IANA time zone such as America/Denver.");
 const count = (max: number) => z.number().int().min(0).max(max);
+const runDays = count(60).refine((n) => n !== 1, "Use 2 or more, or 0 to turn it off.");
 
 const rulesSchema = z
   .object({
@@ -25,6 +26,10 @@ const rulesSchema = z
     minShiftsPerWeek: count(20).default(3),
     leadMinShiftsPerWeek: count(20).default(4),
     maxShiftsPerWeek: z.number().int().min(1).max(30).default(7),
+    /** 0 turns these three off. */
+    longRunDays: runDays.default(6),
+    mentorMaxShiftsPerWeek: count(30).default(7),
+    mentorLongRunDays: runDays.default(6),
     requiredWeekdays: z.array(z.number().int().min(0).max(6)).default([2, 4]).transform((d) => [...new Set(d)].sort()),
     minCalendarShiftsForWeeklyCheck: count(30).default(5),
     lateDropWindowHours: count(168).default(24),

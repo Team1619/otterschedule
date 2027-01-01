@@ -74,7 +74,7 @@ export async function adminUpdateProfile(_prev: ActionState, form: FormData): Pr
   return done(personId, "Saved.");
 }
 
-/** Kind and the planner, meal coordinator and admin flags. */
+/** Kind and the planner, team lead, meal coordinator and admin flags. */
 export async function adminUpdateRoles(_prev: ActionState, form: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const personId = personOf(form);
@@ -84,21 +84,23 @@ export async function adminUpdateRoles(_prev: ActionState, form: FormData): Prom
   if (!kind.ok) return { ok: false, message: kind.message };
   const isPlanner = form.get("isPlanner") === "on";
   const isMealCoordinator = form.get("isMealCoordinator") === "on";
+  const isTeamLead = form.get("isTeamLead") === "on";
   const isAdmin = form.get("isAdmin") === "on";
   if (isPlanner && kind.kind !== "MENTOR") return { ok: false, message: "Only mentors can be planners." };
+  if (isTeamLead && kind.kind !== "MEMBER") return { ok: false, message: "Only members can be team leads. Mentors already see every member." };
   if (before.pending && (isPlanner || isAdmin)) return { ok: false, message: "Let them in on Requests first." };
   if (personId === admin.id && before.isAdmin && !isAdmin) return { ok: false, message: "You can't remove your own admin rights. Ask another admin." };
   const season = await getActiveSeason();
   await prisma.$transaction(async (tx) => {
     if (kind.kind !== before.kind) await setKind(tx, personId, kind.kind, admin.displayName, season?.id ?? null);
-    await tx.person.update({ where: { id: personId }, data: { isPlanner, isMealCoordinator, isAdmin } });
+    await tx.person.update({ where: { id: personId }, data: { isPlanner, isMealCoordinator, isTeamLead, isAdmin } });
     await audit(tx, {
       actorId: admin.id,
       entityType: "Person",
       entityId: personId,
       action: "admin-roles",
-      before: { kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, isAdmin: before.isAdmin },
-      after: { kind: kind.kind, isPlanner, isMealCoordinator, isAdmin },
+      before: { kind: before.kind, isPlanner: before.isPlanner, isMealCoordinator: before.isMealCoordinator, isTeamLead: before.isTeamLead, isAdmin: before.isAdmin },
+      after: { kind: kind.kind, isPlanner, isMealCoordinator, isTeamLead, isAdmin },
     });
   });
   return done(personId, "Roles saved.");

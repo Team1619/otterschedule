@@ -4,6 +4,8 @@ import { drop, runningLate, signUp, switchSubteam } from "@/app/(app)/my-shifts/
 import { plannerAdd, plannerDrop, plannerLate, plannerSwitchSubteam } from "@/app/(app)/planner/people/actions";
 import { dayLabel, dayMarkers, noShiftsText } from "@/lib/calendar/no-shifts";
 import { iso, weekDays } from "@/lib/calendar/weeks";
+import { loadWorkloads } from "@/lib/coverage/workload";
+import { longestRun, runText } from "@/lib/coverage/workload-text";
 import { prisma } from "@/lib/db";
 import { addDays, formatTime, hasStarted, weekdayOf, zonedDate } from "@/lib/dates";
 import { mentorCount } from "@/lib/rules/two-mentors";
@@ -33,6 +35,9 @@ interface Season {
   minShiftsPerWeek: number;
   leadMinShiftsPerWeek: number;
   maxShiftsPerWeek: number;
+  mentorMaxShiftsPerWeek: number;
+  longRunDays: number;
+  mentorLongRunDays: number;
   requiredWeekdays: number[];
   minCalendarShiftsForWeeklyCheck: number;
   signupDeadline: Date;
@@ -140,6 +145,11 @@ export async function PersonWeek({
     season,
   );
 
+  // A long run of days touching this week, whichever weeks it spans.
+  const longRun = longestRun(
+    (await loadWorkloads(season, [person])).get(person.id)!.longRuns.filter((r) => r.to >= iso(days[0]) && r.from <= iso(days[6])),
+  );
+
   const subteams = person.memberships.map((m) => m.subteam);
   const primary = person.memberships.find((m) => m.isPrimary)?.subteam.id ?? subteams[0]?.id;
   const subteamName = new Map(subteams.map((s) => [s.id, s.name]));
@@ -229,7 +239,7 @@ export async function PersonWeek({
       <div
         className={cn(
           "rounded-shape-md px-4 py-3",
-          summary.warnings.length ? "bg-warning-container text-on-warning-container" : "bg-surface-container text-on-surface",
+          summary.warnings.length || longRun ? "bg-warning-container text-on-warning-container" : "bg-surface-container text-on-surface",
         )}
         data-testid="week-summary"
       >
@@ -243,6 +253,12 @@ export async function PersonWeek({
             {w.message}
           </p>
         ))}
+        {longRun && (
+          <p className="flex items-center gap-2 text-body-m" data-testid="week-long-run">
+            <Icon name="warning" size={18} />
+            {runText(longRun)}.{mode === "self" && " A day off helps."}
+          </p>
+        )}
       </div>
 
       <ol className="space-y-5">

@@ -9,7 +9,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const ROUTES: Record<string, string[]> = {
   member: ["/", "/my-shifts?week=2027-02-01", "/my-shifts/repeat", "/my-shifts/calendar-link", "/calendar?view=week&date=2027-02-08", "/calendar?view=month&date=2027-02-01", "/coverage?week=2027-02-01", "/settings"],
-  "member-lead": ["/subteam", "/coverage?week=2027-02-01"],
+  "member-lead": ["/subteam", "/coverage?week=2027-02-01", "/coverage/day?date=2027-02-06", "/coverage/workload", "/coverage/handoffs?week=2027-02-01"],
   planner: [
     "/planner",
     "/planner/season",
@@ -60,7 +60,7 @@ for (const theme of ["light", "dark"] as const) {
       await context.addCookies([{ name: "theme", value: theme, url: "http://localhost:3000" }]);
       const ids = await shiftAndPerson();
       const extra =
-        who === "planner" ? [`/planner/people/${ids.person}?week=2027-02-01`, `/planner/shifts/${ids.shift}`] : who === "member" ? [`/coverage/shift/${ids.shift}`] : [];
+        who === "planner" ? [`/planner/people/${ids.person}?week=2027-02-01`, `/coverage/person/${ids.person}`, `/planner/shifts/${ids.shift}`] : who === "member" ? [`/coverage/shift/${ids.shift}`] : [];
       for (const route of [...routes, ...extra]) {
         await page.goto(route);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
