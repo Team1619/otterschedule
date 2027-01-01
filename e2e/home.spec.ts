@@ -28,9 +28,9 @@ test("a member with no signups is told so, with the deadline, Sign up, Repeat we
   const id = await quickPerson(page, "member");
   await clearSignups([id]);
   await signInAs(page, "member");
-  await expect(page.getByTestId("season-line")).toContainText(/Signup deadline Fri, Apr 30|Week \d+ of \d+/);
+  await expect(page.getByTestId("season-line")).toContainText("Signup deadline Thu, Dec 31");
   await expect(page.getByTestId("home-not-signed-up")).toContainText("You haven't signed up for the season yet");
-  await expect(page.getByTestId("home-not-signed-up")).toContainText("Signup deadline: Fri, Apr 30.");
+  await expect(page.getByTestId("home-not-signed-up")).toContainText("Signup deadline: Thu, Dec 31.");
   await expect(page.getByRole("link", { name: "Repeat weekly" })).toHaveAttribute("href", "/schedule/repeat");
   // Members without a lead role have nothing to attend to beyond their own shifts.
   await expect(page.getByText("Needs attention")).toHaveCount(0);

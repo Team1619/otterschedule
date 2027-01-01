@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { installDevClock } from "../src/lib/dev-clock";
 import { setupSeason } from "./season-setup";
 import { buildRoster, DEV_ADMIN, EXAMPLE_SEASON_CONFIG, SUBTEAMS } from "./seed-data";
 
@@ -8,6 +9,8 @@ import { buildRoster, DEV_ADMIN, EXAMPLE_SEASON_CONFIG, SUBTEAMS } from "./seed-
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
 async function main() {
+  // The season generator only makes shifts that have not started, so seed on the dev clock too.
+  installDevClock();
   // Fake people must never be written into a production database.
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to seed fake data when NODE_ENV=production. Use `npm run setup:season -- <season.json>` instead.");

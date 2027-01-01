@@ -190,6 +190,7 @@ setting, so the first paint already has the right colors.
   never seeds data; the dev entrypoint seeds the fake roster into an empty database.
 - `src/instrumentation.ts` calls `assertDevLoginSafe()` first: if `DEV_LOGIN=true` while
   `NODE_ENV=production`, the server exits instead of starting.
+- It then starts the dev clock if `DEV_CLOCK` is set; in production the server exits instead.
 - Next.js refuses a server action whose `Origin` does not match the host, so a form posted
   from another site fails. `next.config.ts` adds security headers (frame denial, HSTS in
   production) and keeps `/cal/` requests out of the request log.
@@ -204,3 +205,22 @@ setting, so the first paint already has the right colors.
 | `npm run test:e2e` | Playwright against the running dev stack: signup, drop and planner flows, privacy (who sees reasons and emails), wording, and axe WCAG 2.2 AA checks on every screen in light and dark |
 
 CI runs all three on every pull request ([releasing.md](releasing.md)).
+
+### The dev clock
+
+The example season has fixed dates, and the tests sign up for, drop and count its shifts. So
+that they pass whatever the real date is, the dev stack, the dev seed and the database tests
+start at `DEV_CLOCK` (`2026-12-01T12:00:00-07:00`, before the signup deadline and the season)
+and run on from there (`src/lib/dev-clock.ts`).
+
+- It changes JavaScript's `Date` in that process: page dates, deadlines, the 10-minute undo
+  window, sessions, which reminders are due, and the timestamps Prisma writes. Timers, such as
+  the reminder loop's 10 minutes, and Postgres's own `now()` keep real time, so don't compare
+  `now()` in raw SQL with a date the app uses.
+- Restarting the app goes back to the start. Do that if the stack has been up for about a month
+  and the simulated date has passed the signup deadline. Rows from before the restart can then
+  look newer than new ones; `docker compose down -v` starts over.
+- Set `DEV_CLOCK=` (empty) in `.env` to run on the real date, or to another moment to see the app
+  then. Use the real date to try push notifications on a real device, since push services refuse
+  messages signed with an expired time. The end-to-end tests need the default.
+- It never runs in production: the server refuses to start with `DEV_CLOCK` set.

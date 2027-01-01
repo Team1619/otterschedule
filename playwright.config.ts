@@ -8,7 +8,6 @@ const ci = !!process.env.CI;
 
 export default defineConfig({
   testDir: "e2e",
-  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   // Tests share one database (and some change roster rows), so run them one at a time.
   workers: 1,

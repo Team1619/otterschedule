@@ -120,7 +120,9 @@ npm run test:e2e    # Playwright and accessibility checks, against the running s
 ```
 
 The dev login exists only when `DEV_LOGIN=true` outside production; the server refuses to
-start with it in production.
+start with it in production. The dev stack also runs on its own clock, starting December 1,
+2026, so the example season is always ahead; see
+[the dev clock](docs/architecture.md#the-dev-clock) to change that.
 
 ## Docs
 

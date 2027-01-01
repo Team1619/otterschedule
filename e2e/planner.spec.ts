@@ -46,7 +46,7 @@ test("planner edits season settings, with validation", async ({ page }) => {
   await page.goto("/planner/season");
   const form = page.getByTestId("season-form");
   await expect(form.locator('input[name="endDate"]')).toHaveValue("2027-05-04");
-  await expect(form.locator('input[name="signupDeadline"]')).toHaveValue("2027-04-30");
+  await expect(form.locator('input[name="signupDeadline"]')).toHaveValue("2026-12-31");
 
   await form.locator('input[name="maxShiftsPerWeek"]').fill("2");
   await form.getByRole("button", { name: "Save" }).click();
