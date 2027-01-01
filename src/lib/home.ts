@@ -47,17 +47,17 @@ export function mondayOfDate(date: string): string {
 
 /**
  * Where the season stands, for the line under the greeting: before it starts, how long
- * until signups close (or that they have); during it, which week of how many; after, that
+ * until the signup deadline (or that it has passed: shifts can still be added); during it, which week of how many; after, that
  * it is over.
  */
 export function seasonLine(s: { today: string; start: string; end: string; signupDeadline: string }): string {
   if (s.today > s.end) return "The season is over";
   if (s.today < s.start) {
-    if (s.today > s.signupDeadline) return `Signups have closed · the season starts ${weekdayShort(s.start)}, ${monthDay(s.start)}`;
+    if (s.today > s.signupDeadline) return `Signup deadline passed, shifts can still be added · the season starts ${weekdayShort(s.start)}, ${monthDay(s.start)}`;
     const days = Math.round((Date.parse(s.signupDeadline) - Date.parse(s.today)) / DAY);
     return days === 0
-      ? "Signups close today"
-      : `Signups close ${weekdayShort(s.signupDeadline)}, ${monthDay(s.signupDeadline)} · ${days} ${days === 1 ? "day" : "days"} left`;
+      ? "The signup deadline is today"
+      : `Signup deadline ${weekdayShort(s.signupDeadline)}, ${monthDay(s.signupDeadline)} · ${days} ${days === 1 ? "day" : "days"} left`;
   }
   const week = Math.floor((Date.parse(mondayOfDate(s.today)) - Date.parse(mondayOfDate(s.start))) / (7 * DAY)) + 1;
   const weeks = Math.floor((Date.parse(mondayOfDate(s.end)) - Date.parse(mondayOfDate(s.start))) / (7 * DAY)) + 1;

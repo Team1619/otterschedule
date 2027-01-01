@@ -3,7 +3,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/db";
 
 /**
- * Settings admins manage in the app (Admin -> Notifications). Until an admin saves them, the
+ * Settings admins manage in the app (Admin -> Notifications, Sign-in and Signups). Until an admin saves them, the
  * environment's values apply: SLACK_WEBHOOK_PLANNERS, and REMINDERS=off.
  */
 export interface AppSettings {
@@ -13,6 +13,8 @@ export interface AppSettings {
   remindersForcedOff: boolean;
   /** Team-email sign-ins get straight in, without waiting for a planner. */
   openJoining: boolean;
+  /** People can still use Repeat weekly for themselves after the signup deadline. */
+  repeatAfterDeadline: boolean;
 }
 
 const envWebhook = () => process.env.SLACK_WEBHOOK_PLANNERS?.trim() || null;
@@ -26,6 +28,7 @@ export async function loadAppSettings(): Promise<AppSettings> {
     remindersEnabled: !forcedOff() && (row?.remindersEnabled ?? true),
     remindersForcedOff: forcedOff(),
     openJoining: row?.openJoining ?? false,
+    repeatAfterDeadline: row?.repeatAfterDeadline ?? false,
   };
 }
 

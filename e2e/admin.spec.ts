@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAs, signInAsId, withDb } from "./helpers";
 
-const ADMIN_PAGES = ["/admin", "/admin/team", "/admin/notifications", "/admin/admins"];
+const ADMIN_PAGES = ["/admin", "/admin/team", "/admin/notifications", "/admin/signups", "/admin/admins"];
 
 test.afterEach(async () => {
   await withDb(async (db) => {

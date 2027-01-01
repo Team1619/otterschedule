@@ -17,6 +17,7 @@ import { checkWeek } from "@/lib/rules/weekly";
 import { getActiveSeason } from "@/lib/season";
 import { requireViewer } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { afterDeadline, repeatOpen } from "@/lib/signups/service";
 
 export const dynamic = "force-dynamic";
 
@@ -118,17 +119,20 @@ async function UpNext({ viewer, season, today }: { viewer: Viewer; season: Seaso
 
   if (!next) {
     const any = await prisma.signup.count({ where: { personId: viewer.id, status: { in: ["PLANNED", "ATTENDED"] }, shift: { seasonId: season.id } } });
+    const now = new Date();
+    const repeat = await repeatOpen(season, now);
+    const deadlineLine = afterDeadline(season, now) ? `The signup deadline was ${deadline}, but you can still add shifts.` : `Signup deadline: ${deadline}.`;
     return (
       <Card variant="filled" className="space-y-3 p-5" data-testid={any ? "home-nothing-ahead" : "home-not-signed-up"}>
         <h2 className="text-title-l text-on-surface">{any ? "No more shifts ahead" : "You haven't signed up for the season yet"}</h2>
         <p className="text-body-m text-on-surface-variant">
-          {any ? "Add more on Sign up." : `Signup deadline: ${deadline}. Repeat weekly fills the whole season in one go.`}
+          {any ? "Add more on Sign up." : `${deadlineLine}${repeat ? " Repeat weekly fills the whole season in one go." : ""}`}
         </p>
         <div className="flex flex-wrap gap-2">
           <LinkButton href="/my-shifts" icon="event_available" data-testid="home-sign-up">
             Sign up
           </LinkButton>
-          {!any && (
+          {!any && repeat && (
             <LinkButton href="/my-shifts/repeat" variant="tonal" icon="repeat">
               Repeat weekly
             </LinkButton>

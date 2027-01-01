@@ -5,7 +5,7 @@ import { canSignUp } from "@/lib/permissions";
 import { getActiveSeason } from "@/lib/season";
 import { requireAllowed } from "@/lib/session";
 import { loadWeekPerson } from "@/lib/signups/load-person";
-import { afterDeadline } from "@/lib/signups/service";
+import { afterDeadline, repeatOpen } from "@/lib/signups/service";
 import { NoSeason } from "@/components/no-season";
 import { EmptyState } from "@/components/m3";
 import { PageHeader } from "@/components/page-header";
@@ -36,8 +36,10 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
       </section>
     );
   }
-  // Adding is for oneself only through the signup deadline; planners keep it.
-  if (afterDeadline(season, new Date())) {
+  // Adding is for oneself only through the signup deadline, unless an admin keeps it open;
+  // planners keep it.
+  const now = new Date();
+  if (!(await repeatOpen(season, now))) {
     return (
       <section className="space-y-4">
         {header}
@@ -58,7 +60,8 @@ export default async function RepeatPage({ searchParams }: { searchParams: Promi
   return (
     <section className="space-y-4">
       {header}
-      <LastRun personId={person.id} seasonId={season.id} mode="self" />
+      {/* Undo closes at the deadline even when adding stays open. */}
+      {!afterDeadline(season, now) && <LastRun personId={person.id} seasonId={season.id} mode="self" />}
       <RepeatWeekly person={person} season={season} from={from} params={params} mode="self" basePath="/my-shifts/repeat" backHref="/my-shifts" />
     </section>
   );

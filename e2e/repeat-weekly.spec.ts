@@ -122,6 +122,44 @@ test("after the signup deadline: Repeat weekly is gone for members (planners kee
   }
 });
 
+test("an admin keeps Repeat weekly open after the signup deadline; its undo stays closed", async ({ page }) => {
+  const a = await aMember();
+  await clearSignups([a.id]);
+  const deadline = await withDb(async (db) => (await db.query(`select "signupDeadline" from "Season" where "isActive"`)).rows[0].signupDeadline as Date);
+  await withDb((db) => db.query(`update "Season" set "signupDeadline" = '2026-11-01T06:59:59Z' where "isActive"`));
+  try {
+    // Off: Home doesn't offer it, and says single shifts can still be added.
+    await signInAsId(page, a.id);
+    const card = page.getByTestId("home-not-signed-up");
+    await expect(card).toContainText("but you can still add shifts");
+    await expect(card.getByRole("link", { name: "Repeat weekly" })).toHaveCount(0);
+
+    await signInAs(page, "admin");
+    await page.goto("/admin/signups");
+    const form = page.getByTestId("repeat-after-deadline-form");
+    await expect(form.getByRole("switch")).not.toBeChecked();
+    await form.getByRole("switch").check();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("status")).toHaveText("Repeat weekly stays open after the signup deadline.");
+
+    await signInAsId(page, a.id);
+    await expect(card.getByRole("link", { name: "Repeat weekly" })).toBeVisible();
+    await page.goto("/my-shifts?week=2027-02-01");
+    await expect(page.getByTestId("repeat-link")).toHaveText("Repeat weekly");
+    await repeatSlots(page, ["Tue · Weekday evening"]);
+    await expect(page.getByTestId("undo-repeat")).toHaveCount(0);
+    await page.goto("/my-shifts/repeat");
+    await expect(page.getByTestId("repeat-pick")).toBeVisible();
+    await expect(page.getByTestId("last-run")).toHaveCount(0);
+  } finally {
+    await withDb(async (db) => {
+      await db.query(`update "Season" set "signupDeadline" = $1 where "isActive"`, [deadline]);
+      await db.query(`update "AppSettings" set "repeatAfterDeadline" = false`);
+    });
+    await clearSignups([a.id]);
+  }
+});
+
 /** Repeat weekly for oneself, from Sign up; returns how many shifts it added. */
 async function repeatSlots(page: Page, slots: string[]) {
   await page.goto("/my-shifts/repeat");

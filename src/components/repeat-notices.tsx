@@ -46,7 +46,7 @@ export async function RepeatNotices({
   const added = num(params.added);
   const undone = num(params.undone);
   const dropped = num(params.dropped);
-  // For oneself, undo has the same window as Repeat weekly: through the signup deadline.
+  // For oneself, undo is only through the signup deadline; after it, leaving a shift is a drop.
   const canUndo = mode === "planner" || !afterDeadline(season, new Date());
   const undoable = added > 0 && params.run && canUndo ? await undoableCount(params.run, personId) : null;
   return (

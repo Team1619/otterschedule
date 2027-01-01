@@ -15,7 +15,7 @@ import type { RuleShift, RuleSignup, Warning } from "@/lib/rules/types";
 import { weekOf, type WeeklyPerson } from "@/lib/rules/weekly";
 import { addDays, formatDateOnly, isDateOnly, parseDateOnly } from "@/lib/dates";
 import { bulkDropAlert, dropAlert, twoMentorAlert } from "@/lib/slack/messages";
-import { plannersWebhook } from "@/lib/app-settings";
+import { loadAppSettings, plannersWebhook } from "@/lib/app-settings";
 import { appUrl, sendSlack, type SlackMessage } from "@/lib/slack/send";
 import { mentorShortPush, subteamBulkDropPush, subteamDropPush, type PushMessage } from "@/lib/push/messages";
 import { sendPush, type Recipients } from "@/lib/push/send";
@@ -217,6 +217,14 @@ function guardOwner(actor: Actor, signup: { personId: string }) {
  */
 export function afterDeadline(season: { signupDeadline: Date }, now: Date): boolean {
   return now.getTime() > season.signupDeadline.getTime();
+}
+
+/**
+ * Whether people can use Repeat weekly for themselves at `now`: through the signup deadline,
+ * and after it when an admin keeps it open (Admin -> Signups). Planners always can.
+ */
+export async function repeatOpen(season: { signupDeadline: Date }, now: Date): Promise<boolean> {
+  return !afterDeadline(season, now) || (await loadAppSettings()).repeatAfterDeadline;
 }
 
 /**
@@ -580,8 +588,8 @@ export function applyRepeat(
   return run(async (tx) => {
     const person = await loadPerson(tx, input.personId);
     const inp = await repeatInputs(tx, person.id, input.seasonId, input.from);
-    // For oneself only through the signup deadline; planners keep it.
-    if (!actor.asPlanner && afterDeadline(inp.season, now)) {
+    // For oneself only through the signup deadline, unless an admin keeps it open; planners keep it.
+    if (!actor.asPlanner && !(await repeatOpen(inp.season, now))) {
       throw new Refusal("Repeat weekly closed at the signup deadline. Add or change single shifts on Sign up.");
     }
     if (invalidSlots(input.slots, inp.templates).length) throw new Refusal("One of those weekly shifts is not on the calendar.");
@@ -651,8 +659,8 @@ export async function undoableCount(runId: string, personId: string, now: Date =
 /**
  * Undoes one Repeat weekly run: removes its signups as if they never happened, so no drop is
  * recorded and nobody hears of a drop. Leaves alone the ones already dropped, re-signed or
- * attended, and shifts that have started. For oneself only through the signup deadline (the
- * same window as Repeat weekly); planners any time. After the deadline a mentor's undo can
+ * attended, and shifts that have started. For oneself only through the signup deadline, even
+ * when Repeat weekly stays open after it (drops then need a reason); planners any time. After the deadline a mentor's undo can
  * still leave a shift short, and planners hear of that as they would of a drop.
  */
 export function undoRepeat(actor: Actor, input: { runId: string }, now: Date = new Date()): Promise<ChangeResult> {
