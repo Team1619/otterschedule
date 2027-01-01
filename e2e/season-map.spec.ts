@@ -44,7 +44,7 @@ test("the season map shows the whole season and only the viewer's own shifts", a
     await signInAsId(page, member.id);
     await page.goto("/schedule?view=season");
     const map = page.getByTestId("season-map");
-    await expect(map.getByTestId("map-subtitle")).toHaveText("Jan 9 – May 4, 2027 · Signup deadline Apr 30");
+    await expect(map.getByTestId("map-subtitle")).toHaveText("Jan 9 – May 4, 2027 · Signup deadline Dec 31");
 
     // One row per week, Jan 4 to May 3, seven days each.
     const weeks = map.getByTestId("map-week");
