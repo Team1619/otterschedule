@@ -30,7 +30,7 @@ test("People and signups: how many have signed up this season, and who hasn't", 
     await signInAs(page, "planner");
     await page.goto("/planner/people");
     const card = page.getByTestId("season-signups");
-    await expect(card).toContainText(/Members \d+ of \d+ · Mentors \d+ of \d+ · Deadline Dec 31/);
+    await expect(card).toContainText(/Members \d+ of \d+ · Mentors \d+ of \d+ · Deadline Apr 30/);
     await expect(card.getByRole("progressbar", { name: "People signed up this season" })).toBeVisible();
     const before = await signedUpCount(page);
 

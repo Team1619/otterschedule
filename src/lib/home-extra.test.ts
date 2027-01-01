@@ -5,10 +5,10 @@ const season = { start: "2027-01-04", end: "2027-05-04", signupDeadline: "2026-1
 
 describe("the season line under the greeting", () => {
   it("counts down to the signup deadline before the season", () => {
-    expect(seasonLine({ ...season, today: "2026-11-29" })).toBe("Signups close Thu, Dec 31 · 32 days left");
-    expect(seasonLine({ ...season, today: "2026-12-30" })).toBe("Signups close Thu, Dec 31 · 1 day left");
-    expect(seasonLine({ ...season, today: "2026-12-31" })).toBe("Signups close today");
-    expect(seasonLine({ ...season, today: "2027-01-02" })).toBe("Signups have closed · the season starts Mon, Jan 4");
+    expect(seasonLine({ ...season, today: "2026-11-29" })).toBe("Signup deadline Thu, Dec 31 · 32 days left");
+    expect(seasonLine({ ...season, today: "2026-12-30" })).toBe("Signup deadline Thu, Dec 31 · 1 day left");
+    expect(seasonLine({ ...season, today: "2026-12-31" })).toBe("The signup deadline is today");
+    expect(seasonLine({ ...season, today: "2027-01-02" })).toBe("Signup deadline passed, shifts can still be added · the season starts Mon, Jan 4");
   });
 
   it("names the week during the season, and says when it is over", () => {

@@ -150,6 +150,32 @@ describe("undo Repeat weekly", () => {
   });
 });
 
+describe("Repeat weekly after the signup deadline", () => {
+  const apply = (actor: { id: string; asPlanner: boolean }) =>
+    applyRepeat(actor, { personId: member.id, seasonId, slots: [{ ...slot, subteamId: member.subteamId }], from }, AFTER);
+  const keepOpen = (repeatAfterDeadline: boolean) => prisma.appSettings.update({ where: { id: 1 }, data: { repeatAfterDeadline } });
+
+  it("is closed for oneself unless an admin keeps it open; planners always can", async () => {
+    const saved = (await prisma.appSettings.findUniqueOrThrow({ where: { id: 1 } })).repeatAfterDeadline;
+    try {
+      await keepOpen(false);
+      expect(await apply(self(member.id))).toMatchObject({ ok: false, message: expect.stringMatching(/closed at the signup deadline/) });
+      expect(await prisma.signup.count({ where: { personId: member.id } })).toBe(0);
+      expect((await apply(planner(plannerId))).ok).toBe(true);
+      await cleanup();
+
+      await keepOpen(true);
+      const r = await apply(self(member.id));
+      expect(r).toMatchObject({ ok: true });
+      // Only shifts still to come, and its undo stays closed: leaving one is a drop, with a reason.
+      expect(await prisma.signup.count({ where: { personId: member.id, shift: { startsAt: { lte: AFTER } } } })).toBe(0);
+      expect(await undoRepeat(self(member.id), { runId: (r as { runId: string }).runId }, AFTER)).toMatchObject({ ok: false, message: expect.stringMatching(/deadline/) });
+    } finally {
+      await keepOpen(saved);
+    }
+  });
+});
+
 describe("Stop repeating", () => {
   it("through the deadline drops every upcoming signup on the slot, however added, without a reason or a message", async () => {
     await addSignup(self(member.id), { personId: member.id, shiftId: shiftA, subteamId: member.subteamId }, BEFORE);

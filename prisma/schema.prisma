@@ -252,19 +252,22 @@ model AuthProvider {
 
 /// App settings managed by admins. One row, id 1; until it exists the environment's values apply.
 model AppSettings {
-  id               Int     @id @default(1)
+  id                  Int     @id @default(1)
   /// Slack incoming webhook for the planners' channel. Overrides SLACK_WEBHOOK_PLANNERS.
-  plannersWebhook  String?
+  plannersWebhook     String?
   /// Slack reminders to subteam channels. REMINDERS=off in the environment turns them off regardless.
-  remindersEnabled Boolean @default(true)
+  remindersEnabled    Boolean @default(true)
   /// Anyone who signs in with a verified team email gets straight in, without waiting for a
   /// planner. Kinds and lead roles they ask for are still requests (mentor safety).
-  openJoining      Boolean @default(false)
+  openJoining         Boolean @default(false)
+  /// Members and mentors can still use Repeat weekly for themselves after the signup deadline.
+  /// Planners always can.
+  repeatAfterDeadline Boolean @default(false)
   /// Web Push (VAPID) key pair, made on first use. The private key is sealed with
   /// BETTER_AUTH_SECRET (src/lib/sign-in/secret-box.ts); if that changes, a new pair is made
   /// and every device has to turn notifications on again.
-  vapidPublicKey   String?
-  vapidPrivateKey  String?
+  vapidPublicKey      String?
+  vapidPrivateKey     String?
 
   updatedAt DateTime @updatedAt
 }

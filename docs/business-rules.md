@@ -56,10 +56,12 @@ optimal ≤ cap. A subteam with no targets has no minimum, cap or color.
 - After the deadline people can still add and change shifts until each shift starts. The
   deadline drives the chase lists, the reminder and the reasons.
 - Repeat weekly adds a weekly shift for the whole season, for oneself only through the
-  signup deadline (planners any time). Its run can be **undone**: the signups it added that
+  signup deadline (planners any time). An admin can keep it **open after the deadline**
+  (Admin → Signups, off by default); that changes nothing else about the deadline. Its run can be **undone**: the signups it added that
   are still planned and have not started are removed as if never made, with no drop recorded
   and no drop message. A signup dropped or signed up for again since stays. For oneself only
-  through the deadline; planners any time. After the deadline a mentor's undo that leaves a
+  through the deadline, even when Repeat weekly stays open after it (leaving a shift is then a
+  drop, with a reason); planners any time. After the deadline a mentor's undo that leaves a
   shift below the mentor minimum still alerts planners.
 - People can also sign up **where they find a shift**, through the same service and rules:
   the button on a shift's page on Coverage (anyone who can sign up), on Coverage's week for

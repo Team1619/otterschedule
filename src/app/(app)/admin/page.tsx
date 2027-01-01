@@ -33,6 +33,12 @@ export default async function AdminPage() {
       detail: buttons.length ? `On the sign-in page: ${buttons.map((b) => b.label).join(", ")}` : "No sign-in provider yet",
       icon: "login",
     },
+    {
+      href: "/admin/signups",
+      title: "Signups",
+      detail: `Repeat weekly ${settings.repeatAfterDeadline ? "stays open after" : "closes at"} the signup deadline`,
+      icon: "event_available",
+    },
     { href: "/admin/admins", title: "Admins", detail: `${admins} in the app`, icon: "admin_panel_settings" },
   ];
   return (

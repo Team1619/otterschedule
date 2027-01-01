@@ -11,7 +11,7 @@ import { atCap, targetsOf } from "@/lib/rules/targets";
 import { checkWeek } from "@/lib/rules/weekly";
 import { defaultSubteam, usualSubteams } from "@/lib/signups/default-subteam";
 import { REASON_LABEL } from "@/lib/signups/policy";
-import { afterDeadline } from "@/lib/signups/service";
+import { afterDeadline, repeatOpen } from "@/lib/signups/service";
 import { cn } from "@/lib/utils";
 
 export interface WeekPerson {
@@ -166,9 +166,11 @@ export async function PersonWeek({
     ? { add: plannerAdd, drop: plannerDrop, late: plannerLate, sub: plannerSwitchSubteam }
     : { add: signUp, drop, late: runningLate, sub: switchSubteam };
   // Through the signup deadline a drop needs no reason and nobody is notified.
-  const reasonNeeded = afterDeadline(season, new Date());
-  // Repeat weekly: for oneself only through the signup deadline; planners keep it.
-  const showRepeat = planner || !reasonNeeded;
+  const now = new Date();
+  const reasonNeeded = afterDeadline(season, now);
+  // Repeat weekly: for oneself only through the signup deadline, unless an admin keeps it open;
+  // planners keep it.
+  const showRepeat = planner || (await repeatOpen(season, now));
 
   // For the week picker: the days this person is signed up for, across the season.
   const signedUpDays = [
@@ -217,7 +219,7 @@ export async function PersonWeek({
             Repeat weekly
           </LinkButton>
         ) : (
-          // After the deadline adding is closed for oneself, but stopping a weekly shift is not.
+          // Where adding is closed for oneself after the deadline, stopping a weekly shift is not.
           <LinkButton href={`${basePath}/repeat?action=stop`} variant="tonal" icon="repeat" data-testid="stop-link">
             Stop repeating
           </LinkButton>
