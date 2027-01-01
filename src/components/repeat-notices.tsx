@@ -1,6 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { Banner } from "@/components/m3";
-import { undoRepeatRun } from "@/app/(app)/my-shifts/actions";
+import { undoRepeatRun } from "@/app/(app)/schedule/actions";
 import { plannerUndoRepeat } from "@/app/(app)/planner/people/actions";
 import { afterDeadline, undoableCount } from "@/lib/signups/service";
 
@@ -28,7 +28,7 @@ export function UndoRun({ runId, personId, count, mode }: { runId: string; perso
 }
 
 /**
- * The notices after Repeat weekly, its undo and Stop repeating, on Sign up and a planner's person
+ * The notices after Repeat weekly, its undo and Stop repeating, on Schedule and a planner's person
  * page. "Added N shifts" carries an Undo while the run can still be undone.
  */
 export async function RepeatNotices({

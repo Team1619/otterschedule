@@ -17,7 +17,7 @@ export async function makeCalendarLink(_prev: ActionState, _form: FormData): Pro
     // The token is a secret: the audit row records only that it changed.
     await audit(tx, { actorId: viewer.id, entityType: "Person", entityId: viewer.id, action: before.calendarToken ? "calendar-link-reset" : "calendar-link-create" });
   });
-  revalidatePath("/my-shifts/calendar-link");
+  revalidatePath("/schedule/calendar-link");
   return { ok: true, message: before.calendarToken ? "New link made. The old link no longer works." : "Link made." };
 }
 

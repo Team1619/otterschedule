@@ -28,7 +28,7 @@ test("on first sign-in a roster member sets themselves up; asking to be a mentor
   await withDb((db) => db.query(`update "Person" set onboarded = false where id = $1`, [p.id]));
   try {
     await signInAsId(page, p.id, { onboarded: false });
-    await page.goto("/my-shifts");
+    await page.goto("/schedule");
     await expect(page).toHaveURL(/\/welcome$/);
     await page.waitForLoadState("networkidle");
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

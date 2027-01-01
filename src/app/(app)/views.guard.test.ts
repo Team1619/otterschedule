@@ -1,5 +1,5 @@
 /**
- * Permission guard for the shared views (Coverage, Calendar, My subteam, Meals): every page
+ * Permission guard for the shared views (Coverage, My subteam, Meals): every page
  * checks who is signed in before it touches the database. Same idea as planner/guard.test.ts.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -25,7 +25,6 @@ vi.mock("@/lib/auth", () => ({ auth: {} }));
 type Page = (props: { params: Promise<object>; searchParams: Promise<object> }) => unknown;
 const pages = {
   ...import.meta.glob<{ default: Page }>("./coverage/**/page.tsx"),
-  ...import.meta.glob<{ default: Page }>("./calendar/**/page.tsx"),
   ...import.meta.glob<{ default: Page }>("./subteam/**/page.tsx"),
   ...import.meta.glob<{ default: Page }>("./meals/**/page.tsx"),
 };

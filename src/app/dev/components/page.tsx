@@ -401,7 +401,7 @@ export default async function ComponentGallery() {
 
         <Section id="week-picker" title="Week picker">
           <p className="max-w-prose text-body-m text-on-surface-variant">
-            The week label on Sign up. Opens a month grid, modal under 600px and docked from 600px; any day goes to its
+            The week label on Schedule. Opens a month grid, modal under 600px and docked from 600px; any day goes to its
             week. Days outside the season are disabled; today is outlined, the week shown is a band, and a dot marks the
             days signed up for.
           </p>

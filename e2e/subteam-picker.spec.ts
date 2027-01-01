@@ -26,7 +26,7 @@ test("each subteam's count shows, and the picker starts on the subteam used for 
   await clearSignups([p.id]);
   try {
     await signInAsId(page, p.id);
-    await page.goto("/my-shifts?week=2027-02-08");
+    await page.goto("/schedule?week=2027-02-08");
     const tuesday = page.locator(`[data-testid="shift"][data-shift-id="${await tuesdayEvening("2027-02-09")}"]`);
     const picker = tuesday.getByLabel("Subteam");
     // No history: the primary subteam, and every option carries its count.

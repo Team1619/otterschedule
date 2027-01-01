@@ -33,9 +33,9 @@ test("a mentor signed up for too much is warned, and only planners see it; the l
     ),
   );
   try {
-    // The mentor, on their own Sign up.
+    // The mentor, on their own Schedule.
     await signInAsId(page, c.mentor);
-    await page.goto("/my-shifts?week=2027-01-25");
+    await page.goto("/schedule?week=2027-01-25");
     await expect(page.getByTestId("week-long-run")).toContainText("6 days in a row from Thu, Jan 28");
 
     // The subteam's lead sees members only.

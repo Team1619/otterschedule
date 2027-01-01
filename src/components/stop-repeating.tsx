@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Banner, Button, Checkbox, EmptyState, Icon, LinkButton, Radio, TextField } from "@/components/m3";
 import { UndoRun } from "@/components/repeat-notices";
-import { stopRepeating } from "@/app/(app)/my-shifts/actions";
+import { stopRepeating } from "@/app/(app)/schedule/actions";
 import { plannerStopRepeat } from "@/app/(app)/planner/people/actions";
 import { iso } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";

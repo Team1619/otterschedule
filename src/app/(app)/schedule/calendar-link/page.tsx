@@ -21,7 +21,7 @@ export default async function CalendarLinkPage() {
       <PageHeader title="My calendar" back={{ href: "/", label: "Home" }}>
         Your own shifts, with times and subteam, in Google Calendar, Apple Calendar or Outlook. When you sign up, drop or a
         shift is cancelled, the calendar catches up by itself, but not at once: Google Calendar can take up to a day,
-        phones a few hours. Sign up always has the latest.
+        phones a few hours. Schedule always has the latest.
       </PageHeader>
       {viewer.kind === "MEMBER" && (
         <p className="text-body-m text-on-surface-variant" data-testid="parents-note">

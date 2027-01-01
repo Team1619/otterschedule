@@ -31,14 +31,14 @@ test("a member with no signups is told so, with the deadline, Sign up, Repeat we
   await expect(page.getByTestId("season-line")).toContainText(/Signup deadline Fri, Apr 30|Week \d+ of \d+/);
   await expect(page.getByTestId("home-not-signed-up")).toContainText("You haven't signed up for the season yet");
   await expect(page.getByTestId("home-not-signed-up")).toContainText("Signup deadline: Fri, Apr 30.");
-  await expect(page.getByRole("link", { name: "Repeat weekly" })).toHaveAttribute("href", "/my-shifts/repeat");
+  await expect(page.getByRole("link", { name: "Repeat weekly" })).toHaveAttribute("href", "/schedule/repeat");
   // Members without a lead role have nothing to attend to beyond their own shifts.
   await expect(page.getByText("Needs attention")).toHaveCount(0);
   await page.getByTestId("home-sign-up").click();
-  await expect(page).toHaveURL(/\/my-shifts/);
+  await expect(page).toHaveURL(/\/schedule/);
   await page.goto("/");
   await page.getByTestId("my-calendar-link").click();
-  await expect(page).toHaveURL(/\/my-shifts\/calendar-link/);
+  await expect(page).toHaveURL(/\/schedule\/calendar-link/);
 });
 
 test("the next shift leads Home, dropped shifts left out; the season summary names short weeks", async ({ page }) => {
@@ -62,7 +62,7 @@ test("the next shift leads Home, dropped shifts left out; the season summary nam
     await expect(card.getByTestId("home-next-count")).toHaveText(`1 ${subteam} member signed up, you included`);
     // The mentor flag is not for members without a lead role.
     await expect(card.getByTestId("home-next-seats")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "Change or drop" })).toHaveAttribute("href", "/my-shifts?week=2027-01-04");
+    await expect(card.getByRole("link", { name: "Change or drop" })).toHaveAttribute("href", "/schedule?week=2027-01-04");
     await expect(page.getByTestId("home-season")).toContainText("You're signed up for 1 shift this season.");
     await expect(page.getByTestId("home-season-weeks")).toContainText("short of your weekly minimum, starting with the week of Jan 4");
   } finally {

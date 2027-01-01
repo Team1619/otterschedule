@@ -3,9 +3,9 @@ import { applyChanges, clearSignups, signInAs, withDb } from "./helpers";
 
 test.describe.configure({ timeout: 90_000 });
 
-test("a member sees the week and month calendar, without edit links", async ({ page }) => {
+test("a member sees the week and the month on Schedule, without edit links", async ({ page }) => {
   await signInAs(page, "member");
-  await page.goto("/calendar?view=week&date=2027-01-18");
+  await page.goto("/schedule?week=2027-01-18");
   const mlk = page.locator('[data-date="2027-01-18"]');
   await expect(mlk.getByTestId("shift")).toHaveCount(3); // the Saturday M, A, E shifts
   await expect(mlk).toContainText("Saturday morning");
@@ -14,9 +14,9 @@ test("a member sees the week and month calendar, without edit links", async ({ p
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Month", exact: true }).click();
-  await expect(page.getByTestId("calendar-title")).toHaveText("January 2027");
+  await expect(page.getByTestId("month-title")).toHaveText("January 2027");
   await expect(page.locator('[data-date="2027-01-09"]').getByTestId("work-count")).toHaveText("M A E");
-  await page.goto("/calendar?view=month&date=2027-03-01");
+  await page.goto("/schedule?view=month&date=2027-03-01");
   await expect(page.locator('[data-date="2027-03-17"]').getByTestId("work-count")).toHaveText("M A E");
   await expect(page.locator('[data-date="2027-03-04"]').getByTestId("work-count")).toHaveCount(0); // Duluth
 });
@@ -40,14 +40,14 @@ test("an exception shift on a No meeting date: preview, apply, remove", async ({
   await expect(page.getByTestId("change-summary")).toContainText("New shifts");
   await applyChanges(page);
 
-  await page.goto("/calendar?view=week&date=2027-04-08");
+  await page.goto("/schedule?week=2027-04-08");
   await expect(page.locator('[data-date="2027-04-08"]').getByTestId("shift")).toHaveText(/E2E pit prep/);
 
   await page.goto("/planner/special-dates");
   const row = page.getByTestId("special-dates").locator("li", { hasText: "E2E pit prep" });
   await row.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByTestId("special-dates").locator("li", { hasText: "E2E pit prep" })).toHaveCount(0);
-  await page.goto("/calendar?view=week&date=2027-04-08");
+  await page.goto("/schedule?week=2027-04-08");
   await expect(page.locator('[data-date="2027-04-08"]')).toContainText("No shifts");
 });
 
@@ -64,7 +64,7 @@ test("changing a template's time updates future shifts after apply, and a second
   await page.goto("/planner/calendar-changes");
   await expect(page.getByTestId("change-summary")).toContainText("Changed");
   await applyChanges(page);
-  await page.goto("/calendar?view=week&date=2027-02-01");
+  await page.goto("/schedule?week=2027-02-01");
   await expect(page.locator('[data-date="2027-02-01"]')).toContainText("6:00 pm–9:30 pm");
 
   // Put it back.
@@ -87,22 +87,23 @@ test("a planner cancels, reopens and resets one shift", async ({ page }) => {
   try {
     await signInAs(page, "planner");
     await applyChanges(page);
-    await page.goto("/calendar?view=week&date=2027-02-05");
+    await page.goto("/schedule?week=2027-02-05");
     const fri = page.locator('[data-date="2027-02-05"]').getByTestId("shift").first();
     await fri.getByRole("link", { name: "Edit" }).click();
 
     await page.getByTestId("cancel-shift").getByRole("button").click();
     await expect(page.getByTestId("reopen-shift")).toBeVisible();
-    await page.goto("/calendar?view=week&date=2027-02-05");
+    await page.goto("/schedule?week=2027-02-05");
     await expect(page.locator('[data-date="2027-02-05"]').getByTestId("shift").first()).toContainText("Cancelled");
     // The season map shows a day whose only shift is cancelled as a no-meeting day.
+    await page.goto("/schedule?view=season&date=2027-02-05");
     await expect(page.locator('[data-testid="map-day"][data-day="2027-02-05"]')).toHaveAttribute("data-kind", "NO_MEETING");
 
     // The generator leaves a hand-cancelled shift alone.
     await page.goto("/planner/calendar-changes");
     await expect(page.getByTestId("no-changes")).toBeVisible();
 
-    await page.goto("/calendar?view=week&date=2027-02-05");
+    await page.goto("/schedule?week=2027-02-05");
     await page.locator('[data-date="2027-02-05"]').getByTestId("shift").first().getByRole("link", { name: "Edit" }).click();
     await page.getByTestId("reopen-shift").getByRole("button").click();
     await expect(page.getByTestId("cancel-shift")).toBeVisible();
@@ -158,7 +159,7 @@ test("deleting a template cancels its future shifts that have signups and remove
       return rows;
     });
     expect(left).toEqual([{ id: shiftId, status: "CANCELLED" }]);
-    await page.goto("/calendar?view=week&date=2027-02-03");
+    await page.goto("/schedule?week=2027-02-03");
     await expect(page.locator('[data-date="2027-02-03"]')).toContainText("Cancelled");
   } finally {
     await withDb(async (db) => {
@@ -204,7 +205,7 @@ test("a No meeting marker cancels a signed-up shift (listed in the preview); it 
     await expect(page.getByTestId("last-applied")).toContainText("1 cancelled");
 
     // Cancelled, not deleted; and it cannot be reopened by hand while the date is No meeting.
-    await page.goto("/calendar?view=week&date=2027-02-08");
+    await page.goto("/schedule?week=2027-02-08");
     const day = page.locator('[data-date="2027-02-08"]');
     await expect(day.getByTestId("shift")).toHaveCount(1);
     await expect(day).toContainText("Cancelled");
@@ -219,7 +220,7 @@ test("a No meeting marker cancels a signed-up shift (listed in the preview); it 
     await page.goto("/planner/calendar-changes");
     await expect(page.getByTestId("affected")).toContainText("Reopened · 1 signed up");
     await applyChanges(page);
-    await page.goto("/calendar?view=week&date=2027-02-08");
+    await page.goto("/schedule?week=2027-02-08");
     await expect(day.getByTestId("shift")).toHaveCount(1); // the evening shift
     await expect(day).not.toContainText("Cancelled");
   } finally {
@@ -238,7 +239,7 @@ async function quickPerson(page: import("@playwright/test").Page, quick: string)
   return page.locator("form", { has: page.getByTestId(`quick-${quick}`) }).locator('input[name="personId"]').inputValue();
 }
 
-test("a member goes from a Calendar shift straight to it on Sign up, and then sees Change or drop", async ({ page }) => {
+test("the week is where a member signs up; the month marks the day and opens its week", async ({ page }) => {
   const id = await quickPerson(page, "member");
   await clearSignups([id]);
   const cancelled = await withDb(async (db) => {
@@ -247,49 +248,61 @@ test("a member goes from a Calendar shift straight to it on Sign up, and then se
   });
   try {
     await signInAs(page, "member");
-    await page.goto("/calendar?view=week&date=2027-02-01");
-    await expect(page.getByTestId("sign-up-week")).toHaveAttribute("href", "/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await expect(page.getByTestId("edit-shift")).toHaveCount(0); // planners only
+    await expect(page.getByTestId("repeat-link")).toBeVisible();
 
     // A cancelled shift offers nothing.
     const thu = page.locator('[data-date="2027-02-04"]').getByTestId("shift").first();
     await expect(thu).toContainText("Cancelled");
-    await expect(thu.getByRole("link")).toHaveCount(0);
+    await expect(thu.getByRole("button")).toHaveCount(0);
 
     const tue = page.locator('[data-date="2027-02-02"]').getByTestId("shift").first();
-    await tue.getByTestId("sign-up-shift").click();
-    await expect(page).toHaveURL(/\/my-shifts\?week=2027-02-01&shift=[^#]+#shift-/);
-    const target = page.locator('[data-focused="true"]');
-    await expect(target).toHaveCount(1);
-    await expect(target).toBeInViewport();
-    await expect(target).toHaveAttribute("data-state", "open");
-    await target.getByTestId("sign-up").getByRole("button").click();
-    await expect(target).toHaveAttribute("data-state", "signed-up");
+    await tue.getByTestId("sign-up").getByRole("button").click();
+    await expect(tue).toHaveAttribute("data-state", "signed-up");
 
-    await page.goto("/calendar?view=week&date=2027-02-01");
-    await expect(tue.getByTestId("change-shift")).toHaveText("Change or drop");
-    await expect(tue.getByTestId("sign-up-shift")).toHaveCount(0);
+    // Month keeps the date, and fills the day signed up for.
+    await page.getByTestId("schedule-views").getByRole("link", { name: "Month" }).click();
+    await expect(page.getByTestId("month-title")).toHaveText("February 2027");
+    const day = page.getByTestId("month").locator('[data-date="2027-02-02"]');
+    await expect(day).toHaveAttribute("data-mine", "1");
+    await expect(page.getByTestId("month").locator("[data-mine]")).toHaveCount(1);
+    await day.click();
+    await expect(page).toHaveURL(/\/schedule\?week=2027-02-01$/);
+    await expect(tue).toHaveAttribute("data-state", "signed-up");
   } finally {
     await withDb((db) => db.query(`update "Shift" set status = 'OPEN' where id = any($1)`, [cancelled]));
     await clearSignups([id]);
   }
 });
 
-test("a planner sees Sign up with Edit beside it; someone who can't sign up sees neither", async ({ page }) => {
+test("a planner has Edit on each shift beside signing up; an admin who can't sign up reads the same week", async ({ page }) => {
   await signInAs(page, "planner");
-  await page.goto("/calendar?view=week&date=2027-02-01");
+  await page.goto("/schedule?week=2027-02-01");
   const tue = page.locator('[data-date="2027-02-02"]').getByTestId("shift").first();
   await expect(tue.getByTestId("edit-shift")).toBeVisible();
-  await expect(tue.getByTestId("sign-up-shift").or(tue.getByTestId("change-shift"))).toBeVisible();
+  await expect(tue.getByTestId("sign-up").or(tue.getByTestId("drop"))).toBeVisible();
 
-  // The quick admin is a volunteer: the Calendar, but nothing to sign up for.
+  // The quick admin is a volunteer: the shifts, but nothing to sign up for.
   const admin = await quickPerson(page, "admin");
   const kind = await withDb(async (db) => (await db.query(`select kind from "Person" where id = $1`, [admin])).rows[0].kind as string);
   expect(kind).toBe("VOLUNTEER");
   await signInAs(page, "admin");
-  await page.goto("/calendar?view=week&date=2027-02-01");
+  await page.goto("/schedule?week=2027-02-01");
   await expect(page.getByTestId("shift").first()).toBeVisible();
-  await expect(page.getByTestId("sign-up-shift")).toHaveCount(0);
-  await expect(page.getByTestId("change-shift")).toHaveCount(0);
-  await expect(page.getByTestId("sign-up-week")).toHaveCount(0);
+  await expect(page.getByTestId("sign-up")).toHaveCount(0);
+  await expect(page.getByTestId("repeat-link")).toHaveCount(0);
+});
+
+test("old Sign up and Calendar links open the same place on Schedule", async ({ page }) => {
+  await signInAs(page, "member");
+  await page.goto("/my-shifts?week=2027-02-01");
+  await expect(page).toHaveURL(/\/schedule\?week=2027-02-01$/);
+  await page.goto("/my-shifts/repeat");
+  await expect(page).toHaveURL(/\/schedule\/repeat$/);
+  await page.goto("/calendar?view=week&date=2027-02-10");
+  await expect(page).toHaveURL(/\/schedule\?/);
+  await expect(page.locator('[data-date="2027-02-08"]')).toBeVisible();
+  await page.goto("/calendar?view=month&date=2027-03-01");
+  await expect(page.getByTestId("month-title")).toHaveText("March 2027");
 });

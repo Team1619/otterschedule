@@ -50,7 +50,7 @@ test("members and mentors never see the Meals page or its providers", async ({ p
   for (const who of ["member", "mentor"]) {
     await signInAs(page, who);
     expect((await page.goto("/meals"))?.status(), who).toBe(404);
-    for (const path of ["/", "/my-shifts?week=2027-02-01", "/calendar?view=week&date=2027-02-01", "/coverage?week=2027-02-01"]) {
+    for (const path of ["/", "/schedule?week=2027-02-01", "/schedule?view=month&date=2027-02-01", "/coverage?week=2027-02-01"]) {
       expect(await (await page.request.get(path)).text(), `${who} ${path}`).not.toContain("Example family");
     }
   }

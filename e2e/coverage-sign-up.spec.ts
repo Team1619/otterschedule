@@ -65,7 +65,7 @@ test("a mentor filters Coverage to shifts that need mentors, signs up for one th
     await expect(snackbar(page)).toContainText("Signed up for Tue, Mar 9, 6:00 pm");
     // The seats update right away, and the shift now offers Change or drop.
     await expect(tueCard.getByTestId("counts")).toContainText("1 mentors");
-    await expect(tueCard.getByTestId("change-shift")).toHaveAttribute("href", `/my-shifts?week=${WEEK}&shift=${tue}#shift-${tue}`);
+    await expect(tueCard.getByTestId("change-shift")).toHaveAttribute("href", `/schedule?week=${WEEK}&shift=${tue}#shift-${tue}`);
 
     // Undo takes it back as if it never happened: no dropped row is left.
     await snackbar(page).getByRole("button", { name: "Undo" }).click();
@@ -92,7 +92,7 @@ test("a member signs up from a shift's page; it then offers Change or drop", asy
     await expect(page.getByTestId("roster-counts")).toContainText("1 members");
     await expect(page.getByTestId("roster")).toBeVisible();
     await page.getByTestId("change-shift").click();
-    await expect(page).toHaveURL(new RegExp(`/my-shifts\\?week=${WEEK}&shift=${tue}#shift-${tue}$`));
+    await expect(page).toHaveURL(new RegExp(`/schedule\\?week=${WEEK}&shift=${tue}#shift-${tue}$`));
     await expect(page.locator('[data-focused="true"]')).toHaveAttribute("data-state", "signed-up");
   } finally {
     await clearSignups([me]);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Banner, Button, Checkbox, Disclosure, LinkButton, Select } from "@/components/m3";
 import type { WeekPerson } from "@/components/person-week";
-import { repeatWeekly } from "@/app/(app)/my-shifts/actions";
+import { repeatWeekly } from "@/app/(app)/schedule/actions";
 import { plannerRepeat } from "@/app/(app)/planner/people/actions";
 import { iso } from "@/lib/calendar/weeks";
 import { prisma } from "@/lib/db";

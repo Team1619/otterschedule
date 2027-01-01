@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { BackLink } from "@/components/back-link";
 import { Banner } from "@/components/m3";
 import { RepeatNotices } from "@/components/repeat-notices";
-import { plannerResetCalendarLink } from "@/app/(app)/my-shifts/calendar-link/actions";
+import { plannerResetCalendarLink } from "@/app/(app)/schedule/calendar-link/actions";
 import { Avatar, photoUrl } from "@/components/avatar";
 import { plannerRemovePhoto, plannerSubteamsToRoster, plannerUpdateFood } from "../actions";
 import { FoodFields } from "@/components/food-fields";

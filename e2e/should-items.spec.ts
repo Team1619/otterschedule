@@ -71,7 +71,7 @@ test("subteam calendar feed lists names; CSV export for leads; counts on the sig
 
     // Counts on the signup screen.
     await signInAsId(page, a.id);
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     const sat = page.locator('[data-date="2027-02-06"]').getByTestId("shift");
     // One plain number for a member: members of their own subteam.
     await expect(sat.nth(0).getByTestId("shift-count")).toHaveText("1 Fabrication member");

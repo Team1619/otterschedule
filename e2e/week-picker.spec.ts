@@ -16,18 +16,18 @@ const picker = (page: Page) => page.getByTestId("week-picker-dialog");
 /** A day by its full name, which may go on with its marks (", signed up"). */
 const day = (page: Page, name: string) => picker(page).getByRole("button", { name: new RegExp(`^${name}(,|$)`) });
 
-// The season runs from Saturday, Jan 9 to Tuesday, May 4, 2027; Sign up opens on kickoff week.
-test("Sign up: the week label opens a picker; any day several weeks ahead goes to its week", async ({ page }) => {
+// The season runs from Saturday, Jan 9 to Tuesday, May 4, 2027; Schedule opens on kickoff week.
+test("Schedule: the week label opens a picker; any day several weeks ahead goes to its week", async ({ page }) => {
   const a = await aMember();
   await clearSignups([a.id]);
   try {
     await signInAsId(page, a.id);
     // Signed up for Tuesday, Feb 2: the picker marks it.
-    await page.goto("/my-shifts?week=2027-02-01");
+    await page.goto("/schedule?week=2027-02-01");
     await page.locator('[data-date="2027-02-02"]').getByTestId("shift").first().getByTestId("sign-up").getByRole("button").click();
     await expect(page.locator('[data-date="2027-02-02"]').getByTestId("shift").first()).toHaveAttribute("data-state", "signed-up");
 
-    await page.goto("/my-shifts?week=2027-01-04");
+    await page.goto("/schedule?week=2027-01-04");
     await expect(page.getByTestId("week-label")).toHaveText("Jan 4 – Jan 10");
     await page.getByTestId("week-picker").click();
     await expect(picker(page)).toBeVisible();
@@ -43,7 +43,7 @@ test("Sign up: the week label opens a picker; any day several weeks ahead goes t
     await expect(page.getByTestId("picker-month")).toHaveText("February 2027");
     await expect(day(page, "Tuesday, February 2, signed up")).toBeVisible();
     await day(page, "Saturday, February 20").click();
-    await expect(page).toHaveURL(/\/my-shifts\?week=2027-02-15$/);
+    await expect(page).toHaveURL(/\/schedule\?week=2027-02-15$/);
     await expect(page.getByTestId("week-label")).toHaveText("Feb 15 – Feb 21");
     await expect(picker(page)).toBeHidden();
   } finally {
@@ -54,7 +54,7 @@ test("Sign up: the week label opens a picker; any day several weeks ahead goes t
 test("week picker: jump to a month of the season, keyboard, and Escape", async ({ page }) => {
   const a = await aMember();
   await signInAsId(page, a.id);
-  await page.goto("/my-shifts?week=2027-01-11");
+  await page.goto("/schedule?week=2027-01-11");
   await page.getByTestId("week-picker").click();
 
   // Straight to a month of the season.
@@ -94,7 +94,7 @@ test("week picker: a modal on phones, and the same picker for a planner editing 
   const a = await aMember();
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAsId(page, a.id);
-  await page.goto("/my-shifts?week=2027-01-11");
+  await page.goto("/schedule?week=2027-01-11");
   await page.getByTestId("week-picker").click();
   await expect(picker(page)).not.toHaveAttribute("data-docked");
   await expect(picker(page)).toContainText("Choose a week");

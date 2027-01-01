@@ -29,7 +29,7 @@ export default async function EditShiftPage({ params }: { params: Promise<{ id: 
     <section className="space-y-6">
       <PageHeader
         title={shift.name}
-        back={{ href: `/calendar?view=week&date=${formatDateOnly(shift.localDate)}#team-calendar`, label: "Calendar" }}
+        back={{ href: `/schedule?week=${formatDateOnly(shift.localDate)}`, label: "Schedule" }}
       >
         <p>
           {formatLongDate(shift.localDate)} ·{" "}

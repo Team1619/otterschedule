@@ -7,11 +7,11 @@ test.describe.configure({ timeout: 180_000 });
 // outside name, the school district's "Non-student contact day".
 const ROUTES = [
   "/",
-  "/my-shifts?week=2027-02-01",
-  "/my-shifts/repeat?from=2027-02-01",
-  "/my-shifts/calendar-link",
-  "/calendar?view=week&date=2027-02-08",
-  "/calendar?view=month&date=2027-02-01",
+  "/schedule?week=2027-02-01",
+  "/schedule/repeat?from=2027-02-01",
+  "/schedule/calendar-link",
+  "/schedule?view=season",
+  "/schedule?view=month&date=2027-02-01",
   "/coverage?week=2027-02-01",
   "/coverage/day?date=2027-02-06",
   "/coverage/workload",

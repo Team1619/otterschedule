@@ -25,7 +25,7 @@ test("signed-out visitors are sent to the login page", async ({ page }) => {
 test("member signs in, sees who is signed up, and cannot reach planner pages", async ({ page }) => {
   await signInAs(page, "member");
   await expect(page.getByTestId("viewer-name")).toContainText("Member");
-  await expect(nav(page).getByRole("link", { name: "Sign up" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Schedule" })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Coverage" })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Planner" })).toHaveCount(0);
   for (const path of ["/planner", "/meals"]) {
@@ -59,7 +59,7 @@ test("meal coordinator sees only meals, and cannot sign up", async ({ page }) =>
   await signInAs(page, "meal-coordinator");
   await expect(page.getByTestId("viewer-name")).toContainText("Volunteer");
   await expect(nav(page).getByRole("link")).toHaveText(["Home", "Meals"]);
-  expect((await page.goto("/my-shifts"))?.status()).toBe(404);
+  expect((await page.goto("/schedule"))?.status()).toBe(404);
 });
 
 test("sign out, from the account menu, returns to the login page", async ({ page }) => {

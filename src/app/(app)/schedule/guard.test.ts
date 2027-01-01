@@ -1,5 +1,5 @@
 /**
- * Permission guard for the self-service area: every Sign up page and action must check who
+ * Permission guard for the self-service area: every Schedule page and action must check who
  * is signed in (requireAllowed) before it touches the database, and must take the person
  * from the session. Same idea as planner/guard.test.ts.
  */
@@ -28,7 +28,7 @@ type Page = (props: { params: Promise<object>; searchParams: Promise<object> }) 
 const actionModules = import.meta.glob<Record<string, Action>>("./**/actions.ts");
 const pageModules = import.meta.glob<{ default: Page }>("./**/page.tsx");
 
-describe("my-shifts guard", () => {
+describe("schedule guard", () => {
   it("finds the pages and actions", () => {
     expect(Object.keys(actionModules).length).toBeGreaterThanOrEqual(2);
     expect(Object.keys(pageModules).length).toBeGreaterThanOrEqual(3);

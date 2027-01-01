@@ -30,7 +30,7 @@ test("a member fills a week, sees the weekly count and warnings, drops with a re
   await clearWeek(id);
   try {
     await signInAs(page, "member");
-    await page.goto(`/my-shifts?week=${WEEK}`);
+    await page.goto(`/schedule?week=${WEEK}`);
     await expect(page.getByTestId("week-summary")).toContainText("0 shifts this week");
     await expect(page.getByTestId("week-warning")).toHaveCount(2); // below minimum, no Tue/Thu
 
@@ -79,7 +79,7 @@ test("a member fills a week, sees the weekly count and warnings, drops with a re
 
 test("a lead's week shows only shifts: leads meetings are not in the app", async ({ page }) => {
   await signInAs(page, "member-lead");
-  await page.goto(`/my-shifts?week=${WEEK}`);
+  await page.goto(`/schedule?week=${WEEK}`);
   const tue = day(page, "2027-02-02");
   await expect(tue.getByTestId("shift")).toHaveCount(1);
   await expect(tue).not.toContainText("Leads");
@@ -91,7 +91,7 @@ test("a planner's edit that breaks a rule shows a warning naming it, and saves o
   try {
     // The member has a compliant week.
     await signInAs(page, "member");
-    await page.goto(`/my-shifts?week=${WEEK}`);
+    await page.goto(`/schedule?week=${WEEK}`);
     for (const [date, nth] of [["2027-02-02", 0], ["2027-02-06", 0], ["2027-02-07", 0]] as const) {
       await shift(page, date, nth).getByTestId("sign-up").getByRole("button").click();
       await expect(shift(page, date, nth)).toHaveAttribute("data-state", "signed-up");
@@ -147,7 +147,7 @@ test("a mentor dropping from a short shift is told it leaves fewer than two ment
   await clearWeek(id);
   try {
     await signInAs(page, "mentor");
-    await page.goto(`/my-shifts?week=${WEEK}`);
+    await page.goto(`/schedule?week=${WEEK}`);
     const fri = shift(page, "2027-02-05");
     await fri.getByTestId("sign-up").getByRole("button").click();
     await expect(fri).toHaveAttribute("data-state", "signed-up");
@@ -170,7 +170,7 @@ test("a mentor dropping from a short shift is told it leaves fewer than two ment
 
 test("replacement requests are gone", async ({ page }) => {
   await signInAs(page, "member");
-  expect((await page.request.get("/my-shifts/replacements")).status()).toBe(404);
-  await page.goto(`/my-shifts?week=${WEEK}`);
+  expect((await page.request.get("/schedule/replacements")).status()).toBe(404);
+  await page.goto(`/schedule?week=${WEEK}`);
   await expect(page.locator("main")).not.toContainText(/replacement/i);
 });

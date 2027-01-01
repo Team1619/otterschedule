@@ -34,9 +34,9 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { file: "signup-phone-light", as: "member", path: "/my-shifts?week=2027-02-01", device: "phone", theme: "light", mine: ["2027-02-01", "2027-02-02"] },
-  { file: "signup-phone-dark", as: "member", path: "/my-shifts?week=2027-02-01", device: "phone", theme: "dark", mine: ["2027-02-01", "2027-02-02"] },
-  { file: "season-map-phone-light", as: "member", path: "/calendar?view=week&date=2027-02-08", device: "phone", theme: "light" },
+  { file: "signup-phone-light", as: "member", path: "/schedule?week=2027-02-01", device: "phone", theme: "light", mine: ["2027-02-01", "2027-02-02"] },
+  { file: "signup-phone-dark", as: "member", path: "/schedule?week=2027-02-01", device: "phone", theme: "dark", mine: ["2027-02-01", "2027-02-02"] },
+  { file: "season-map-phone-light", as: "member", path: "/schedule?view=season&date=2027-02-08", device: "phone", theme: "light" },
   { file: "coverage-desktop-light", as: "mentor", path: "/coverage?week=2027-02-01", device: "desktop", theme: "light" },
 ];
 

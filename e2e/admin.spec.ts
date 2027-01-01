@@ -24,7 +24,7 @@ test("an admin who is a volunteer sees and does everything, but signs up for not
   await expect(page.getByTestId("viewer-name")).toContainText("Volunteer · Admin");
   const nav = page.getByRole("navigation", { name: "Main" }).first();
   // At phone width the bar holds five: four destinations, then More with the rest.
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Calendar", "Coverage", "Planner"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Schedule", "Coverage", "Planner"]);
   await nav.getByRole("button", { name: "More" }).click();
   const sheet = page.getByRole("dialog", { name: "More destinations" });
   await expect(sheet.getByRole("link")).toHaveText(["My subteam", "Meals", "Admin"]);
@@ -32,10 +32,10 @@ test("an admin who is a volunteer sees and does everything, but signs up for not
   await expect(page).toHaveURL(/\/meals$/);
   await expect(sheet).toBeHidden();
   await expect(nav.getByRole("button", { name: "More" })).toBeVisible();
-  for (const path of ["/coverage", "/planner", "/planner/people", "/planner/requests", "/meals", "/subteam", "/calendar"]) {
+  for (const path of ["/coverage", "/planner", "/planner/people", "/planner/requests", "/meals", "/subteam", "/schedule"]) {
     expect((await page.goto(path))?.status(), path).toBe(200);
   }
-  expect((await page.goto("/my-shifts"))?.status()).toBe(404);
+  expect((await page.goto("/schedule/repeat"))?.status()).toBe(404);
   // Emails, which only planners and admins see.
   await page.goto("/planner/people?q=members");
   await page.getByTestId("people").getByRole("link").first().click();

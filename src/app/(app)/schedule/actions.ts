@@ -104,7 +104,7 @@ export async function repeatWeekly(_prev: ActionState, form: FormData): Promise<
   const r = await applyRepeat(actor, { personId: actor.id, seasonId: season.id, slots, from });
   if (!r.ok || !r.count) return done(toState(r));
   revalidatePath("/", "layout");
-  redirect(`/my-shifts?week=${encodeURIComponent(from)}&added=${r.count}&run=${encodeURIComponent(r.runId ?? "")}`);
+  redirect(`/schedule?week=${encodeURIComponent(from)}&added=${r.count}&run=${encodeURIComponent(r.runId ?? "")}`);
 }
 
 /** Undo a Repeat weekly run: its signups go away as if never made. */
@@ -113,7 +113,7 @@ export async function undoRepeatRun(_prev: ActionState, form: FormData): Promise
   const r = await undoRepeat(actor, { runId: String(form.get("runId") ?? "") });
   if (!r.ok) return done(toState(r));
   revalidatePath("/", "layout");
-  redirect(`/my-shifts?undone=${r.count ?? 0}`);
+  redirect(`/schedule?undone=${r.count ?? 0}`);
 }
 
 /** Stop repeating: drop every upcoming signup on the picked weekly shifts. */
@@ -131,5 +131,5 @@ export async function stopRepeating(_prev: ActionState, form: FormData): Promise
   });
   if (!r.ok || !r.count) return done(toState(r));
   revalidatePath("/", "layout");
-  redirect(`/my-shifts?dropped=${r.count}`);
+  redirect(`/schedule?dropped=${r.count}`);
 }

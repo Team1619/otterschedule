@@ -590,7 +590,7 @@ export function applyRepeat(
     const inp = await repeatInputs(tx, person.id, input.seasonId, input.from);
     // For oneself only through the signup deadline, unless an admin keeps it open; planners keep it.
     if (!actor.asPlanner && !(await repeatOpen(inp.season, now))) {
-      throw new Refusal("Repeat weekly closed at the signup deadline. Add or change single shifts on Sign up.");
+      throw new Refusal("Repeat weekly closed at the signup deadline. Add or change single shifts on Schedule.");
     }
     if (invalidSlots(input.slots, inp.templates).length) throw new Refusal("One of those weekly shifts is not on the calendar.");
     const subteams = person.memberships.map((m) => m.subteam);
