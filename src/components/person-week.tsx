@@ -203,15 +203,16 @@ export async function PersonWeek({
 
   return (
     <div className="space-y-4">
+      {/* On a phone the button takes its own row, so the week's dates stay on one line. */}
       <div className="flex flex-wrap items-center gap-2">
         <WeekNav monday={days[0]} season={season} basePath={basePath} marked={signedUpDays} />
         {showRepeat ? (
-          <LinkButton href={`${basePath}/repeat`} variant="tonal" icon="repeat" data-testid="repeat-link">
+          <LinkButton href={`${basePath}/repeat`} variant="tonal" icon="repeat" className="grow medium:grow-0" data-testid="repeat-link">
             Repeat weekly
           </LinkButton>
         ) : (
           // Where adding is closed for oneself after the deadline, stopping a weekly shift is not.
-          <LinkButton href={`${basePath}/repeat?action=stop`} variant="tonal" icon="repeat" data-testid="stop-link">
+          <LinkButton href={`${basePath}/repeat?action=stop`} variant="tonal" icon="repeat" className="grow medium:grow-0" data-testid="stop-link">
             Stop repeating
           </LinkButton>
         )}
