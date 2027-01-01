@@ -13,8 +13,8 @@ OtterSchedule was started by [Team 1619 Up-A-Creek Robotics](https://www.team161
 replace a signup spreadsheet that broke every season. Any team can run its own.
 
 <p>
-  <img src="docs/images/signup-phone-light.png" alt="Sign up on a phone: a week of shifts, two of them signed up under the member's subteam, with Drop and More buttons" width="260">
-  <img src="docs/images/signup-phone-dark.png" alt="The same Sign up week in dark mode" width="260">
+  <img src="docs/images/signup-phone-light.png" alt="Schedule on a phone: a week of shifts, two of them signed up under the member's subteam, with Drop and More buttons" width="260">
+  <img src="docs/images/signup-phone-dark.png" alt="The same week in dark mode" width="260">
   <img src="docs/images/season-map-phone-light.png" alt="The season map: one row per week from kickoff, the member's shifts filled in, competitions as labeled bands" width="260">
 </p>
 
@@ -22,18 +22,21 @@ replace a signup spreadsheet that broke every season. Any team can run its own.
 
 ## Features
 
-- **Sign up by the week** on a phone, under your own subteam. **Repeat weekly** fills the
-  whole season in a few minutes; adjust single dates after.
+- **Sign up by the week** on Schedule, from a phone, under your own subteam. **Repeat weekly**
+  fills the whole season in a few minutes; adjust single dates after. Month and Season views
+  show when you are coming at a glance.
 - **Mentor minimum**: every shift shows its mentor seats, and any shift short of mentors is
   flagged on Coverage and listed under Mentor gaps. After the signup deadline, a drop that
   leaves a shift short alerts the planners in Slack.
 - **Weekly checks** for members: minimum and maximum shifts a week, and a required weekday
-  such as Tuesday or Thursday. They warn; they never block.
+  such as Tuesday or Thursday. **Burnout warnings** for members and mentors: too many shifts in
+  a week or days in a row. They warn; they never block.
 - **Subteam targets**: a minimum, goal, optimal number and cap of members per shift.
 - **Drops** need no reason before the signup deadline. After it, a reason is required and the
   subteam's leads hear about it.
 - **For leads**: who has not signed up yet, who is under the weekly minimum, days without the
-  lead, skill gaps, a CSV export and a subteam calendar feed.
+  lead, skill gaps, a CSV export and a subteam calendar feed. Everyone coming on a day, and
+  where nobody carries a subteam's work over from one shift to the next.
 - **For planners**: a season calendar generated from shift templates and special dates
   (holidays, competitions, full days), previewed before it changes; edit anyone's signups,
   with a warning for every rule an edit breaks; roster import from a CSV.

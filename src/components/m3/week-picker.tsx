@@ -157,7 +157,7 @@ export function WeekPicker({
         className="state-layer touch-target focus-ring inline-flex h-10 items-center gap-1 rounded-shape-full pr-2 pl-4 text-title-m text-on-surface"
         data-testid="week-picker"
       >
-        <span data-testid="week-label">{label}</span>
+        <span className="whitespace-nowrap" data-testid="week-label">{label}</span>
         <Icon name="arrow_drop_down" className={cn("transition-transform duration-150", open && "rotate-180")} />
       </button>
 
