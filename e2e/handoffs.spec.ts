@@ -78,6 +78,34 @@ test("a lead sees where nobody carries the work over, and it clears once someone
   }
 });
 
+test("a mentor on both shifts carries the work over, and is marked as a mentor", async ({ page }) => {
+  const c = await cast();
+  const [a, b] = c.members;
+  const mentor = await withDb(async (db) => (await db.query(`select id from "Person" where kind = 'MENTOR' and active order by id limit 1`)).rows[0].id as string);
+  const all = [...c.members, mentor];
+  await clearSignups(all);
+  try {
+    await signUp(a, c.subteam, "2027-02-02", "18:00");
+    await signUp(b, c.subteam, "2027-02-04", "18:00");
+    await signUp(mentor, c.subteam, "2027-02-02", "18:00");
+
+    await signInAsId(page, c.lead);
+    await page.goto(`/coverage/handoffs?week=2027-02-01&subteam=${c.subteam}`);
+    await expect(page.getByTestId("handoff-gaps")).toContainText(`${c.name(mentor)} (mentor)`);
+
+    await signUp(mentor, c.subteam, "2027-02-04", "18:00");
+    await page.reload();
+    await expect(page.getByTestId("handoffs-clear")).toBeVisible();
+    await expect(page.getByTestId("handoff-row").locator('[data-state="STAYS"]')).toHaveText("1 stays");
+    const row = page.getByTestId("handoff-person").filter({ hasText: c.name(mentor) });
+    await expect(row.getByText("Mentor", { exact: true })).toBeVisible();
+    // A member lead may not open a mentor's season.
+    await expect(row.getByRole("link")).toHaveCount(0);
+  } finally {
+    await clearSignups(all);
+  }
+});
+
 test("a person's season shows each shift's mentor state to a lead, never to a member without a lead role", async ({ page }) => {
   const c = await cast();
   await clearSignups([c.other, c.members[0]]);

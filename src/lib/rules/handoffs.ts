@@ -1,7 +1,7 @@
 /**
  * Handoffs: does a subteam's work carry over from one shift to the next? When everyone on a
  * shift leaves and a brand-new group comes in, nobody can say where the work stands. Members
- * only: mentors help, but the work is the members'. Warns, never blocks. Pure.
+ * and mentors count alike: a mentor on both shifts knows it too. Warns, never blocks. Pure.
  */
 import { timeToMinutes } from "@/lib/dates";
 import { counts, countsAsShift } from "./types";
@@ -16,7 +16,7 @@ export interface HandoffShift {
 }
 
 /**
- * - STAYS: at least one member is on both shifts.
+ * - STAYS: at least one person is on both shifts.
  * - MEETS: nobody is on both, but the two shifts overlap in time, so the groups meet.
  * - GAP: nobody is on both and they never meet.
  */
@@ -26,11 +26,14 @@ export interface Handoff<S extends HandoffShift = HandoffShift> {
   from: S;
   to: S;
   state: HandoffState;
-  /** Member ids: on both shifts, only on the first, only on the second. */
+  /** Person ids: on both shifts, only on the first, only on the second. */
   staying: string[];
   leaving: string[];
   arriving: string[];
 }
+
+/** A signup that counts toward the subteam's handoffs: members and mentors, never volunteers. */
+export const carriesWork = (s: CoverageSignup, subteamId: string): boolean => s.subteamId === subteamId && s.personKind !== "VOLUNTEER" && counts(s);
 
 /** Minutes two shifts run at the same time. */
 export function overlapMinutes(a: HandoffShift, b: HandoffShift): number {
@@ -45,7 +48,7 @@ export function overlapMinutes(a: HandoffShift, b: HandoffShift): number {
 export function handoffsOf<S extends HandoffShift>(subteamId: string, shifts: S[], signups: CoverageSignup[]): Handoff<S>[] {
   const on = new Map<string, Set<string>>();
   for (const s of signups) {
-    if (s.subteamId !== subteamId || s.personKind !== "MEMBER" || !counts(s)) continue;
+    if (!carriesWork(s, subteamId)) continue;
     on.set(s.shiftId, (on.get(s.shiftId) ?? new Set()).add(s.personId));
   }
   const staffed = shifts.filter((s) => countsAsShift(s) && on.has(s.id));

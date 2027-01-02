@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 /**
- * Handoffs: one subteam's members against the week's shifts, with how many stay on from each
+ * Handoffs: one subteam's members and mentors against the week's shifts, with how many stay on from each
  * shift to the next, so leads and mentors see where the work would pass to an all-new group.
  * Names and shifts only, as on the shifts' own pages: never reasons, notes or who dropped.
  */
@@ -44,12 +44,18 @@ export default async function HandoffsPage({ searchParams }: { searchParams: Pro
   const first = inWeek.map((s) => into.get(s.id)).find(Boolean);
   const lead = first && first.from.localDate < from ? first.from : null;
   const columns = [...(lead ? [lead] : []), ...inWeek];
-  const members = [...new Set(columns.flatMap((s) => [...(on.get(s.id) ?? [])]))]
+  const everyone = [...new Set(columns.flatMap((s) => [...(on.get(s.id) ?? [])]))]
     .map((id) => people.get(id)!)
-    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+    // Members first, then mentors.
+    .sort((a, b) => Number(a.kind === "MENTOR") - Number(b.kind === "MENTOR") || a.displayName.localeCompare(b.displayName));
   const gaps = inWeek.flatMap((s) => (into.get(s.id)?.state === "GAP" ? [into.get(s.id)!] : []));
   const otherWeeks = gapsByWeek(handoffs).filter((g) => g.monday !== from);
-  const names = (ids: string[]) => ids.map((id) => people.get(id)!.displayName).sort().join(", ");
+  const names = (ids: string[]) =>
+    ids
+      .map((id) => people.get(id)!)
+      .map((p) => (p.kind === "MENTOR" ? `${p.displayName} (mentor)` : p.displayName))
+      .sort()
+      .join(", ");
 
   return (
     <section className="space-y-4">
@@ -70,8 +76,8 @@ export default async function HandoffsPage({ searchParams }: { searchParams: Pro
         <IconLink href={href({ week: iso(addDays(monday, 7)) })} icon="chevron_right" label="Next week" />
       </nav>
 
-      {members.length === 0 ? (
-        <EmptyState icon="event_busy" title="No members signed up this week">
+      {everyone.length === 0 ? (
+        <EmptyState icon="event_busy" title="Nobody signed up this week">
           Nobody on {subteam.name} is on a shift this week.
         </EmptyState>
       ) : (
@@ -99,10 +105,11 @@ export default async function HandoffsPage({ searchParams }: { searchParams: Pro
             </ul>
           )}
 
+          {/* `relative` keeps the hidden labels in this box; outside it they widen the page on a phone. */}
           <div
-            className="focus-ring overflow-x-auto rounded-shape-md border border-outline-variant"
+            className="focus-ring relative overflow-x-auto rounded-shape-md border border-outline-variant"
             role="region"
-            aria-label={`${subteam.name} members by shift`}
+            aria-label={`${subteam.name} people by shift`}
             tabIndex={0}
           >
             <table className="w-full border-collapse text-center text-body-m text-on-surface" data-testid="handoff-table">
@@ -159,16 +166,17 @@ export default async function HandoffsPage({ searchParams }: { searchParams: Pro
                 </tr>
               </thead>
               <tbody>
-                {members.map((p) => (
+                {everyone.map((p) => (
                   <tr key={p.id} className="border-t border-outline-variant" data-testid="handoff-person">
                     <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-1 text-left font-normal">
-                      {canSeeSeasonOf(viewer, { id: p.id, kind: "MEMBER", subteamIds: p.subteamIds }) ? (
+                      {canSeeSeasonOf(viewer, { id: p.id, kind: p.kind, subteamIds: p.subteamIds }) ? (
                         <Link href={`/coverage/person/${p.id}`} className="focus-ring flex min-h-10 items-center rounded-shape-xs text-title-s text-primary underline-offset-2 hover:underline">
                           {p.displayName}
                         </Link>
                       ) : (
                         <span className="flex min-h-10 items-center text-title-s">{p.displayName}</span>
                       )}
+                      {p.kind === "MENTOR" && <span className="-mt-2 block pb-1 text-body-s text-on-surface-variant">Mentor</span>}
                     </th>
                     {columns.map((s) => {
                       const here = !!on.get(s.id)?.has(p.id);
@@ -192,8 +200,8 @@ export default async function HandoffsPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
           <p className="text-body-s text-on-surface-variant">
-            Carry over: members also on {subteam.name}&apos;s shift before. “Meet” means nobody is on both, but the shifts overlap, so
-            the groups see each other.{lead ? " The first column is the last shift before this week." : ""} Mentors are not counted.
+            Carry over: members and mentors also on {subteam.name}&apos;s shift before. “Meet” means nobody is on both, but the shifts overlap, so
+            the groups see each other.{lead ? " The first column is the last shift before this week." : ""}
           </p>
         </>
       )}
