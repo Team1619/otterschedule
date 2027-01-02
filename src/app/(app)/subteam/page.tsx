@@ -213,7 +213,7 @@ async function HeavyWeeks({ viewer, season, subteamId, today }: { viewer: Viewer
   );
 }
 
-/** Upcoming shifts where an all-new group of members takes over and nobody can hand the work on. */
+/** Upcoming shifts where an all-new group takes over and nobody can hand the work on. */
 async function HandoffGaps({ season, subteamId }: { season: NonNullable<Awaited<ReturnType<typeof getActiveSeason>>>; subteamId: string }) {
   const weeks = gapsByWeek((await loadHandoffs(season, subteamId)).handoffs);
   const total = weeks.reduce((n, w) => n + w.items.length, 0);
@@ -229,7 +229,7 @@ async function HandoffGaps({ season, subteamId }: { season: NonNullable<Awaited<
     <Card variant="outlined" className="space-y-2" data-testid="handoff-gaps">
       <h2 className="text-title-m text-on-surface">Nobody carries over ({total})</h2>
       <p className="text-body-m text-on-surface-variant">
-        Upcoming shifts where every member is new since the subteam&apos;s shift before, and the two groups never meet to hand off the work.
+        Upcoming shifts where every member and mentor is new since the subteam&apos;s shift before, and the two groups never meet to hand off the work.
       </p>
       {weeks.length > 0 && <ul className="-mx-4 divide-y divide-outline-variant">{weeks.slice(0, 3).map(row)}</ul>}
       {weeks.length > 3 && (

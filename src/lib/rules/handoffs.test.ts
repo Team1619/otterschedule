@@ -12,7 +12,7 @@ const on = (shiftId: string, people: string[], over: Partial<CoverageSignup> = {
 const states = (shifts: HandoffShift[], signups: CoverageSignup[]) => handoffsOf("fab", shifts, signups).map((h) => `${h.from.id}-${h.to.id} ${h.state}`);
 
 describe("handoffs", () => {
-  it("one member on both shifts is enough, and says who leaves and who arrives", () => {
+  it("one person on both shifts is enough, and says who leaves and who arrives", () => {
     const [h] = handoffsOf("fab", [tue, thu], [...on("tue", ["a", "b"]), ...on("thu", ["b", "c"])]);
     expect(h).toMatchObject({ state: "STAYS", staying: ["b"], leaving: ["a"], arriving: ["c"] });
   });
@@ -37,11 +37,19 @@ describe("handoffs", () => {
     expect(states([tue, { ...thu, status: "CANCELLED" }, morning], [...signups, ...on("thu", ["z"])])).toEqual(["tue-morning STAYS"]);
   });
 
-  it("counts neither mentors, other subteams, dropped signups nor inactive people", () => {
+  it("counts neither volunteers, other subteams, dropped signups nor inactive people", () => {
     const base = [...on("tue", ["a"]), ...on("thu", ["b"])];
-    for (const over of [{ personKind: "MENTOR" }, { subteamId: "sw" }, { status: "DROPPED" }, { personActive: false }] as Partial<CoverageSignup>[]) {
+    for (const over of [{ personKind: "VOLUNTEER" }, { subteamId: "sw" }, { status: "DROPPED" }, { personActive: false }] as Partial<CoverageSignup>[]) {
       expect(states([tue, thu], [...base, ...on("tue", ["x"], over), ...on("thu", ["x"], over)])).toEqual(["tue-thu GAP"]);
     }
+  });
+
+  it("counts mentors like members: one on both shifts carries the work over", () => {
+    const mentor = { personKind: "MENTOR" } as const;
+    const signups = [...on("tue", ["a"]), ...on("thu", ["b"]), ...on("tue", ["m"], mentor), ...on("thu", ["m"], mentor)];
+    expect(handoffsOf("fab", [tue, thu], signups)[0]).toMatchObject({ state: "STAYS", staying: ["m"], leaving: ["a"], arriving: ["b"] });
+    // A shift with only a mentor is staffed, not skipped.
+    expect(states([tue, thu, morning], [...on("tue", ["a"]), ...on("thu", ["m"], mentor), ...on("morning", ["a"])])).toEqual(["tue-thu GAP", "thu-morning GAP"]);
   });
 
   it("has nothing to say about one shift, or none", () => {

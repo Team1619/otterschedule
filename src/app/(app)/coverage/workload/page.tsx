@@ -155,8 +155,9 @@ export default async function WorkloadPage({ searchParams }: { searchParams: Pro
                 </LinkChip>
               )}
             </div>
+            {/* `relative` keeps the hidden labels in this box; outside it they widen the page on a phone. */}
             <div
-              className="focus-ring overflow-x-auto rounded-shape-md border border-outline-variant"
+              className="focus-ring relative overflow-x-auto rounded-shape-md border border-outline-variant"
               role="region"
               aria-label="Shifts per week, by person"
               tabIndex={0}

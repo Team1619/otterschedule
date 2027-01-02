@@ -30,7 +30,7 @@ blocks a signup, a drop or a planner's edit.
 | Required weekday | A member's shifts on `requiredWeekdays` (Tue, Thu) | None that week | Same as the weekly minimum. Skipped in weeks whose calendar has no shift on those days |
 | Weekly maximum | A member's or mentor's planned shifts in the week | More than `maxShiftsPerWeek` (7) for members, `mentorMaxShiftsPerWeek` (7) for mentors | Soft warning on the person's week; flagged on Workload, their season page and, for upcoming weeks, under Worth a check-in on My subteam and counted in Home's Needs attention |
 | Long run | Days in a row on which a member or mentor has a shift | At least `longRunDays` (6) for members, `mentorLongRunDays` (6) for mentors | Warning on each week of Schedule it touches; flagged in the same places, until the run is over |
-| Handoff | A subteam's members on a shift, against those on the subteam's shift before it (shifts with none of them are skipped) | No member is on both, and the two shifts do not overlap in time, so the groups never meet | Flagged on Coverage → Handoffs; upcoming ones listed on My subteam. Mentors are not counted |
+| Handoff | A subteam's members and mentors on a shift, against those on the subteam's shift before it (shifts with none of them are skipped) | Nobody is on both, and the two shifts do not overlap in time, so the groups never meet | Flagged on Coverage → Handoffs; upcoming ones listed on My subteam |
 | Quiet weeks | Shifts on the week's calendar | Fewer than `minCalendarShiftsForWeeklyCheck` (5) | The weekly checks are skipped for that week |
 | Subteam minimum | Members under the subteam on the shift | Below the subteam's `min` | Amber count on Coverage; listed under Member gaps. No Slack message |
 | Subteam cap | Same count | At the subteam's `cap` | "At cap" on Schedule and a confirm before signing up; a planner is warned; Repeat weekly still adds the date and lists it |
@@ -129,9 +129,10 @@ what the others allow.
   leads see the members on the subteams they lead, primary or secondary. Mentors and team leads
   see every member. Only planners and admins see another mentor's.
   Hours count overlapping shifts once.
-- **Coverage → Handoffs** shows one subteam's members against a week's shifts and how many stay
-  on from each shift to the next. It is for the same people as Workload: member leads for the
-  subteams they lead, mentors and team leads for any. Names and shifts only.
+- **Coverage → Handoffs** shows one subteam's members and mentors against a week's shifts and how
+  many stay on from each shift to the next. It is for the same people as Workload: member leads for the
+  subteams they lead, mentors and team leads for any. Names and shifts only;
+  a mentor's name links to their season only for planners, admins and themself.
 - **Coverage → By day** lists everyone coming on a day, once each, with their shifts. It shows
   the names the shifts' own pages show, so everyone who sees Coverage can open it.
 - Planners are always mentors. The database refuses the planner flag on anyone else.
